@@ -6621,8 +6621,9 @@
         };
       }
 
-      function computeStudyBoardSnapshot(branch) {
-        const size = state.boardSize || 19;
+      // 根據指定分支與路數計算盤面快照（支援大廳尚未進入房間時傳入 boardSizeOverride）
+      function computeStudyBoardSnapshot(branch, boardSizeOverride = null) {
+        const size = boardSizeOverride || (state && state.boardSize) || 19;
         let board = createEmptyBoard(size);
         for (const s of branch.setupStones || []) {
           if (s.x >= 0 && s.y >= 0 && s.x < size && s.y < size) {
@@ -7113,10 +7114,11 @@
         return out;
       }
 
-      function parseSgfData(raw) {
+      function parseSgfData(raw, fallbackBoardSize = 19) {
         const text = String(raw || '').trim();
         const sizeMatch = text.match(/SZ\[(\d+)\]/i);
-        const boardSize = sizeMatch ? Math.min(19, Math.max(9, Number(sizeMatch[1]) || 19)) : 19;
+        const defaultSize = Math.min(19, Math.max(9, Number(fallbackBoardSize) || 19));
+        const boardSize = sizeMatch ? Math.min(19, Math.max(9, Number(sizeMatch[1]) || defaultSize)) : defaultSize;
         const setupStones = [];
 
         const abMatch = text.match(/AB((?:\[[a-s]{2}\])+)/i);
@@ -7361,72 +7363,73 @@
         }).join('');
       }
 
+      // 從「我的棋譜」建立並進入擺盤覆盤研究室
       async function openStudyRoomWithRecord(record) {
         if (!record) return;
-        if (!useFirebase) {
-          const connected = await ensureFirebaseConnected();
-          if (!connected) {
-            showToast('❌ Firebase 尚未連線，無法建立覆盤研究室');
-            return;
-          }
-        }
-        const parsed = parseSgfData(record.sgf);
-        const now = Date.now();
-        const roomId = generateId('room');
-        const code = String(Math.floor(100000 + Math.random() * 900000));
-        const firstBranchId = Object.keys(parsed.branches)[0] || 'branch_main';
-
-        const studyRoom = {
-          id: roomId,
-          code,
-          title: `覆盤：${record.title}`,
-          mode: 'study',
-          boardSize: parsed.boardSize,
-          hostUid: getMyUid(),
-          hostVaultCode: getMyVaultCode(),
-          hostName: getMyNickname(),
-          createdAt: now,
-          updatedAt: now,
-          lastActivityAt: now,
-          lastChatAt: 0,
-          lastChatUid: null,
-          lastChatVaultCode: null,
-          readBy: {},
-          activeMembers: { [getMyUid()]: { uid: getMyUid(), vaultCode: getMyVaultCode(), name: getMyNickname(), joinedAt: now, lastSeenAt: now } },
-          status: 'playing',
-          waitTimeoutSeconds: 0,
-          waitDeadlineAt: 0,
-          board: createEmptyBoard(parsed.boardSize),
-          moves: [],
-          captures: { B: 0, W: 0 },
-          consecutivePasses: 0,
-          mainTime: 0,
-          byoyomiSeconds: 0,
-          byoyomiPeriods: 0,
-          clocks: {
-            B: { main: 0, byoLeft: 0, periodsLeft: 0, inByo: false },
-            W: { main: 0, byoLeft: 0, periodsLeft: 0, inByo: false }
-          },
-          lastTickAt: now,
-          pendingRequest: null,
-          result: null,
-          statsRecorded: false,
-          turn: 'B',
-          previousBoardHash: '',
-          studyControllerUid: getMyUid(),
-          studyControllerVaultCode: getMyVaultCode(),
-          studyControllerName: getMyNickname(),
-          activeBranchId: firstBranchId,
-          studyBranches: parsed.branches
-        };
-
-        const snap = computeStudyBoardSnapshot(studyRoom.studyBranches[firstBranchId]);
-        studyRoom.board = snap.board;
-        studyRoom.previousBoardHash = snap.previousBoardHash;
-        studyRoom.moves = snap.moves;
-        studyRoom.turn = snap.turn;
-
         try {
+          if (!useFirebase) {
+            const connected = await ensureFirebaseConnected();
+            if (!connected) {
+              showToast('❌ Firebase 尚未連線，無法建立覆盤研究室');
+              return;
+            }
+          }
+          const parsed = parseSgfData(record.sgf, record.boardSize);
+          const now = Date.now();
+          const roomId = generateId('room');
+          const code = String(Math.floor(100000 + Math.random() * 900000));
+          const firstBranchId = Object.keys(parsed.branches)[0] || 'branch_main';
+
+          const studyRoom = {
+            id: roomId,
+            code,
+            title: `覆盤：${record.title}`,
+            mode: 'study',
+            boardSize: parsed.boardSize,
+            hostUid: getMyUid(),
+            hostVaultCode: getMyVaultCode(),
+            hostName: getMyNickname(),
+            createdAt: now,
+            updatedAt: now,
+            lastActivityAt: now,
+            lastChatAt: 0,
+            lastChatUid: null,
+            lastChatVaultCode: null,
+            readBy: {},
+            activeMembers: { [getMyUid()]: { uid: getMyUid(), vaultCode: getMyVaultCode(), name: getMyNickname(), joinedAt: now, lastSeenAt: now } },
+            status: 'playing',
+            waitTimeoutSeconds: 0,
+            waitDeadlineAt: 0,
+            board: createEmptyBoard(parsed.boardSize),
+            moves: [],
+            captures: { B: 0, W: 0 },
+            consecutivePasses: 0,
+            mainTime: 0,
+            byoyomiSeconds: 0,
+            byoyomiPeriods: 0,
+            clocks: {
+              B: { main: 0, byoLeft: 0, periodsLeft: 0, inByo: false },
+              W: { main: 0, byoLeft: 0, periodsLeft: 0, inByo: false }
+            },
+            lastTickAt: now,
+            pendingRequest: null,
+            result: null,
+            statsRecorded: false,
+            turn: 'B',
+            previousBoardHash: '',
+            studyControllerUid: getMyUid(),
+            studyControllerVaultCode: getMyVaultCode(),
+            studyControllerName: getMyNickname(),
+            activeBranchId: firstBranchId,
+            studyBranches: parsed.branches
+          };
+
+          const snap = computeStudyBoardSnapshot(studyRoom.studyBranches[firstBranchId], parsed.boardSize);
+          studyRoom.board = snap.board;
+          studyRoom.previousBoardHash = snap.previousBoardHash;
+          studyRoom.moves = snap.moves;
+          studyRoom.turn = snap.turn;
+
           const summary = buildRoomSummary(studyRoom);
           await Promise.all([
             cloudSetDoc('rooms', roomId, serializeRoomForFirestore(studyRoom)),
@@ -7438,6 +7441,7 @@
           }
           await enterRoom(roomId, studyRoom);
         } catch (err) {
+          console.error('開啟覆盤研究室失敗:', err);
           showToast(`❌ 建立覆盤房間失敗：${formatFirebaseError(err)}`, 4000);
         }
       }
@@ -8726,16 +8730,28 @@
           }
         });
 
-        document.getElementById('lobby-records-grid')?.addEventListener('click', (e) => {
+        // 我的棋譜列表操作（擺盤覆盤、下載、刪除）
+        document.getElementById('lobby-records-grid')?.addEventListener('click', async (e) => {
           const revBtn = e.target.closest('[data-review-record]');
           if (revBtn) {
-            const rec = appState.records.find((r) => r.id === revBtn.dataset.reviewRecord);
-            if (rec) openStudyRoomWithRecord(rec);
+            if (revBtn.disabled) return;
+            const rec = appState.records.find((r) => String(r.id) === String(revBtn.dataset.reviewRecord));
+            if (rec) {
+              const origHtml = revBtn.innerHTML;
+              revBtn.disabled = true;
+              revBtn.textContent = '⏳ 開啟中...';
+              try {
+                await openStudyRoomWithRecord(rec);
+              } finally {
+                revBtn.disabled = false;
+                revBtn.innerHTML = origHtml;
+              }
+            }
             return;
           }
           const dlBtn = e.target.closest('[data-download-record]');
           if (dlBtn) {
-            const rec = appState.records.find((r) => r.id === dlBtn.dataset.downloadRecord);
+            const rec = appState.records.find((r) => String(r.id) === String(dlBtn.dataset.downloadRecord));
             if (rec) downloadTextFile(`${rec.title}.sgf`, rec.sgf);
             return;
           }
