@@ -845,6 +845,9 @@
       <div class="p-4 space-y-3.5 text-center">
         <div id="game-over-winner" class="text-lg sm:text-xl font-black text-amber-700">黑方勝</div>
         <p id="game-over-detail" class="text-xs sm:text-sm text-stone-600">對局結果說明</p>
+        <div id="game-over-new-match-notice" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold leading-relaxed">
+          📢 房主已開啟新棋局！您仍可先儲存上一局棋譜，或關閉視窗加入新局。
+        </div>
 
         <div class="space-y-2 pt-1">
           <button id="gameover-save-sgf-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs sm:text-sm transition">💾 儲存本局棋譜</button>
@@ -2681,6 +2684,7 @@
         studySetupColor: 'B',
         lastNotifiedPassCount: 0,
         lastFinishedBannerId: '',
+        lastFinishedGameSnapshot: null,
         spectatorLocalStudy: null,
         spectatorLocalMatch: null,
         roomMembers: {},
@@ -3639,7 +3643,7 @@
               prevSummary.turn !== incomingSummary.turn ||
               prevSummary.status !== incomingSummary.status ||
               (prevSummary.moveCount || 0) !== (incomingSummary.moveCount || 0) ||
-              (prevSummary.lastChatAt || 0) > (prevSummary.lastChatAt || 0))
+              (incomingSummary.lastChatAt || 0) > (prevSummary.lastChatAt || 0))
           ) {
             cloudSetDoc('room_summaries', state.id, incomingSummary).catch(() => {});
           }
@@ -4251,6 +4255,7 @@
         grid.innerHTML = list.map((r) => {
           const isStudy = r.mode === 'study';
           const isWaitingMatch = isWaitingMatchRoom(r);
+          const isMatchPlaying = !isStudy && r.status === 'playing';
           const isHost = isRoomHost(r);
           const isStale = isRoomHiddenStale(r, now);
           const hasUnreadChat = hasRoomUnreadChat(r);
@@ -4324,7 +4329,7 @@
                     ${waitRemBadge}
                     ${isStale ? '<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-500 text-[10px]">超過24h</span>' : ''}
                   </div>
-                  ${isHost ? `<button type="button" data-delete-room-lobby="${escapeHtml(r.id)}" class="px-2 py-0.5 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-bold shrink-0">刪除</button>` : ''}
+                  ${isHost ? `<button type="button" data-delete-room-lobby="${escapeHtml(r.id)}" ${isMatchPlaying ? 'disabled title="對局進行中不可刪除房間"' : ''} class="px-2 py-0.5 rounded-md ${isMatchPlaying ? 'bg-stone-100 text-stone-400 opacity-60 cursor-not-allowed' : 'bg-rose-50 hover:bg-rose-100 text-rose-600'} text-[11px] font-bold shrink-0">刪除</button>` : ''}
                 </div>
                 <div class="font-bold text-sm text-stone-900 truncate">${escapeHtml(r.title || '圍棋房間')}</div>
                 ${playersInfo}
@@ -4650,6 +4655,7 @@
         appState.showTerritoryOverlay = false;
         appState.lastNotifiedPassCount = state.consecutivePasses || 0;
         appState.lastFinishedBannerId = '';
+        appState.lastFinishedGameSnapshot = null;
         appState.spectatorLocalStudy = null;
         appState.spectatorLocalMatch = null;
         appState.roomMembers = {};
@@ -4748,6 +4754,9 @@
         appState.unreadRoomChatCount = 0;
         appState.loadedRoomMessages = [];
         appState.showTerritoryOverlay = false;
+        appState.lastFinishedBannerId = '';
+        appState.lastFinishedGameSnapshot = null;
+        closeAllModals();
         updateMobileRoomTabUI();
         updateRoomChatUnreadUI();
         document.getElementById('board-eval-badge')?.classList.add('hidden');
@@ -4770,6 +4779,10 @@
           showToast('僅房主可刪除房間');
           return;
         }
+        if (state.mode === 'match' && state.status === 'playing') {
+          showToast('對局進行中不可刪除房間');
+          return;
+        }
         openCustomConfirm(
           '確定要從 Firebase 雲端永久刪除此房間嗎？所有在場棋友將返回大廳。',
           () => deleteRoomById(state.id),
@@ -4781,6 +4794,10 @@
         const target = appState.rooms[roomId] || (state && state.id === roomId ? state : null);
         if (!target || !isRoomHost(target)) {
           showToast('僅房主可刪除此房間');
+          return;
+        }
+        if (target.mode === 'match' && target.status === 'playing') {
+          showToast('對局進行中不可刪除房間');
           return;
         }
         if (!useFirebase) {
@@ -5955,6 +5972,7 @@
         appState.pendingMove = null;
         appState.spectatorLocalMatch = null;
         appState.lastFinishedBannerId = '';
+        appState.lastFinishedGameSnapshot = null;
 
         closeAllModals();
         persistCurrentRoomAndSync(true);
@@ -7162,18 +7180,25 @@
         return moves;
       }
 
-      function openSaveSgfModal() {
-        if (!state) return;
-        const sgf = buildSgfFromCurrentRoom();
+      function openSaveSgfModal(snapshotOverride = null) {
+        if (!state && !snapshotOverride) return;
+        const useSnap = snapshotOverride && snapshotOverride.sgf;
+        const sgf = useSnap ? snapshotOverride.sgf : buildSgfFromCurrentRoom();
         const titleInput = document.getElementById('save-sgf-title-input');
         const preview = document.getElementById('save-sgf-preview');
-        const defaultName = state.mode === 'study'
-          ? `${state.title || '擺盤研究'}_${new Date().toLocaleDateString()}`
-          : `${state.blackName || '黑方'} vs ${state.whiteName || '白方'}`;
+        const modal = document.getElementById('save-sgf-modal');
+        const defaultName = useSnap
+          ? (snapshotOverride.defaultTitle || `圍棋對局_${new Date().toLocaleDateString()}`)
+          : state.mode === 'study'
+            ? `${state.title || '擺盤研究'}_${new Date().toLocaleDateString()}`
+            : `${state.blackName || '黑方'} vs ${state.whiteName || '白方'}`;
         if (titleInput) titleInput.value = defaultName;
         if (preview) preview.value = sgf;
+        if (modal) {
+          modal.dataset.boardSize = String((useSnap ? snapshotOverride.boardSize : state?.boardSize) || 19);
+        }
         updateVaultAndCloudStatusUI();
-        document.getElementById('save-sgf-modal')?.classList.remove('hidden');
+        modal?.classList.remove('hidden');
       }
 
       function saveRecordToLibrary(title, sgf, boardSize) {
@@ -7855,9 +7880,17 @@
         const badgeEl = document.getElementById('panel-room-badge');
         const titleEl = document.getElementById('panel-room-title');
         const delBtn = document.getElementById('delete-room-btn');
+        const isMatchPlaying = !isStudy && state.status === 'playing';
         if (badgeEl) badgeEl.textContent = isStudy ? `🔬 ${state.boardSize}路擺盤` : `⚔️ ${state.boardSize}路對弈`;
         if (titleEl) titleEl.textContent = state.title || '圍棋房間';
-        if (delBtn) delBtn.classList.toggle('hidden', !isHost);
+        if (delBtn) {
+          delBtn.classList.toggle('hidden', !isHost);
+          delBtn.disabled = isMatchPlaying;
+          delBtn.title = isMatchPlaying ? '對局進行中不可刪除房間' : '刪除房間';
+          delBtn.className = isMatchPlaying
+            ? 'px-2.5 py-1 rounded-lg bg-stone-100 text-stone-400 border border-stone-200 text-xs font-bold shrink-0 opacity-60 cursor-not-allowed'
+            : 'px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold shrink-0 transition';
+        }
 
         const viewport = document.getElementById('board-viewport');
         if (viewport) viewport.classList.toggle('study-board-frame', isStudy);
@@ -7970,10 +8003,23 @@
           const finKey = `${state.id}_${moveCount}_${state.result.reason}`;
           if (appState.lastFinishedBannerId !== finKey) {
             appState.lastFinishedBannerId = finKey;
+            appState.lastFinishedGameSnapshot = {
+              roomId: state.id,
+              boardSize: state.boardSize || 19,
+              defaultTitle: `${state.blackName || '黑方'} vs ${state.whiteName || '白方'}`,
+              sgf: buildSgfFromCurrentRoom(),
+              winner: state.result.winner,
+              reason: state.result.reason || ''
+            };
             showGameOverModal();
           }
         } else if (!isStudy && state.status !== 'finished') {
-          document.getElementById('game-over-modal')?.classList.add('hidden');
+          const gameOverModal = document.getElementById('game-over-modal');
+          if (gameOverModal && !gameOverModal.classList.contains('hidden')) {
+            document.getElementById('game-over-new-match-notice')?.classList.remove('hidden');
+            document.getElementById('gameover-swap-rematch-btn')?.classList.add('hidden');
+            document.getElementById('gameover-open-new-match-btn')?.classList.add('hidden');
+          }
         }
 
         renderRoomMembersList();
@@ -8395,6 +8441,8 @@
         if (winEl) winEl.textContent = state.result.winner === 'B' ? '🏆 黑方勝利！' : '🏆 白方勝利！';
         if (detEl) detEl.textContent = state.result.reason || '';
 
+        document.getElementById('game-over-new-match-notice')?.classList.add('hidden');
+
         const isHost = isRoomHost(state);
         const swapBtn = document.getElementById('gameover-swap-rematch-btn');
         const openNewBtn = document.getElementById('gameover-open-new-match-btn');
@@ -8656,6 +8704,11 @@
           if (delBtn) {
             e.stopPropagation();
             const rid = delBtn.dataset.deleteRoomLobby;
+            const targetRoom = appState.rooms[rid];
+            if (delBtn.disabled || (targetRoom && targetRoom.mode === 'match' && targetRoom.status === 'playing')) {
+              showToast('對局進行中不可刪除房間');
+              return;
+            }
             openCustomConfirm('確定要從 Firebase 雲端永久刪除此房間嗎？', () => deleteRoomById(rid), '刪除雲端房間');
             return;
           }
@@ -8817,11 +8870,18 @@
         document.getElementById('request-undo-btn')?.addEventListener('click', requestUndo);
         document.getElementById('resign-btn')?.addEventListener('click', handleResign);
         document.getElementById('score-estimate-btn')?.addEventListener('click', handleScoreEstimate);
-        document.getElementById('match-save-sgf-btn')?.addEventListener('click', openSaveSgfModal);
+        document.getElementById('match-save-sgf-btn')?.addEventListener('click', () => openSaveSgfModal());
         document.getElementById('accept-request-btn')?.addEventListener('click', () => respondToMatchRequest(true));
         document.getElementById('decline-request-btn')?.addEventListener('click', () => respondToMatchRequest(false));
 
-        document.getElementById('gameover-save-sgf-btn')?.addEventListener('click', openSaveSgfModal);
+        document.getElementById('gameover-save-sgf-btn')?.addEventListener('click', () => {
+          const snap =
+            appState.lastFinishedGameSnapshot &&
+            (!state || state.status !== 'finished' || appState.lastFinishedGameSnapshot.roomId === state.id)
+              ? appState.lastFinishedGameSnapshot
+              : null;
+          openSaveSgfModal(snap);
+        });
         document.getElementById('gameover-swap-rematch-btn')?.addEventListener('click', () => requestOrExecuteNewMatch('swap'));
         document.getElementById('gameover-open-new-match-btn')?.addEventListener('click', () => requestOrExecuteNewMatch('open_new'));
 
@@ -8847,7 +8907,7 @@
         document.getElementById('study-release-btn')?.addEventListener('click', releaseStudyControl);
         document.getElementById('study-takeover-btn')?.addEventListener('click', takeOverStudyControl);
         document.getElementById('study-quick-takeover-btn')?.addEventListener('click', takeOverStudyControl);
-        document.getElementById('study-save-sgf-btn')?.addEventListener('click', openSaveSgfModal);
+        document.getElementById('study-save-sgf-btn')?.addEventListener('click', () => openSaveSgfModal());
         document.getElementById('study-load-sgf-btn')?.addEventListener('click', openLoadSgfModal);
 
         // 主講人盤面註釋按鈕與彈窗
@@ -8891,7 +8951,8 @@
         document.getElementById('save-to-my-records-btn')?.addEventListener('click', () => {
           const title = document.getElementById('save-sgf-title-input')?.value;
           const sgf = document.getElementById('save-sgf-preview')?.value;
-          const saved = saveRecordToLibrary(title, sgf, state?.boardSize || 19);
+          const modalBoardSize = Number(document.getElementById('save-sgf-modal')?.dataset.boardSize) || state?.boardSize || 19;
+          const saved = saveRecordToLibrary(title, sgf, modalBoardSize);
           if (saved) closeAllModals();
         });
         document.getElementById('download-sgf-file-btn')?.addEventListener('click', () => {
