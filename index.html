@@ -430,14 +430,11 @@
       <!-- 右側（手機為下方）：棋局控制 / 即時聊天室分頁與面板 -->
       <div class="lg:col-span-5 w-full max-w-[700px] mx-auto space-y-3">
         <!-- 手機分頁切換列 -->
-        <div class="lg:hidden grid grid-cols-2 bg-stone-200/90 p-1 rounded-xl gap-1">
+        <div class="lg:hidden grid grid-cols-2 bg-stone-200/90 p-1 rounded-xl">
           <button id="mobile-tab-control" type="button" class="py-1.5 rounded-lg bg-white text-stone-900 font-bold text-xs shadow-xs transition">棋局控制</button>
-          <button id="mobile-tab-chat" type="button" class="py-1.5 rounded-lg text-stone-600 font-bold text-xs transition inline-flex items-center justify-center gap-1.5">
+          <button id="mobile-tab-chat" type="button" class="py-1.5 rounded-lg text-stone-600 font-bold text-xs transition relative">
             <span>即時聊天室</span>
-            <span id="mobile-chat-unread-badge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none shadow-2xs">
-              <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
-              <span id="mobile-chat-unread-text">新留言</span>
-            </span>
+            <span id="mobile-chat-unread-dot" class="hidden inline-block w-2.5 h-2.5 rounded-full bg-rose-500 ml-1.5 align-middle animate-pulse ring-2 ring-rose-300"></span>
           </button>
         </div>
 
@@ -584,16 +581,10 @@
 
         <!-- ==================== 房內即時聊天室與在線成員列表 ==================== -->
         <div id="room-chat-column" class="hidden lg:flex flex-col space-y-3">
-          <section id="room-chat-panel" class="flex flex-col bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden transition-all">
-            <div id="room-chat-header" class="px-3.5 py-2 bg-stone-100 border-b border-stone-200 flex items-center justify-between gap-2 transition-colors">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-bold text-xs text-stone-800 shrink-0">💬 房內即時聊天室</span>
-                <span id="panel-chat-unread-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none shadow-2xs shrink-0">
-                  <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
-                  <span id="panel-chat-unread-text">新留言</span>
-                </span>
-              </div>
-              <span id="room-chat-header-hint" class="text-[11px] text-stone-500 shrink-0">發言將保持房間活躍</span>
+          <section id="room-chat-panel" class="flex flex-col bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden transition">
+            <div class="px-3.5 py-2 bg-stone-100 border-b border-stone-200 flex items-center justify-between">
+              <span class="font-bold text-xs text-stone-800">💬 房內即時聊天室</span>
+              <span class="text-[11px] text-stone-500">發言將保持房間活躍</span>
             </div>
 
             <div class="px-2.5 py-1.5 bg-stone-50 border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
@@ -755,10 +746,7 @@
               <div id="modal-vault-winrate" class="font-mono font-black text-sm text-amber-800">0%</div>
             </div>
           </div>
-          <div class="flex items-center justify-between text-[11px] text-amber-900/85 px-0.5">
-            <span>🕒 最後登入：<strong id="modal-vault-last-login" class="font-mono">剛剛</strong></span>
-            <span>超過 2 年未登入將自動清理棋譜</span>
-          </div>
+          <div id="modal-vault-last-login" class="text-[11px] text-amber-900/80 font-medium text-right">🕒 最後登入時間：連線同步中...</div>
           <p class="text-[11px] text-amber-900/90 leading-relaxed">
             可直接輸入您習慣的<strong>專屬代號（或 Gmail 信箱）</strong>與選填 PIN 碼並套用；重開網頁或更換手機、電腦時輸入同一組識別碼，即可自動找回原暱稱、<strong>所有建立的房間管理權</strong>與雲端棋譜庫：
           </p>
@@ -1250,21 +1238,8 @@
         return fresh;
       }
 
-      // ==================== 識別碼戰績（勝次數、敗次數）與最後登入時間戳記管理 ====================
+      // ==================== 識別碼戰績（勝次數、敗次數）與最後登入時間戳記 ====================
       let vaultProfileUnsubscribe = null;
-      let lastRecordedVaultLoginAt = 0;
-
-      function formatLastLoginTime(ts) {
-        const n = Number(ts) || 0;
-        if (!n) return '剛剛';
-        const d = new Date(n);
-        const yyyy = d.getFullYear();
-        const mm = String(d.getMonth() + 1).padStart(2, '0');
-        const dd = String(d.getDate()).padStart(2, '0');
-        const hh = String(d.getHours()).padStart(2, '0');
-        const min = String(d.getMinutes()).padStart(2, '0');
-        return `${yyyy}/${mm}/${dd} ${hh}:${min}`;
-      }
 
       function getLocalVaultStatsMap() {
         try {
@@ -1284,7 +1259,7 @@
         map[code] = {
           wins: Math.max(0, Math.floor(Number(wins) || 0)),
           losses: Math.max(0, Math.floor(Number(losses) || 0)),
-          lastLoginAt: Number(lastLoginAt) || prev.lastLoginAt || Date.now(),
+          lastLoginAt: Number(lastLoginAt || prev.lastLoginAt || 0) || Date.now(),
           updatedAt: Date.now()
         };
         try {
@@ -1305,7 +1280,10 @@
           0,
           Math.floor(Number(cloudProf?.losses ?? localProf?.losses ?? 0) || 0)
         );
-        const lastLoginAt = Number(cloudProf?.lastLoginAt ?? localProf?.lastLoginAt ?? cloudProf?.updatedAt ?? 0) || 0;
+        const lastLoginAt = Math.max(
+          0,
+          Number(cloudProf?.lastLoginAt ?? localProf?.lastLoginAt ?? 0) || 0
+        );
         return { wins, losses, lastLoginAt };
       }
 
@@ -1350,7 +1328,7 @@
         const curLocal = getVaultStats(code);
         const nextLocalWins = curLocal.wins + (isWin ? 1 : 0);
         const nextLocalLosses = curLocal.losses + (isWin ? 0 : 1);
-        saveLocalVaultStatsForCode(code, nextLocalWins, nextLocalLosses);
+        saveLocalVaultStatsForCode(code, nextLocalWins, nextLocalLosses, curLocal.lastLoginAt || Date.now());
         appState.vaultProfiles[code] = {
           ...(appState.vaultProfiles[code] || {}),
           vaultCode: code,
@@ -1402,26 +1380,10 @@
       }
 
       function syncVaultProfileToCloud(vaultCode, uid, nickname, pinHash = null) {
-        if (!vaultCode || !uid) return;
-        const now = Date.now();
-        lastRecordedVaultLoginAt = now;
+        if (!useFirebase || !vaultCode || !uid) return;
         const safeKey = encodeRtdbKey(vaultCode);
         const localStats = getVaultStats(vaultCode);
-        saveLocalVaultStatsForCode(vaultCode, localStats.wins, localStats.losses, now);
-
-        appState.vaultProfiles[vaultCode] = {
-          ...(appState.vaultProfiles[vaultCode] || {}),
-          vaultCode,
-          uid,
-          nickname: nickname || getMyNickname(),
-          wins: localStats.wins,
-          losses: localStats.losses,
-          lastLoginAt: now,
-          updatedAt: now
-        };
-        updateVaultAndCloudStatusUI();
-
-        if (!useFirebase) return;
+        const now = Date.now();
         const payload = {
           vaultCode,
           uid,
@@ -1434,6 +1396,13 @@
         if (pinHash !== null) {
           payload.pinHash = pinHash;
         }
+        appState.vaultProfiles[vaultCode] = {
+          ...(appState.vaultProfiles[vaultCode] || {}),
+          ...payload
+        };
+        saveLocalVaultStatsForCode(vaultCode, payload.wins, payload.losses, now);
+        updateVaultAndCloudStatusUI();
+
         cloudGetDoc('vault_profiles', safeKey)
           .then((ex) => {
             if (ex) {
@@ -1443,24 +1412,6 @@
             return cloudSetDoc('vault_profiles', safeKey, payload, { merge: true });
           })
           .catch(() => {});
-      }
-
-      function recordVaultLoginHeartbeat(force = false) {
-        const now = Date.now();
-        if (!force && now - lastRecordedVaultLoginAt < 5 * 60 * 1000) return;
-        const vaultCode = getMyVaultCode();
-        const uid = getMyUid();
-        const nickname = getMyNickname();
-        syncVaultProfileToCloud(vaultCode, uid, nickname);
-        if (useFirebase && uid) {
-          cloudSetDoc('user_profiles', encodeRtdbKey(uid), {
-            uid,
-            nickname,
-            vaultCode,
-            lastLoginAt: now,
-            updatedAt: now
-          }, { merge: true }).catch(() => {});
-        }
       }
 
       function isDefaultGuestNickname(name) {
@@ -1485,60 +1436,62 @@
         const canMatchByNick = !isDefaultGuestNickname(myNick);
         let reclaimedCount = 0;
 
-        const syncSingleRoomOwnership = (r) => {
-          if (!r) return false;
+        const computeOwnershipPatch = (r) => {
+          if (!r) return null;
+          const patch = {};
           let changed = false;
 
           const matchHost =
             (myVault && r.hostVaultCode === myVault) ||
             (r.hostUid === myUid);
           if (matchHost) {
-            if (r.hostUid !== myUid) { r.hostUid = myUid; changed = true; }
-            if (myVault && r.hostVaultCode !== myVault) { r.hostVaultCode = myVault; changed = true; }
-            if (canMatchByNick && r.hostName !== myNick) { r.hostName = myNick; changed = true; }
+            if (r.hostUid !== myUid) { r.hostUid = myUid; patch.hostUid = myUid; changed = true; }
+            if (myVault && r.hostVaultCode !== myVault) { r.hostVaultCode = myVault; patch.hostVaultCode = myVault; changed = true; }
+            if (canMatchByNick && r.hostName !== myNick) { r.hostName = myNick; patch.hostName = myNick; changed = true; }
           }
 
           const matchBlack =
             (myVault && r.blackVaultCode === myVault) ||
             (r.blackUid === myUid);
           if (matchBlack) {
-            if (r.blackUid !== myUid) { r.blackUid = myUid; changed = true; }
-            if (myVault && r.blackVaultCode !== myVault) { r.blackVaultCode = myVault; changed = true; }
-            if (canMatchByNick && r.blackName !== myNick) { r.blackName = myNick; changed = true; }
+            if (r.blackUid !== myUid) { r.blackUid = myUid; patch.blackUid = myUid; changed = true; }
+            if (myVault && r.blackVaultCode !== myVault) { r.blackVaultCode = myVault; patch.blackVaultCode = myVault; changed = true; }
+            if (canMatchByNick && r.blackName !== myNick) { r.blackName = myNick; patch.blackName = myNick; changed = true; }
           }
 
           const matchWhite =
             (myVault && r.whiteVaultCode === myVault) ||
             (r.whiteUid === myUid);
           if (matchWhite) {
-            if (r.whiteUid !== myUid) { r.whiteUid = myUid; changed = true; }
-            if (myVault && r.whiteVaultCode !== myVault) { r.whiteVaultCode = myVault; changed = true; }
-            if (canMatchByNick && r.whiteName !== myNick) { r.whiteName = myNick; changed = true; }
+            if (r.whiteUid !== myUid) { r.whiteUid = myUid; patch.whiteUid = myUid; changed = true; }
+            if (myVault && r.whiteVaultCode !== myVault) { r.whiteVaultCode = myVault; patch.whiteVaultCode = myVault; changed = true; }
+            if (canMatchByNick && r.whiteName !== myNick) { r.whiteName = myNick; patch.whiteName = myNick; changed = true; }
           }
 
           const matchPresenter =
             (myVault && r.studyControllerVaultCode === myVault) ||
             (r.studyControllerUid === myUid);
           if (matchPresenter) {
-            if (r.studyControllerUid !== myUid) { r.studyControllerUid = myUid; changed = true; }
-            if (myVault && r.studyControllerVaultCode !== myVault) { r.studyControllerVaultCode = myVault; changed = true; }
-            if (canMatchByNick && r.studyControllerName !== myNick) { r.studyControllerName = myNick; changed = true; }
+            if (r.studyControllerUid !== myUid) { r.studyControllerUid = myUid; patch.studyControllerUid = myUid; changed = true; }
+            if (myVault && r.studyControllerVaultCode !== myVault) { r.studyControllerVaultCode = myVault; patch.studyControllerVaultCode = myVault; changed = true; }
+            if (canMatchByNick && r.studyControllerName !== myNick) { r.studyControllerName = myNick; patch.studyControllerName = myNick; changed = true; }
           }
 
-          return changed;
+          return changed ? patch : null;
         };
 
         Object.values(appState.rooms || {}).forEach((r) => {
-          if (syncSingleRoomOwnership(r)) {
+          const patch = computeOwnershipPatch(r);
+          if (patch) {
             reclaimedCount++;
             if (useFirebase) {
-              cloudSetDoc('room_summaries', r.id, buildRoomSummaryFromRoom(r), { merge: true }).catch(() => {});
-              cloudSetDoc('rooms', r.id, serializeRoomForFirestore(r), { merge: true }).catch(() => {});
+              cloudSetDoc('rooms', r.id, patch, { merge: true }).catch(() => {});
+              cloudSetDoc('room_summaries', r.id, patch, { merge: true }).catch(() => {});
             }
           }
         });
 
-        if (state && syncSingleRoomOwnership(state)) {
+        if (state && computeOwnershipPatch(state)) {
           reclaimedCount++;
           updateMyRoomPresence(state.id, true);
           persistCurrentRoomAndSync(false);
@@ -1632,13 +1585,18 @@
 
           reclaimMatchingRolesAcrossRooms(targetUid, targetNick, norm);
           syncVaultProfileToCloud(norm, targetUid, targetNick, cloudProf?.pinHash || enteredPinHash || '');
+          cloudSetDoc(
+            'user_profiles',
+            encodeRtdbKey(targetUid),
+            { uid: targetUid, nickname: targetNick, vaultCode: norm, lastLoginAt: Date.now(), updatedAt: Date.now() },
+            { merge: true }
+          ).catch(() => {});
 
           loadVaultRecordsForCode(norm);
           subscribeVaultProfileStats(norm);
           renderLobbyRooms();
           if (state) {
             updateMyRoomPresence(state.id, true);
-            recomputeRoomUnreadFromMessages();
             updateAllRoomUI();
           }
           showToast(`✅ 已切換為角色「${targetNick}」（識別碼：${norm}）`);
@@ -1659,12 +1617,17 @@
           updateVaultAndCloudStatusUI();
 
           syncVaultProfileToCloud(norm, newUid, freshNick, enteredPinHash);
+          cloudSetDoc(
+            'user_profiles',
+            encodeRtdbKey(newUid),
+            { uid: newUid, nickname: freshNick, vaultCode: norm, lastLoginAt: Date.now(), updatedAt: Date.now() },
+            { merge: true }
+          ).catch(() => {});
           loadVaultRecordsForCode(norm);
           subscribeVaultProfileStats(norm);
           renderLobbyRooms();
           if (state) {
             updateMyRoomPresence(state.id, true);
-            recomputeRoomUnreadFromMessages();
             updateAllRoomUI();
           }
           showToast(`🆕 識別碼「${norm}」不存在，已用此識別碼建立新角色「${freshNick}」！`, 3600);
@@ -1758,7 +1721,13 @@
         if (modalLossesEl) modalLossesEl.textContent = String(stats.losses);
         if (modalWinrateEl) modalWinrateEl.textContent = `${winRate}%`;
         if (modalLastLoginEl) {
-          modalLastLoginEl.textContent = formatLastLoginTime(stats.lastLoginAt || lastRecordedVaultLoginAt);
+          if (stats.lastLoginAt > 0) {
+            const d = new Date(stats.lastLoginAt);
+            const tsStr = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            modalLastLoginEl.textContent = `🕒 最後登入時間：${tsStr}`;
+          } else {
+            modalLastLoginEl.textContent = '🕒 最後登入時間：連線同步中...';
+          }
         }
         if (modalVaultInp && document.activeElement !== modalVaultInp) {
           modalVaultInp.value = code;
@@ -1926,34 +1895,35 @@
         if (changed && (oldUid !== finalUid || (hasExplicitPersistedNickname && oldName !== finalName))) {
           Object.values(appState.rooms || {}).forEach((r) => {
             if (!r) return;
+            const patch = {};
             let cloudRoomChanged = false;
             if (r.hostUid === oldUid || r.hostUid === finalUid || (myVault && r.hostVaultCode === myVault)) {
-              r.hostUid = finalUid;
-              if (myVault) r.hostVaultCode = myVault;
-              if (hasExplicitPersistedNickname) r.hostName = finalName;
+              r.hostUid = finalUid; patch.hostUid = finalUid;
+              if (myVault) { r.hostVaultCode = myVault; patch.hostVaultCode = myVault; }
+              if (hasExplicitPersistedNickname) { r.hostName = finalName; patch.hostName = finalName; }
               cloudRoomChanged = true;
             }
             if (r.blackUid === oldUid || r.blackUid === finalUid || (myVault && r.blackVaultCode === myVault)) {
-              r.blackUid = finalUid;
-              if (myVault) r.blackVaultCode = myVault;
-              if (hasExplicitPersistedNickname) r.blackName = finalName;
+              r.blackUid = finalUid; patch.blackUid = finalUid;
+              if (myVault) { r.blackVaultCode = myVault; patch.blackVaultCode = myVault; }
+              if (hasExplicitPersistedNickname) { r.blackName = finalName; patch.blackName = finalName; }
               cloudRoomChanged = true;
             }
             if (r.whiteUid === oldUid || r.whiteUid === finalUid || (myVault && r.whiteVaultCode === myVault)) {
-              r.whiteUid = finalUid;
-              if (myVault) r.whiteVaultCode = myVault;
-              if (hasExplicitPersistedNickname) r.whiteName = finalName;
+              r.whiteUid = finalUid; patch.whiteUid = finalUid;
+              if (myVault) { r.whiteVaultCode = myVault; patch.whiteVaultCode = myVault; }
+              if (hasExplicitPersistedNickname) { r.whiteName = finalName; patch.whiteName = finalName; }
               cloudRoomChanged = true;
             }
             if (r.studyControllerUid === oldUid || r.studyControllerUid === finalUid || (myVault && r.studyControllerVaultCode === myVault)) {
-              r.studyControllerUid = finalUid;
-              if (myVault) r.studyControllerVaultCode = myVault;
-              if (hasExplicitPersistedNickname) r.studyControllerName = finalName;
+              r.studyControllerUid = finalUid; patch.studyControllerUid = finalUid;
+              if (myVault) { r.studyControllerVaultCode = myVault; patch.studyControllerVaultCode = myVault; }
+              if (hasExplicitPersistedNickname) { r.studyControllerName = finalName; patch.studyControllerName = finalName; }
               cloudRoomChanged = true;
             }
             if (cloudRoomChanged && useFirebase) {
-              cloudSetDoc('room_summaries', r.id, buildRoomSummaryFromRoom(r), { merge: true }).catch(() => {});
-              cloudSetDoc('rooms', r.id, serializeRoomForFirestore(r), { merge: true }).catch(() => {});
+              cloudSetDoc('rooms', r.id, patch, { merge: true }).catch(() => {});
+              cloudSetDoc('room_summaries', r.id, patch, { merge: true }).catch(() => {});
             }
           });
 
@@ -1994,28 +1964,6 @@
           renderLobbyRooms();
           if (state) updateAllRoomUI();
         }
-      }
-
-      // ==================== 以房間為中心的跨裝置／離線新留言未讀判斷（對弈室與擺盤研究室通用） ====================
-      function getMyRoomReadAt(room) {
-        if (!room || !room.readBy || typeof room.readBy !== 'object') return 0;
-        const myVaultKey = encodeRtdbKey(getMyVaultCode());
-        return Number(room.readBy[myVaultKey]) || 0;
-      }
-
-      function hasRoomUnreadChat(room) {
-        if (!room) return false;
-        const lastChatAt = Number(room.lastChatAt) || 0;
-        if (lastChatAt <= 0) return false;
-
-        const myVault = getMyVaultCode();
-        const myUid = getMyUid();
-        const lastSenderVault = normalizeVaultCode(room.lastChatVaultCode || '');
-        if (lastSenderVault && myVault && lastSenderVault === myVault) return false;
-        if (!lastSenderVault && room.lastChatUid && room.lastChatUid === myUid) return false;
-
-        const myReadAt = getMyRoomReadAt(room);
-        return lastChatAt > myReadAt;
       }
 
       function getCoordLabel(x, y, size) {
@@ -2378,7 +2326,7 @@
         } catch (e) {}
       }
 
-      // ==================== 3. 圍棋規則引擎（提子、打劫、中國數子點目與勢力評估） ====================
+      // ==================== 3. 圍棋規則引擎（提子、打劫、中國數子點目） ====================
       function createEmptyBoard(size) {
         return Array.from({ length: size }, () => Array(size).fill(0));
       }
@@ -2519,50 +2467,24 @@
         };
       }
 
-      // 局勢評估：計算棋盤各交叉點的黑白勢力分布與預估目數差
-      function computeTerritoryInfluenceMap(board, komi = 7.5) {
+      // 局勢評估引擎：結合完全圍空判定與棋子多輪勢力輻射模型，計算棋盤黑白勢力分布
+      function evaluateBoardInfluenceAndTerritory(board, komi = 7.5) {
         const size = board.length;
-        let field = Array.from({ length: size }, (_, y) =>
-          Array.from({ length: size }, (_, x) => {
-            const v = board[y][x];
-            if (v === 1) return 1.0;
-            if (v === 2) return -1.0;
-            return 0.0;
-          })
-        );
-
-        const iterations = 6;
-        for (let iter = 0; iter < iterations; iter++) {
-          const next = Array.from({ length: size }, () => Array(size).fill(0));
-          for (let y = 0; y < size; y++) {
-            for (let x = 0; x < size; x++) {
-              const stone = board[y][x];
-              if (stone === 1) {
-                next[y][x] = 1.0;
-                continue;
-              }
-              if (stone === 2) {
-                next[y][x] = -1.0;
-                continue;
-              }
-              let sum = field[y][x] * 0.45;
-              let weight = 0.45;
-              for (const [nx, ny] of getNeighbors(x, y, size)) {
-                const nStone = board[ny][nx];
-                const w = nStone !== 0 ? 0.32 : 0.22;
-                sum += field[ny][nx] * w;
-                weight += w;
-              }
-              next[y][x] = Math.max(-1, Math.min(1, sum / weight));
-            }
-          }
-          field = next;
-        }
-
+        const ownership = Array.from({ length: size }, () => Array(size).fill(0));
         const visited = Array.from({ length: size }, () => Array(size).fill(false));
+        const sealedOwner = Array.from({ length: size }, () => Array(size).fill(0));
+
+        let blackStones = 0;
+        let whiteStones = 0;
+
         for (let y = 0; y < size; y++) {
           for (let x = 0; x < size; x++) {
-            if (board[y][x] === 0 && !visited[y][x]) {
+            const v = board[y][x];
+            if (v === 1) {
+              blackStones++;
+            } else if (v === 2) {
+              whiteStones++;
+            } else if (!visited[y][x]) {
               const region = [];
               const borders = new Set();
               const stack = [[x, y]];
@@ -2580,41 +2502,118 @@
                   }
                 }
               }
-              if (borders.size === 1 && region.length < size * size * 0.45) {
-                const ownerVal = borders.has(1) ? 0.95 : -0.95;
+              if (borders.size === 1) {
+                const owner = borders.has(1) ? 1 : -1;
                 for (const [rx, ry] of region) {
-                  field[ry][rx] = ownerVal;
+                  sealedOwner[ry][rx] = owner;
                 }
               }
             }
           }
         }
 
-        let blackPoints = 0;
-        let whitePoints = 0;
+        if (blackStones + whiteStones < 2) {
+          const whiteTotal = whiteStones + komi;
+          const diff = blackStones - whiteTotal;
+          return {
+            ownership,
+            blackStones,
+            whiteStones,
+            blackTerritory: 0,
+            whiteTerritory: 0,
+            blackTotal: blackStones,
+            whiteTotal,
+            komi,
+            winner: diff > 0 ? 'B' : 'W',
+            margin: Math.abs(diff)
+          };
+        }
+
+        const stoneSource = Array.from({ length: size }, () => Array(size).fill(0));
+        const libertyChecked = Array.from({ length: size }, () => Array(size).fill(false));
         for (let y = 0; y < size; y++) {
           for (let x = 0; x < size; x++) {
-            const stone = board[y][x];
-            if (stone === 1) {
-              blackPoints += 1;
-            } else if (stone === 2) {
-              whitePoints += 1;
-            } else {
-              const inf = field[y][x];
-              if (inf >= 0.22) blackPoints += inf >= 0.55 ? 1 : 0.5;
-              else if (inf <= -0.22) whitePoints += inf <= -0.55 ? 1 : 0.5;
+            const v = board[y][x];
+            if ((v === 1 || v === 2) && !libertyChecked[y][x]) {
+              const grp = getGroupAndLiberties(board, x, y);
+              const weight = grp.liberties <= 1 ? 0.35 : 1.0;
+              const sign = v === 1 ? 1 : -1;
+              for (const [sx, sy] of grp.stones) {
+                libertyChecked[sy][sx] = true;
+                stoneSource[sy][sx] = sign * weight;
+              }
             }
           }
         }
 
+        let field = stoneSource.map((row) => row.slice());
+        const iterations = 6;
+        for (let iter = 0; iter < iterations; iter++) {
+          const next = Array.from({ length: size }, () => Array(size).fill(0));
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              if (board[y][x] !== 0) {
+                next[y][x] = stoneSource[y][x];
+                continue;
+              }
+              let sum = field[y][x] * 0.45;
+              let weightSum = 0.45;
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  if (dx === 0 && dy === 0) continue;
+                  const nx = x + dx;
+                  const ny = y + dy;
+                  if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+                  const w = dx === 0 || dy === 0 ? 1.0 : 0.45;
+                  sum += field[ny][nx] * w;
+                  weightSum += w;
+                }
+              }
+              const edgeDistX = Math.min(x, size - 1 - x);
+              const edgeDistY = Math.min(y, size - 1 - y);
+              const cornerBonus = (edgeDistX <= 3 ? 1.06 : 1.0) * (edgeDistY <= 3 ? 1.06 : 1.0);
+              next[y][x] = Math.max(-1, Math.min(1, (sum / weightSum) * 0.88 * cornerBonus));
+            }
+          }
+          field = next;
+        }
+
+        let blackTerritory = 0;
+        let whiteTerritory = 0;
+        const THRESHOLD = 0.16;
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            if (board[y][x] !== 0) {
+              ownership[y][x] = 0;
+              continue;
+            }
+            const val = sealedOwner[y][x] !== 0 ? sealedOwner[y][x] : field[y][x];
+            ownership[y][x] = val;
+            if (val > THRESHOLD) {
+              blackTerritory++;
+            } else if (val < -THRESHOLD) {
+              whiteTerritory++;
+            }
+          }
+        }
+
+        const blackTotal = blackStones + blackTerritory;
+        const whitePoints = whiteStones + whiteTerritory;
         const whiteTotal = whitePoints + komi;
-        const diff = blackPoints - whiteTotal;
+        const diff = blackTotal - whiteTotal;
+
         return {
-          field,
-          blackPoints: Math.round(blackPoints * 10) / 10,
-          whiteTotal: Math.round(whiteTotal * 10) / 10,
-          winner: diff >= 0 ? 'B' : 'W',
-          margin: Math.round(Math.abs(diff) * 10) / 10
+          ownership,
+          blackStones,
+          whiteStones,
+          blackTerritory,
+          whiteTerritory,
+          blackTotal,
+          whiteTotal,
+          komi,
+          winner: diff > 0 ? 'B' : 'W',
+          margin: Math.abs(diff)
         };
       }
 
@@ -2623,6 +2622,9 @@
         lobbyTab: 'all',
         searchQuery: '',
         rooms: {},
+        recentRoomSummaries: {},
+        activeMatchSummaries: {},
+        searchRoomSummaries: {},
         roomsLoadedFromCloud: false,
         cloudProfiles: {},
         vaultProfiles: {},
@@ -2634,10 +2636,9 @@
           seat: 'B'
         },
         mobileRoomTab: 'control',
-        unreadRoomChatCount: 0,
-        loadedRoomMessages: [],
+        hasUnreadRoomChat: false,
         showMoveNumbers: false,
-        showTerritoryEval: false,
+        showTerritoryOverlay: false,
         clockTickSound: true,
         lastClockTickAudioKey: '',
         pendingMove: null,
@@ -2662,16 +2663,16 @@
       let isExternalFirebase = false;
       let initSyncPromise = null;
       let networkListenersBound = false;
-      let roomsActiveUnsubscribe = null;
-      let roomsLiveMatchUnsubscribe = null;
-      let activeSummariesCache = {};
-      let liveMatchSummariesCache = {};
+      let recentRoomsUnsubscribe = null;
+      let activeMatchesUnsubscribe = null;
       let lobbyChatUnsubscribe = null;
       let roomUnsubscribe = null;
       let roomChatUnsubscribe = null;
       let myRoomJoinedAt = 0;
       let currentPresenceRef = null;
       let studyCursorSyncTimer = null;
+      let searchCloudDebounceTimer = null;
+      let roomChatHighlightTimer = null;
       const renderedRoomChatIds = new Set();
 
       function getActiveFirebaseConfig() {
@@ -2712,57 +2713,6 @@
         return clean;
       }
 
-      // 建立不含棋盤陣列與完整手數的輕量化大廳摘要物件（包含 lastChatAt 與 readBy 以支援跨裝置/離線新留言提示）
-      function buildRoomSummaryFromRoom(room) {
-        if (!room || !room.id) return null;
-        const isStudy = room.mode === 'study';
-        const moveCount = isStudy
-          ? ((room.studyBranches && room.studyBranches[room.activeBranchId]?.moves?.length) || (room.moves || []).length)
-          : (room.moves || []).length;
-        const isLiveMatch = room.mode === 'match' && room.status !== 'finished' && !room.deleted;
-
-        return {
-          id: room.id,
-          code: room.code || '',
-          title: room.title || '圍棋房間',
-          mode: room.mode || 'match',
-          boardSize: Number(room.boardSize) || 19,
-          status: room.status || 'waiting',
-          lobbyKeepAlive: isLiveMatch ? 1 : 0,
-          turn: room.turn || 'B',
-          moveCount,
-          mainTime: Number(room.mainTime) || 0,
-          byoyomiSeconds: Number(room.byoyomiSeconds) || 0,
-          byoyomiPeriods: Number(room.byoyomiPeriods) || 0,
-          clocks: room.clocks || null,
-          lastTickAt: Number(room.lastTickAt) || 0,
-          waitTimeoutSeconds: Number(room.waitTimeoutSeconds) || 0,
-          waitDeadlineAt: Number(room.waitDeadlineAt) || 0,
-          hostUid: room.hostUid || null,
-          hostVaultCode: room.hostVaultCode || null,
-          hostName: room.hostName || '',
-          blackUid: room.blackUid || null,
-          blackVaultCode: room.blackVaultCode || null,
-          blackName: room.blackName || '',
-          whiteUid: room.whiteUid || null,
-          whiteVaultCode: room.whiteVaultCode || null,
-          whiteName: room.whiteName || '',
-          studyControllerUid: room.studyControllerUid || null,
-          studyControllerVaultCode: room.studyControllerVaultCode || null,
-          studyControllerName: room.studyControllerName || '',
-          activeMembers: room.activeMembers || {},
-          lastChatAt: Number(room.lastChatAt) || 0,
-          lastChatUid: room.lastChatUid || null,
-          lastChatVaultCode: room.lastChatVaultCode || null,
-          readBy: room.readBy && typeof room.readBy === 'object' ? room.readBy : {},
-          result: room.result || null,
-          deleted: !!room.deleted,
-          createdAt: Number(room.createdAt) || 0,
-          updatedAt: Number(room.updatedAt) || 0,
-          lastActivityAt: Number(room.lastActivityAt || room.updatedAt || room.createdAt) || 0
-        };
-      }
-
       async function cloudGetDoc(shortName, docId) {
         if (!rtdb) return null;
         const snap = await withTimeout(getCloudRef(`${shortName}/${docId}`).once('value'), 7000, 'CONNECTION_TIMEOUT');
@@ -2772,24 +2722,6 @@
       async function cloudListDocs(shortName, pageSize = 200) {
         if (!rtdb) return [];
         const snap = await withTimeout(getCloudRef(shortName).limitToLast(pageSize).once('value'), 7000, 'CONNECTION_TIMEOUT');
-        const val = snap.val();
-        if (!val || typeof val !== 'object') return [];
-        return Object.values(val).filter(Boolean);
-      }
-
-      async function cloudQueryByChildEqual(shortName, childKey, equalVal, limit = 100) {
-        if (!rtdb) return [];
-        const query = getCloudRef(shortName).orderByChild(childKey).equalTo(equalVal).limitToLast(limit);
-        const snap = await withTimeout(query.once('value'), 7000, 'CONNECTION_TIMEOUT');
-        const val = snap.val();
-        if (!val || typeof val !== 'object') return [];
-        return Object.values(val).filter(Boolean);
-      }
-
-      async function cloudQueryByChildStartAt(shortName, childKey, startVal, limit = 200) {
-        if (!rtdb) return [];
-        const query = getCloudRef(shortName).orderByChild(childKey).startAt(startVal).limitToLast(limit);
-        const snap = await withTimeout(query.once('value'), 7000, 'CONNECTION_TIMEOUT');
         const val = snap.val();
         if (!val || typeof val !== 'object') return [];
         return Object.values(val).filter(Boolean);
@@ -2831,6 +2763,282 @@
         const errHandler = (err) => { if (onError) onError(err); };
         query.on('value', handler, errHandler);
         return () => query.off('value', handler);
+      }
+
+      function buildRoomSummary(room) {
+        if (!room || !room.id) return null;
+        const isStudy = room.mode === 'study';
+        const activeBr = isStudy && room.studyBranches && room.activeBranchId
+          ? room.studyBranches[room.activeBranchId]
+          : null;
+        const moveCount = isStudy
+          ? ((activeBr && Array.isArray(activeBr.moves) ? activeBr.moves.length : 0) ||
+            (Array.isArray(room.moves) ? room.moves.length : 0) ||
+            Number(room.moveCount) ||
+            0)
+          : (Array.isArray(room.moves) ? room.moves.length : (Number(room.moveCount) || 0));
+
+        const isUnfinishedMatch = room.mode === 'match' && room.status !== 'finished' && !room.deleted;
+
+        return {
+          id: room.id,
+          code: room.code || '',
+          title: room.title || '圍棋房間',
+          mode: room.mode || 'match',
+          boardSize: room.boardSize || 19,
+          hostUid: room.hostUid || null,
+          hostVaultCode: room.hostVaultCode || null,
+          hostName: room.hostName || '',
+          createdAt: room.createdAt || Date.now(),
+          updatedAt: room.updatedAt || Date.now(),
+          lastActivityAt: room.lastActivityAt || room.createdAt || Date.now(),
+          activeMembers: room.activeMembers && typeof room.activeMembers === 'object' ? room.activeMembers : {},
+          status: room.status || 'waiting',
+          waitTimeoutSeconds: Number(room.waitTimeoutSeconds) || 0,
+          waitDeadlineAt: Number(room.waitDeadlineAt) || 0,
+          blackUid: room.blackUid || null,
+          blackVaultCode: room.blackVaultCode || null,
+          blackName: room.blackName || '',
+          whiteUid: room.whiteUid || null,
+          whiteVaultCode: room.whiteVaultCode || null,
+          whiteName: room.whiteName || '',
+          turn: room.turn || 'B',
+          moveCount,
+          mainTime: Number(room.mainTime) || 0,
+          byoyomiSeconds: Number(room.byoyomiSeconds) || 0,
+          byoyomiPeriods: Number(room.byoyomiPeriods) || 0,
+          clocks: room.clocks || null,
+          lastTickAt: room.lastTickAt || Date.now(),
+          result: room.result || null,
+          studyControllerUid: room.studyControllerUid || null,
+          studyControllerVaultCode: room.studyControllerVaultCode || null,
+          studyControllerName: room.studyControllerName || '',
+          lobbyKeepAlive: isUnfinishedMatch ? 1 : null,
+          deleted: !!room.deleted
+        };
+      }
+
+      function normalizeSummaryEntry(raw) {
+        if (!raw || typeof raw !== 'object' || !raw.id) return null;
+        return {
+          ...raw,
+          moveCount: Number(raw.moveCount) || (Array.isArray(raw.moves) ? raw.moves.length : 0),
+          activeMembers: raw.activeMembers && typeof raw.activeMembers === 'object' ? raw.activeMembers : {}
+        };
+      }
+
+      function rebuildMergedLobbyRooms() {
+        const now = Date.now();
+        const merged = {};
+        const hasSearch = !!appState.searchQuery.trim();
+        const sources = hasSearch
+          ? [appState.recentRoomSummaries, appState.activeMatchSummaries, appState.searchRoomSummaries]
+          : [appState.recentRoomSummaries, appState.activeMatchSummaries];
+
+        sources.forEach((bucket) => {
+          Object.values(bucket || {}).forEach((raw) => {
+            const item = normalizeSummaryEntry(raw);
+            if (!item || !item.id) return;
+            if (item.deleted || appState.deletedRoomIds.has(item.id)) return;
+            if (isRoomWaitExpired(item, now)) {
+              expireAndRemoveWaitingRoom(item);
+              return;
+            }
+            const existing = merged[item.id];
+            if (!existing || (item.updatedAt || 0) >= (existing.updatedAt || 0)) {
+              merged[item.id] = item;
+            }
+          });
+        });
+
+        appState.rooms = merged;
+
+        if (state && state.id && !merged[state.id] && appState.deletedRoomIds.has(state.id)) {
+          handleRemoteRoomDeleted();
+        }
+
+        const myVault = getMyVaultCode();
+        const myUid = getMyUid();
+        let needsOwnershipHeal = false;
+        if (myVault) {
+          Object.values(merged).forEach((data) => {
+            if (
+              (data.hostVaultCode === myVault && data.hostUid !== myUid) ||
+              (data.blackVaultCode === myVault && data.blackUid !== myUid) ||
+              (data.whiteVaultCode === myVault && data.whiteUid !== myUid) ||
+              (data.studyControllerVaultCode === myVault && data.studyControllerUid !== myUid)
+            ) {
+              needsOwnershipHeal = true;
+            }
+          });
+        }
+
+        recoverNicknameFromKnownData(myUid);
+        if (currentUser && currentUser.uid && currentUser.uid !== myUid) {
+          recoverNicknameFromKnownData(currentUser.uid);
+        }
+        if (needsOwnershipHeal) {
+          reclaimMatchingRolesAcrossRooms(myUid, getMyNickname(), myVault);
+        }
+
+        renderLobbyRooms();
+        tryAutoJoinPendingRoom();
+      }
+
+      async function syncMissingOrStaleRoomSummaries() {
+        if (!useFirebase || !rtdb) return;
+        try {
+          const now = Date.now();
+          const cutoff24h = now - DAY_24_MS;
+
+          // 條件式向 rooms 查詢進行中、等待中與 24 小時內活躍的房間，補齊或校準 room_summaries 索引
+          const [playingSnap, waitingSnap, recentSnap] = await Promise.all([
+            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('playing').once('value'), 7000, 'CONNECTION_TIMEOUT'),
+            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('waiting').once('value'), 7000, 'CONNECTION_TIMEOUT'),
+            withTimeout(getCloudRef('rooms').orderByChild('lastActivityAt').startAt(cutoff24h).once('value'), 7000, 'CONNECTION_TIMEOUT')
+          ]);
+
+          const candidateMap = {};
+          [playingSnap.val(), waitingSnap.val(), recentSnap.val()].forEach((bucket) => {
+            if (!bucket || typeof bucket !== 'object') return;
+            Object.values(bucket).forEach((raw) => {
+              if (raw && raw.id && !raw.deleted && !appState.deletedRoomIds.has(raw.id)) {
+                candidateMap[raw.id] = raw;
+              }
+            });
+          });
+
+          const updates = {};
+          let localChanged = false;
+
+          Object.values(candidateMap).forEach((rawDoc) => {
+            const fullRoom = normalizeRoomFromRemote(rawDoc);
+            if (!fullRoom || !fullRoom.id || fullRoom.deleted) return;
+            if (isRoomWaitExpired(fullRoom, now)) return;
+
+            const summary = buildRoomSummary(fullRoom);
+            if (!summary) return;
+
+            const existing =
+              appState.activeMatchSummaries[fullRoom.id] ||
+              appState.recentRoomSummaries[fullRoom.id] ||
+              appState.rooms[fullRoom.id];
+
+            const isMissingOrStale =
+              !existing ||
+              (summary.updatedAt || 0) > (existing.updatedAt || 0) ||
+              summary.turn !== existing.turn ||
+              summary.status !== existing.status ||
+              (summary.moveCount || 0) !== (existing.moveCount || 0) ||
+              (summary.blackUid || null) !== (existing.blackUid || null) ||
+              (summary.whiteUid || null) !== (existing.whiteUid || null);
+
+            if (isMissingOrStale) {
+              updates[fullRoom.id] = sanitizeForRtdb(summary);
+              if ((summary.lastActivityAt || 0) >= cutoff24h) {
+                appState.recentRoomSummaries[fullRoom.id] = summary;
+              }
+              if (summary.lobbyKeepAlive === 1) {
+                appState.activeMatchSummaries[fullRoom.id] = summary;
+              } else {
+                delete appState.activeMatchSummaries[fullRoom.id];
+              }
+              localChanged = true;
+            }
+          });
+
+          if (Object.keys(updates).length > 0) {
+            await withTimeout(getCloudRef('room_summaries').update(updates), 8000, 'WRITE_TIMEOUT');
+          }
+          if (localChanged) {
+            appState.roomsLoadedFromCloud = true;
+            rebuildMergedLobbyRooms();
+          }
+        } catch (e) {}
+      }
+
+      function subscribeLobbyRoomSummaries() {
+        if (recentRoomsUnsubscribe) { recentRoomsUnsubscribe(); recentRoomsUnsubscribe = null; }
+        if (activeMatchesUnsubscribe) { activeMatchesUnsubscribe(); activeMatchesUnsubscribe = null; }
+        if (!useFirebase || !rtdb) return;
+
+        const cutoff24h = Date.now() - DAY_24_MS;
+
+        // 條件查詢 1：僅訂閱過去 24 小時內有活動的房間摘要（orderByChild('lastActivityAt').startAt(...)）
+        const recentQuery = getCloudRef('room_summaries').orderByChild('lastActivityAt').startAt(cutoff24h);
+        const recentHandler = (snap) => {
+          appState.roomsLoadedFromCloud = true;
+          updateFirebaseStatusUI('connected');
+          const val = snap.val();
+          const nextRecent = {};
+          if (val && typeof val === 'object') {
+            Object.values(val).forEach((item) => {
+              if (item && item.id && !item.deleted) nextRecent[item.id] = item;
+            });
+          }
+          appState.recentRoomSummaries = nextRecent;
+          rebuildMergedLobbyRooms();
+        };
+        const errHandler = (err) => {
+          updateFirebaseStatusUI('error', `讀取房間索引失敗：${formatFirebaseError(err)}`);
+        };
+        recentQuery.on('value', recentHandler, errHandler);
+        recentRoomsUnsubscribe = () => recentQuery.off('value', recentHandler);
+
+        // 條件查詢 2：僅訂閱尚未結束的雙人對弈室（等待入座或慢棋進行中，orderByChild('lobbyKeepAlive').equalTo(1)）
+        const activeMatchQuery = getCloudRef('room_summaries').orderByChild('lobbyKeepAlive').equalTo(1);
+        const activeMatchHandler = (snap) => {
+          appState.roomsLoadedFromCloud = true;
+          updateFirebaseStatusUI('connected');
+          const val = snap.val();
+          const nextActive = {};
+          if (val && typeof val === 'object') {
+            Object.values(val).forEach((item) => {
+              if (item && item.id && !item.deleted) nextActive[item.id] = item;
+            });
+          }
+          appState.activeMatchSummaries = nextActive;
+          rebuildMergedLobbyRooms();
+        };
+        activeMatchQuery.on('value', activeMatchHandler, errHandler);
+        activeMatchesUnsubscribe = () => activeMatchQuery.off('value', activeMatchHandler);
+      }
+
+      async function searchRoomSummariesInCloud(rawQuery) {
+        const trimmed = String(rawQuery || '').trim();
+        if (!trimmed) {
+          appState.searchRoomSummaries = {};
+          rebuildMergedLobbyRooms();
+          return;
+        }
+        if (!useFirebase || !rtdb) return;
+
+        const extractedKey = extractRoomKeyFromInput(trimmed);
+        try {
+          if (/^\d{6}$/.test(extractedKey)) {
+            const snap = await withTimeout(
+              getCloudRef('room_summaries').orderByChild('code').equalTo(extractedKey).once('value'),
+              6000,
+              'CONNECTION_TIMEOUT'
+            );
+            const val = snap.val();
+            const found = {};
+            if (val && typeof val === 'object') {
+              Object.values(val).forEach((item) => {
+                if (item && item.id && !item.deleted) found[item.id] = item;
+              });
+            }
+            appState.searchRoomSummaries = found;
+          } else {
+            const docs = await cloudListDocs('room_summaries', 200);
+            const found = {};
+            docs.forEach((item) => {
+              if (item && item.id && !item.deleted) found[item.id] = item;
+            });
+            appState.searchRoomSummaries = found;
+          }
+          rebuildMergedLobbyRooms();
+        } catch (e) {}
       }
 
       function updateFirebaseStatusUI(status, detailMsg = '') {
@@ -2886,7 +3094,6 @@
         return Array.isArray(list) ? list : [];
       }
 
-      // 條件式查詢：僅向資料庫索取當前識別碼名下的棋譜
       async function loadVaultRecordsForCode(vaultCode) {
         const code = normalizeVaultCode(vaultCode || getMyVaultCode());
         const localCached = loadLocalVaultRecordsForCode(code);
@@ -2896,11 +3103,19 @@
         if (!useFirebase || !rtdb || !code) return;
 
         try {
-          const docs = await cloudQueryByChildEqual('vault_records', 'vaultCode', code, 300);
+          // 條件式查詢：僅抓取屬於目前識別碼（vaultCode）的雲端棋譜
+          const snap = await withTimeout(
+            getCloudRef('vault_records').orderByChild('vaultCode').equalTo(code).once('value'),
+            7000,
+            'CONNECTION_TIMEOUT'
+          );
+          const val = snap.val();
           const cloudMap = {};
-          docs.forEach((d) => {
-            if (d && d.id && d.vaultCode === code) cloudMap[d.id] = d;
-          });
+          if (val && typeof val === 'object') {
+            Object.values(val).forEach((d) => {
+              if (d && d.id && d.vaultCode === code) cloudMap[d.id] = d;
+            });
+          }
           const merged = Object.values(cloudMap);
           merged.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
           appState.records = merged;
@@ -2970,7 +3185,6 @@
           ? { B: Number(copy.captures.B) || 0, W: Number(copy.captures.W) || 0 }
           : { B: 0, W: 0 };
         copy.activeMembers = copy.activeMembers && typeof copy.activeMembers === 'object' ? copy.activeMembers : {};
-        copy.readBy = copy.readBy && typeof copy.readBy === 'object' ? copy.readBy : {};
 
         if (copy.studyBranches && typeof copy.studyBranches === 'object') {
           Object.values(copy.studyBranches).forEach((br) => {
@@ -3082,141 +3296,13 @@
         return initSyncPromise;
       }
 
-      // 條件式比對同步：僅針對進行中/等待中/24小時內活躍的房間補齊或更新 room_summaries（不抓取歷史舊局）
-      async function syncMissingOrStaleRoomSummaries() {
-        if (!useFirebase || !rtdb) return;
-        try {
-          const cutoff = Date.now() - DAY_24_MS;
-          const [playingRooms, waitingRooms, recentRooms] = await Promise.all([
-            cloudQueryByChildEqual('rooms', 'status', 'playing', 150).catch(() => []),
-            cloudQueryByChildEqual('rooms', 'status', 'waiting', 150).catch(() => []),
-            cloudQueryByChildStartAt('rooms', 'lastActivityAt', cutoff, 150).catch(() => [])
-          ]);
-
-          const candidateMap = {};
-          [...playingRooms, ...waitingRooms, ...recentRooms].forEach((raw) => {
-            if (raw && raw.id && !raw.deleted && !appState.deletedRoomIds.has(raw.id)) {
-              candidateMap[raw.id] = raw;
-            }
-          });
-
-          const updates = {};
-          let syncCount = 0;
-
-          Object.values(candidateMap).forEach((raw) => {
-            const norm = normalizeRoomFromRemote(raw);
-            if (!norm || !norm.id) return;
-            const summary = buildRoomSummaryFromRoom(norm);
-            if (!summary) return;
-
-            const existing = appState.rooms[norm.id];
-            const needsSync =
-              !existing ||
-              existing.status !== summary.status ||
-              existing.turn !== summary.turn ||
-              existing.blackUid !== summary.blackUid ||
-              existing.whiteUid !== summary.whiteUid ||
-              (Number(summary.lastChatAt) || 0) > (Number(existing.lastChatAt) || 0) ||
-              (Number(summary.updatedAt) || 0) > (Number(existing.updatedAt) || 0);
-
-            if (needsSync) {
-              appState.rooms[norm.id] = { ...(existing || {}), ...summary };
-              if (summary.lobbyKeepAlive === 1) {
-                liveMatchSummariesCache[norm.id] = summary;
-              } else {
-                delete liveMatchSummariesCache[norm.id];
-              }
-              if ((summary.lastActivityAt || 0) >= cutoff) {
-                activeSummariesCache[norm.id] = summary;
-              }
-              updates[`room_summaries/${norm.id}`] = sanitizeForRtdb(summary);
-              syncCount++;
-            }
-          });
-
-          if (syncCount > 0) {
-            await withTimeout(getCloudRef('').update(updates), 8000, 'WRITE_TIMEOUT');
-            renderLobbyRooms();
-          }
-        } catch (e) {}
-      }
-
-      // 合併兩個條件查詢（近 24 小時活躍房間 + 所有進行中/等待中對弈室）的結果
-      function mergeAndApplyConditionalSummaries() {
-        appState.roomsLoadedFromCloud = true;
-        updateFirebaseStatusUI('connected');
-        const combinedMap = { ...activeSummariesCache, ...liveMatchSummariesCache };
-        let needsOwnershipHeal = false;
-        const seenIds = new Set();
-        const now = Date.now();
-
-        Object.values(combinedMap).forEach((rawDoc) => {
-          const data = normalizeRoomFromRemote(rawDoc);
-          if (!data || !data.id) return;
-          if (data.deleted || appState.deletedRoomIds.has(data.id)) {
-            delete appState.rooms[data.id];
-            if (state && state.id === data.id) {
-              handleRemoteRoomDeleted();
-            }
-            return;
-          }
-          if (isRoomWaitExpired(data, now)) {
-            expireAndRemoveWaitingRoom(data);
-            return;
-          }
-          seenIds.add(data.id);
-          const existingLocal = appState.rooms[data.id];
-          if (existingLocal && Array.isArray(existingLocal.board) && (existingLocal.updatedAt || 0) >= (data.updatedAt || 0)) {
-            const mergedReadBy = { ...(existingLocal.readBy || {}), ...(data.readBy || {}) };
-            appState.rooms[data.id] = {
-              ...existingLocal,
-              ...data,
-              readBy: mergedReadBy,
-              board: existingLocal.board,
-              moves: existingLocal.moves,
-              studyBranches: existingLocal.studyBranches
-            };
-          } else {
-            appState.rooms[data.id] = data;
-          }
-
-          const myVault = getMyVaultCode();
-          const myUid = getMyUid();
-          if (
-            myVault &&
-            ((data.hostVaultCode === myVault && data.hostUid !== myUid) ||
-              (data.blackVaultCode === myVault && data.blackUid !== myUid) ||
-              (data.whiteVaultCode === myVault && data.whiteUid !== myUid) ||
-              (data.studyControllerVaultCode === myVault && data.studyControllerUid !== myUid))
-          ) {
-            needsOwnershipHeal = true;
-          }
-        });
-
-        Object.keys(appState.rooms).forEach((existingId) => {
-          if (!seenIds.has(existingId) && (!state || state.id !== existingId)) {
-            delete appState.rooms[existingId];
-          }
-        });
-
-        recoverNicknameFromKnownData(getMyUid());
-        if (currentUser && currentUser.uid !== getMyUid()) {
-          recoverNicknameFromKnownData(currentUser.uid);
-        }
-        if (needsOwnershipHeal) {
-          reclaimMatchingRolesAcrossRooms(getMyUid(), getMyNickname(), getMyVaultCode());
-        }
-        renderLobbyRooms();
-        tryAutoJoinPendingRoom();
-      }
-
       async function runInitSyncBackend() {
         updateFirebaseStatusUI('connecting');
         updateVaultAndCloudStatusUI();
         recoverNicknameFromKnownData(getMyUid());
 
-        if (roomsActiveUnsubscribe) { roomsActiveUnsubscribe(); roomsActiveUnsubscribe = null; }
-        if (roomsLiveMatchUnsubscribe) { roomsLiveMatchUnsubscribe(); roomsLiveMatchUnsubscribe = null; }
+        if (recentRoomsUnsubscribe) { recentRoomsUnsubscribe(); recentRoomsUnsubscribe = null; }
+        if (activeMatchesUnsubscribe) { activeMatchesUnsubscribe(); activeMatchesUnsubscribe = null; }
         if (lobbyChatUnsubscribe) { lobbyChatUnsubscribe(); lobbyChatUnsubscribe = null; }
 
         if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -3246,6 +3332,14 @@
             window.addEventListener('offline', () => {
               useFirebase = false;
               updateFirebaseStatusUI('error', '網路已中斷，恢復連線後將自動重新連接 RTDB');
+            });
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible' && useFirebase) {
+                const stats = getVaultStats(getMyVaultCode());
+                if (!stats.lastLoginAt || Date.now() - stats.lastLoginAt > 30 * 60 * 1000) {
+                  syncProfileNicknameToCloud(getMyUid(), getMyNickname());
+                }
+              }
             });
           }
 
@@ -3292,7 +3386,6 @@
           }
 
           rtdb = firebase.database();
-          // 輕量化連線測試（僅讀取 1 筆摘要節點，不下載完整棋盤資料）
           await withTimeout(getCloudRef('room_summaries').limitToLast(1).once('value'), 6500, 'CONNECTION_TIMEOUT');
 
           useFirebase = true;
@@ -3311,41 +3404,9 @@
             await handleAuthenticatedUserReady(currentUser);
           }
 
-          // 若舊房間尚未建立或回合狀態落後於 room_summaries，執行條件式比對補齊
-          await syncMissingOrStaleRoomSummaries();
-
-          // 條件查詢 1：僅訂閱「近 24 小時內有活動」的房間摘要（排除沉睡超過 24 小時的舊研究室與舊對局）
-          const activeCutoff = Date.now() - DAY_24_MS;
-          const activeQuery = getCloudRef('room_summaries')
-            .orderByChild('lastActivityAt')
-            .startAt(activeCutoff)
-            .limitToLast(150);
-          const activeHandler = (snap) => {
-            const val = snap.val();
-            activeSummariesCache = val && typeof val === 'object' ? val : {};
-            mergeAndApplyConditionalSummaries();
-          };
-          const activeErrHandler = (err) => {
-            updateFirebaseStatusUI('error', `讀取活躍房間失敗：${formatFirebaseError(err)}`);
-          };
-          activeQuery.on('value', activeHandler, activeErrHandler);
-          roomsActiveUnsubscribe = () => activeQuery.off('value', activeHandler);
-
-          // 條件查詢 2：僅訂閱「進行中或等待中」的雙人對弈室摘要（確保慢棋對局即使超過 24 小時仍常駐大廳）
-          const liveMatchQuery = getCloudRef('room_summaries')
-            .orderByChild('lobbyKeepAlive')
-            .equalTo(1)
-            .limitToLast(150);
-          const liveMatchHandler = (snap) => {
-            const val = snap.val();
-            liveMatchSummariesCache = val && typeof val === 'object' ? val : {};
-            mergeAndApplyConditionalSummaries();
-          };
-          const liveMatchErrHandler = (err) => {
-            updateFirebaseStatusUI('error', `讀取進行中對弈室失敗：${formatFirebaseError(err)}`);
-          };
-          liveMatchQuery.on('value', liveMatchHandler, liveMatchErrHandler);
-          roomsLiveMatchUnsubscribe = () => liveMatchQuery.off('value', liveMatchHandler);
+          // 使用條件式索引訂閱輕量化大廳摘要（僅抓 24h 內活動房間與未結束對弈室）
+          subscribeLobbyRoomSummaries();
+          syncMissingOrStaleRoomSummaries();
 
           if (appState.pendingAutoJoinRoom) {
             fetchAndJoinRemoteRoomByParam(appState.pendingAutoJoinRoom);
@@ -3365,13 +3426,15 @@
           );
         }
 
-        loadVaultRecordsForCode(getMyVaultCode());
-        subscribeVaultProfileStats(getMyVaultCode());
+        const activeVault = getMyVaultCode();
+        const activeUid = getMyUid();
+        const activeNick = getMyNickname();
+        loadVaultRecordsForCode(activeVault);
+        subscribeVaultProfileStats(activeVault);
         needsCloudRegisterNewCharacter = false;
-        recordVaultLoginHeartbeat(true);
+        syncProfileNicknameToCloud(activeUid, activeNick);
       }
 
-      // 條件式手動刷新雲端（僅向資料庫索取近 24 小時活躍房間與進行中/等待中對弈室摘要）
       async function fetchRoomsFromCloudOnce(showFeedback = false) {
         if (!useFirebase) {
           if (showFeedback) showToast('⚠️ Firebase 尚未連線，正在嘗試重新連線...');
@@ -3379,29 +3442,45 @@
           return;
         }
         try {
-          await syncMissingOrStaleRoomSummaries();
-          const cutoff = Date.now() - DAY_24_MS;
-          const [recentDocs, liveMatchDocs] = await Promise.all([
-            cloudQueryByChildStartAt('room_summaries', 'lastActivityAt', cutoff, 150),
-            cloudQueryByChildEqual('room_summaries', 'lobbyKeepAlive', 1, 150)
+          const cutoff24h = Date.now() - DAY_24_MS;
+          const [recentSnap, activeSnap] = await Promise.all([
+            withTimeout(
+              getCloudRef('room_summaries').orderByChild('lastActivityAt').startAt(cutoff24h).once('value'),
+              7000,
+              'CONNECTION_TIMEOUT'
+            ),
+            withTimeout(
+              getCloudRef('room_summaries').orderByChild('lobbyKeepAlive').equalTo(1).once('value'),
+              7000,
+              'CONNECTION_TIMEOUT'
+            )
           ]);
 
-          const nextActive = {};
-          recentDocs.forEach((d) => {
-            if (d && d.id) nextActive[d.id] = d;
-          });
-          const nextLive = {};
-          liveMatchDocs.forEach((d) => {
-            if (d && d.id) nextLive[d.id] = d;
-          });
+          const nextRecent = {};
+          const rVal = recentSnap.val();
+          if (rVal && typeof rVal === 'object') {
+            Object.values(rVal).forEach((item) => {
+              if (item && item.id && !item.deleted) nextRecent[item.id] = item;
+            });
+          }
 
-          activeSummariesCache = nextActive;
-          liveMatchSummariesCache = nextLive;
-          mergeAndApplyConditionalSummaries();
+          const nextActive = {};
+          const aVal = activeSnap.val();
+          if (aVal && typeof aVal === 'object') {
+            Object.values(aVal).forEach((item) => {
+              if (item && item.id && !item.deleted) nextActive[item.id] = item;
+            });
+          }
+
+          appState.recentRoomSummaries = nextRecent;
+          appState.activeMatchSummaries = nextActive;
+          appState.roomsLoadedFromCloud = true;
+          updateFirebaseStatusUI('connected');
+          await syncMissingOrStaleRoomSummaries();
+          rebuildMergedLobbyRooms();
 
           if (showFeedback) {
-            const visibleCount = Object.keys(appState.rooms || {}).length;
-            showToast(`✅ 已條件式同步最新活躍房間（共 ${visibleCount} 間）`);
+            showToast(`✅ 已從 Firebase 條件同步最新房間（共 ${Object.keys(appState.rooms).length} 間）`);
           }
         } catch (err) {
           updateFirebaseStatusUI('error', `刷新房間失敗：${formatFirebaseError(err)}`);
@@ -3433,16 +3512,16 @@
           state.lastActivityAt = now;
         }
         const clean = serializeRoomForStorage(state);
-        const summary = buildRoomSummaryFromRoom(clean);
-        appState.rooms[state.id] = clean;
+        const summary = buildRoomSummary(clean);
         if (summary) {
-          if (summary.lobbyKeepAlive === 1) {
-            liveMatchSummariesCache[state.id] = summary;
-          } else {
-            delete liveMatchSummariesCache[state.id];
-          }
+          appState.rooms[state.id] = summary;
           if ((summary.lastActivityAt || 0) >= now - DAY_24_MS) {
-            activeSummariesCache[state.id] = summary;
+            appState.recentRoomSummaries[state.id] = summary;
+          }
+          if (summary.lobbyKeepAlive === 1) {
+            appState.activeMatchSummaries[state.id] = summary;
+          } else {
+            delete appState.activeMatchSummaries[state.id];
           }
         }
 
@@ -3466,6 +3545,9 @@
         if (!incoming || !state || incoming.id !== state.id) return;
         if (incoming.deleted || appState.deletedRoomIds.has(incoming.id)) {
           delete appState.rooms[incoming.id];
+          delete appState.recentRoomSummaries[incoming.id];
+          delete appState.activeMatchSummaries[incoming.id];
+          delete appState.searchRoomSummaries[incoming.id];
           handleRemoteRoomDeleted();
           return;
         }
@@ -3476,51 +3558,32 @@
         if ((incoming.updatedAt || 0) < localVersionTs) return;
         localVersionTs = incoming.updatedAt || Date.now();
         const prevMovesLen = (state.moves || []).length;
-        const mergedReadBy = { ...(state.readBy || {}), ...(incoming.readBy || {}) };
         state = incoming;
-        state.readBy = mergedReadBy;
+        let shouldPlayIncomingStone = true;
 
-        // 同步更新本地與雲端摘要，確保對手即使開啟舊版快取頁面落子，大廳待落子角標與留言狀態仍即時更新
-        const summary = buildRoomSummaryFromRoom(state);
-        if (summary) {
+        const incomingSummary = buildRoomSummary(state);
+        if (incomingSummary) {
           const prevSummary = appState.rooms[state.id];
-          appState.rooms[state.id] = summary;
-          if (summary.lobbyKeepAlive === 1) {
-            liveMatchSummariesCache[state.id] = summary;
-          } else {
-            delete liveMatchSummariesCache[state.id];
+          appState.rooms[state.id] = incomingSummary;
+          if ((incomingSummary.lastActivityAt || 0) >= Date.now() - DAY_24_MS) {
+            appState.recentRoomSummaries[state.id] = incomingSummary;
           }
-          if ((summary.lastActivityAt || 0) >= Date.now() - DAY_24_MS) {
-            activeSummariesCache[state.id] = summary;
+          if (incomingSummary.lobbyKeepAlive === 1) {
+            appState.activeMatchSummaries[state.id] = incomingSummary;
+          } else {
+            delete appState.activeMatchSummaries[state.id];
           }
           if (
             useFirebase &&
+            rtdb &&
             (!prevSummary ||
-              prevSummary.turn !== summary.turn ||
-              prevSummary.status !== summary.status ||
-              prevSummary.blackUid !== summary.blackUid ||
-              prevSummary.whiteUid !== summary.whiteUid ||
-              (Number(summary.lastChatAt) || 0) > (Number(prevSummary.lastChatAt) || 0))
+              prevSummary.turn !== incomingSummary.turn ||
+              prevSummary.status !== incomingSummary.status ||
+              (prevSummary.moveCount || 0) !== (incomingSummary.moveCount || 0))
           ) {
-            cloudSetDoc('room_summaries', state.id, summary).catch(() => {});
+            cloudSetDoc('room_summaries', state.id, incomingSummary).catch(() => {});
           }
         }
-
-        // 若房間摘要顯示有新留言且尚未被目前識別碼已讀，點亮持續型未讀標示
-        if (hasRoomUnreadChat(state)) {
-          const isMobileViewport = window.innerWidth < 1024;
-          const isMobileChatOpen = isMobileViewport && appState.mobileRoomTab === 'chat';
-          if (isMobileChatOpen) {
-            markRoomChatAsRead();
-          } else {
-            if ((appState.unreadRoomChatCount || 0) === 0) {
-              appState.unreadRoomChatCount = 1;
-            }
-            updateRoomChatUnreadUI();
-          }
-        }
-
-        let shouldPlayIncomingStone = true;
 
         if (state.mode === 'study') {
           ensureStudyBranchesInitialized(false);
@@ -3731,38 +3794,76 @@
         }
       }
 
-      // 條件式單筆精準進房查詢：直接查 roomId 或 orderByChild('code').equalTo(target)
       async function fetchAndJoinRemoteRoomByParam(rawTarget) {
         const target = extractRoomKeyFromInput(rawTarget);
         if (!target) return false;
         if (await tryAutoJoinPendingRoom(target)) return true;
-        if (!useFirebase) return false;
+        if (!useFirebase || !rtdb) return false;
 
         try {
+          // 1. 若為 room_xxx 完整 ID，直接讀取單一節點
           const docData = await cloudGetDoc('rooms', target);
-          if (docData) {
-            const data = normalizeRoomFromRemote(docData);
-            if (data && data.id) {
-              appState.rooms[data.id] = data;
-              return await tryAutoJoinPendingRoom(target);
+          if (docData && !docData.deleted) {
+            const fullRoom = normalizeRoomFromRemote(docData);
+            if (fullRoom && fullRoom.id) {
+              const summary = buildRoomSummary(fullRoom);
+              if (summary) appState.rooms[fullRoom.id] = summary;
+              appState.pendingAutoJoinRoom = '';
+              await enterRoom(fullRoom.id, fullRoom);
+              showToast(`已透過連結自動進入房間 #${fullRoom.code || ''}`);
+              return true;
             }
           }
-          const byCodeDocs = await cloudQueryByChildEqual('rooms', 'code', String(target), 5);
-          const matchedRaw = byCodeDocs.find((d) => d && !d.deleted && String(d.code) === String(target));
-          if (matchedRaw) {
-            const matchedRoom = normalizeRoomFromRemote(matchedRaw);
-            if (matchedRoom && matchedRoom.id) {
-              appState.rooms[matchedRoom.id] = matchedRoom;
-              return await tryAutoJoinPendingRoom(target);
+
+          // 2. 條件式查詢房號 code（先查輕量化索引 room_summaries，若無則查 rooms）
+          const sumSnap = await withTimeout(
+            getCloudRef('room_summaries').orderByChild('code').equalTo(target).once('value'),
+            6500,
+            'CONNECTION_TIMEOUT'
+          );
+          const sumVal = sumSnap.val();
+          let matchedSummary = null;
+          if (sumVal && typeof sumVal === 'object') {
+            matchedSummary = Object.values(sumVal).find((r) => r && r.id && !r.deleted) || null;
+          }
+          if (matchedSummary) {
+            appState.rooms[matchedSummary.id] = normalizeSummaryEntry(matchedSummary);
+            appState.pendingAutoJoinRoom = '';
+            await enterRoom(matchedSummary.id);
+            showToast(`已透過連結自動進入房間 #${matchedSummary.code || ''}`);
+            return true;
+          }
+
+          const roomSnap = await withTimeout(
+            getCloudRef('rooms').orderByChild('code').equalTo(target).once('value'),
+            6500,
+            'CONNECTION_TIMEOUT'
+          );
+          const roomVal = roomSnap.val();
+          let matchedRoom = null;
+          if (roomVal && typeof roomVal === 'object') {
+            const raw = Object.values(roomVal).find((r) => r && r.id && !r.deleted) || null;
+            if (raw) matchedRoom = normalizeRoomFromRemote(raw);
+          }
+          if (matchedRoom) {
+            const summary = buildRoomSummary(matchedRoom);
+            if (summary) {
+              appState.rooms[matchedRoom.id] = summary;
+              cloudSetDoc('room_summaries', matchedRoom.id, summary).catch(() => {});
             }
+            appState.pendingAutoJoinRoom = '';
+            await enterRoom(matchedRoom.id, matchedRoom);
+            showToast(`已透過連結自動進入房間 #${matchedRoom.code || ''}`);
+            return true;
           }
         } catch (e) {}
         return false;
       }
 
+      let isAutoJoiningRoom = false;
       async function tryAutoJoinPendingRoom(overrideTarget = '') {
         const target = extractRoomKeyFromInput(overrideTarget || appState.pendingAutoJoinRoom);
-        if (!target) return false;
+        if (!target || isAutoJoiningRoom) return false;
         if (state && (state.id === target || String(state.code) === target)) {
           appState.pendingAutoJoinRoom = '';
           return true;
@@ -3772,9 +3873,14 @@
           (r) => r && (r.id === target || String(r.code) === target)
         );
         if (matched) {
+          isAutoJoiningRoom = true;
           appState.pendingAutoJoinRoom = '';
-          await enterRoom(matched.id);
-          showToast(`已透過連結自動進入房間 #${matched.code || ''}`);
+          try {
+            await enterRoom(matched.id);
+            showToast(`已透過連結自動進入房間 #${matched.code || ''}`);
+          } finally {
+            isAutoJoiningRoom = false;
+          }
           return true;
         }
         return false;
@@ -3958,8 +4064,7 @@
 
         listEl.innerHTML = items.map(({ room: r, myColor, category, clockInfo }) => {
           const isCurrentRoom = state && state.id === r.id;
-          const hasUnread = hasRoomUnreadChat(r);
-          const moveCount = typeof r.moveCount === 'number' ? r.moveCount : (r.moves || []).length;
+          const moveCount = Array.isArray(r.moves) ? r.moves.length : (Number(r.moveCount) || 0);
           const myColorText = myColor === 'B' ? '● 執黑' : '○ 執白';
           const oppName = myColor === 'B' ? (r.whiteName || '等待入座...') : (r.blackName || '等待入座...');
 
@@ -3981,16 +4086,11 @@
             statusHtml = `<span class="px-2 py-0.5 rounded-full bg-stone-100 text-stone-500 text-[11px] font-bold shrink-0">🏁 已結束 (${winText})</span>`;
           }
 
-          const unreadBadgeHtml = hasUnread
-            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shrink-0 shadow-2xs"><span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span><span>💬 新留言</span></span>`
-            : '';
-
           return `
             <div data-jump-match-room="${escapeHtml(r.id)}" class="cursor-pointer rounded-2xl border-2 p-3 transition flex flex-col gap-1.5 ${cardClass}">
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <div class="flex items-center gap-1.5 min-w-0">
                   ${statusHtml}
-                  ${unreadBadgeHtml}
                   <span class="text-[11px] font-bold text-stone-500 shrink-0">${r.boardSize || 19}路 · #${escapeHtml(r.code || '')}</span>
                   ${isCurrentRoom ? '<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0">目前房間</span>' : ''}
                 </div>
@@ -4062,7 +4162,7 @@
         if (!list.length) {
           grid.innerHTML = `
             <div class="col-span-full p-8 text-center rounded-2xl bg-white border border-dashed border-stone-300 text-stone-500 text-xs sm:text-sm">
-              ${q ? '找不到符合條件的雲端房間，若是房號或房間連結可點擊右側「立即進房 →」直接向資料庫查詢！' : 'Firebase 雲端目前尚無活躍房間，點擊右上角「＋ 建立房間」立即在雲端開局！'}
+              ${q ? '找不到符合條件的雲端房間，若是房號或房間連結可點擊右側「立即進房 →」嘗試連線！' : 'Firebase 雲端目前尚無活躍房間，點擊右上角「＋ 建立房間」立即在雲端開局！'}
             </div>`;
           return;
         }
@@ -4072,21 +4172,14 @@
           const isWaitingMatch = isWaitingMatchRoom(r);
           const isHost = isRoomHost(r);
           const isStale = isRoomHiddenStale(r, now);
-          const hasUnreadChat = hasRoomUnreadChat(r);
           const memberCount = getRoomOnlineCount(r);
-          const moveCount = typeof r.moveCount === 'number'
-            ? r.moveCount
-            : isStudy
-              ? ((r.studyBranches && r.studyBranches[r.activeBranchId]?.moves?.length) || (r.moves || []).length)
-              : (r.moves || []).length;
+          const moveCount = isStudy
+            ? ((r.studyBranches && r.studyBranches[r.activeBranchId]?.moves?.length) || (Array.isArray(r.moves) ? r.moves.length : 0) || Number(r.moveCount) || 0)
+            : (Array.isArray(r.moves) ? r.moves.length : (Number(r.moveCount) || 0));
 
           const deadline = Number(r.waitDeadlineAt) || 0;
           const waitRemBadge = isWaitingMatch && deadline > now
             ? `<span data-wait-deadline="${deadline}" class="px-2 py-0.5 rounded-full bg-rose-100 border border-rose-300 text-rose-800 text-[10px] font-bold shrink-0">⏳ 剩 ${formatRemainingWaitTime(deadline - now)}</span>`
-            : '';
-
-          const unreadChatBadge = hasUnreadChat
-            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shrink-0 shadow-2xs"><span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span><span>💬 新留言</span></span>`
             : '';
 
           let statusBadge = '';
@@ -4107,9 +4200,7 @@
 
           const cardClasses = isWaitingMatch
             ? 'room-card cursor-pointer rounded-2xl border-2 border-amber-400 bg-gradient-to-br from-amber-50/95 via-white to-amber-50/60 ring-2 ring-amber-400/25 shadow-md hover:border-amber-500 hover:shadow-lg p-3.5 transition flex flex-col justify-between gap-2.5'
-            : hasUnreadChat
-              ? 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border-2 border-rose-300 ring-1 ring-rose-300/40 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5'
-              : 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border border-stone-200 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5';
+            : 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border border-stone-200 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5';
 
           const clockTag = !isStudy
             ? `<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 text-[10px] font-semibold">${r.mainTime > 0 ? formatSeconds(r.mainTime) : '不限時'}</span>`
@@ -4139,7 +4230,6 @@
                 <div class="flex items-center justify-between gap-1.5">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     ${statusBadge}
-                    ${unreadChatBadge}
                     <span class="text-[11px] font-bold text-stone-600">${r.boardSize || 19}路 · #${escapeHtml(r.code || '')}</span>
                     ${clockTag}
                     ${waitRemBadge}
@@ -4315,10 +4405,6 @@
             createdAt: now,
             updatedAt: now,
             lastActivityAt: now,
-            lastChatAt: 0,
-            lastChatUid: null,
-            lastChatVaultCode: null,
-            readBy: {},
             activeMembers: { [myUid]: { uid: myUid, vaultCode: myVault, name: myName, joinedAt: now, lastSeenAt: now } },
             status: isStudy ? 'playing' : 'waiting',
             waitTimeoutSeconds,
@@ -4363,13 +4449,19 @@
           };
 
           const cloudDoc = serializeRoomForFirestore(newRoom);
-          const summaryDoc = buildRoomSummaryFromRoom(newRoom);
-          await cloudSetDoc('rooms', roomId, cloudDoc);
-          if (summaryDoc) {
-            await cloudSetDoc('room_summaries', roomId, summaryDoc).catch(() => {});
-          }
+          const summary = buildRoomSummary(newRoom);
+          await Promise.all([
+            cloudSetDoc('rooms', roomId, cloudDoc),
+            summary ? cloudSetDoc('room_summaries', roomId, summary) : Promise.resolve()
+          ]);
 
-          appState.rooms[roomId] = serializeRoomForStorage(newRoom);
+          if (summary) {
+            appState.rooms[roomId] = summary;
+            appState.recentRoomSummaries[roomId] = summary;
+            if (summary.lobbyKeepAlive === 1) {
+              appState.activeMatchSummaries[roomId] = summary;
+            }
+          }
           state = newRoom;
           localVersionTs = now;
           appState.pendingMove = null;
@@ -4377,7 +4469,7 @@
           safeSetStorage(STORAGE_KEYS.VAULT_CODE, myVault, true);
           syncVaultProfileToCloud(myVault, myUid, myName);
           closeAllModals();
-          await enterRoom(roomId);
+          await enterRoom(roomId, newRoom);
           showToast(isStudy ? '✅ 已在 Firebase 成功建立擺盤研究室！' : '✅ 已在 Firebase 成功建立對弈室！');
         } catch (err) {
           console.error('建立房間失敗:', err);
@@ -4391,53 +4483,70 @@
         }
       }
 
-      async function enterRoom(roomId) {
-        let room = appState.rooms[roomId];
-        if (!room) {
-          showToast('找不到該房間或房間已被刪除');
-          return;
-        }
-        if (isRoomWaitExpired(room, Date.now())) {
-          expireAndRemoveWaitingRoom(room);
-          showToast('此對弈室已超過等待入席時限並自動刪除');
-          return;
+      async function enterRoom(roomId, preloadedFullRoom = null) {
+        if (!roomId) return;
+        let fullRoom = preloadedFullRoom ? normalizeRoomFromRemote(serializeRoomForStorage(preloadedFullRoom)) : null;
+
+        if (!fullRoom) {
+          const cached = appState.rooms[roomId];
+          if (cached && (Array.isArray(cached.board) || typeof cached.boardFlat === 'string')) {
+            fullRoom = normalizeRoomFromRemote(serializeRoomForStorage(cached));
+          }
         }
 
-        // 若目前只有大廳輕量化摘要（尚未載入完整棋盤陣列），進房時向雲端讀取該單一房間的完整資料
-        if (useFirebase && rtdb && (!Array.isArray(room.board) || (room.mode === 'study' && !room.studyBranches))) {
-          try {
-            const fullRaw = await cloudGetDoc('rooms', roomId);
-            if (!fullRaw) {
-              delete appState.rooms[roomId];
-              delete activeSummariesCache[roomId];
-              delete liveMatchSummariesCache[roomId];
-              cloudDeleteDoc('room_summaries', roomId).catch(() => {});
-              renderLobbyRooms();
-              showToast('此房間已被刪除或不存在');
+        if (!fullRoom) {
+          if (!useFirebase) {
+            const connected = await ensureFirebaseConnected();
+            if (!connected) {
+              showToast('⚠️ Firebase 尚未連線，無法載入房間資料');
               return;
             }
-            room = normalizeRoomFromRemote(fullRaw);
-            appState.rooms[roomId] = serializeRoomForStorage(room);
-          } catch (e) {
-            showToast(`⚠️ 載入房間棋盤失敗：${formatFirebaseError(e)}`);
+          }
+          try {
+            const remoteDoc = await cloudGetDoc('rooms', roomId);
+            if (!remoteDoc || remoteDoc.deleted) {
+              appState.deletedRoomIds.add(roomId);
+              delete appState.rooms[roomId];
+              delete appState.recentRoomSummaries[roomId];
+              delete appState.activeMatchSummaries[roomId];
+              delete appState.searchRoomSummaries[roomId];
+              cloudDeleteDoc('room_summaries', roomId).catch(() => {});
+              renderLobbyRooms();
+              showToast('找不到該房間或房間已被刪除');
+              return;
+            }
+            fullRoom = normalizeRoomFromRemote(remoteDoc);
+          } catch (err) {
+            showToast(`載入房間資料失敗：${formatFirebaseError(err)}`);
             return;
           }
         }
 
-        state = normalizeRoomFromRemote(serializeRoomForStorage(room));
+        if (!fullRoom) {
+          showToast('找不到該房間或房間已被刪除');
+          return;
+        }
+        if (isRoomWaitExpired(fullRoom, Date.now())) {
+          expireAndRemoveWaitingRoom(fullRoom);
+          showToast('此對弈室已超過等待入席時限並自動刪除');
+          return;
+        }
+
+        state = fullRoom;
         localVersionTs = state.updatedAt || Date.now();
         appState.pendingMove = null;
         appState.pendingAutoJoinRoom = '';
         appState.mobileRoomTab = 'control';
-        appState.loadedRoomMessages = [];
-        appState.unreadRoomChatCount = hasRoomUnreadChat(state) ? 1 : 0;
-        appState.showTerritoryEval = false;
+        appState.hasUnreadRoomChat = false;
+        appState.showTerritoryOverlay = false;
         appState.lastNotifiedPassCount = state.consecutivePasses || 0;
         appState.lastFinishedBannerId = '';
         appState.spectatorLocalStudy = null;
         appState.spectatorLocalMatch = null;
         appState.roomMembers = {};
         myRoomJoinedAt = Date.now();
+        document.getElementById('board-eval-badge')?.classList.add('hidden');
+        updateMobileRoomTabUI();
         syncBrowserUrlWithRoom(state);
 
         if (state.mode === 'study') {
@@ -4494,8 +4603,6 @@
         document.getElementById('room-view')?.classList.remove('hidden');
         document.getElementById('header-room-bar')?.classList.remove('hidden');
 
-        updateMobileRoomTabUI();
-        updateRoomChatUnreadUI();
         subscribeToRoomRealtime(roomId);
         startRoomPresenceHeartbeat(roomId);
         updateAllRoomUI();
@@ -4509,10 +4616,6 @@
         appState.spectatorLocalStudy = null;
         appState.spectatorLocalMatch = null;
         appState.roomMembers = {};
-        appState.mobileRoomTab = 'control';
-        appState.unreadRoomChatCount = 0;
-        appState.loadedRoomMessages = [];
-        appState.showTerritoryEval = false;
 
         if (studyCursorSyncTimer) {
           clearTimeout(studyCursorSyncTimer);
@@ -4530,6 +4633,11 @@
         state = null;
         appState.pendingMove = null;
         appState.pendingAutoJoinRoom = '';
+        appState.mobileRoomTab = 'control';
+        appState.hasUnreadRoomChat = false;
+        appState.showTerritoryOverlay = false;
+        updateMobileRoomTabUI();
+        document.getElementById('board-eval-badge')?.classList.add('hidden');
         syncBrowserUrlWithRoom(null);
 
         document.getElementById('room-view')?.classList.add('hidden');
@@ -4574,8 +4682,9 @@
 
           appState.deletedRoomIds.add(roomId);
           delete appState.rooms[roomId];
-          delete activeSummariesCache[roomId];
-          delete liveMatchSummariesCache[roomId];
+          delete appState.recentRoomSummaries[roomId];
+          delete appState.activeMatchSummaries[roomId];
+          delete appState.searchRoomSummaries[roomId];
 
           if (state && state.id === roomId) {
             showToast('✅ 已從 Firebase 刪除房間');
@@ -4595,8 +4704,9 @@
         const roomId = room.id;
         appState.deletedRoomIds.add(roomId);
         delete appState.rooms[roomId];
-        delete activeSummariesCache[roomId];
-        delete liveMatchSummariesCache[roomId];
+        delete appState.recentRoomSummaries[roomId];
+        delete appState.activeMatchSummaries[roomId];
+        delete appState.searchRoomSummaries[roomId];
 
         if (useFirebase && rtdb) {
           cloudDeleteDoc('rooms', roomId).catch(() => {});
@@ -4660,7 +4770,6 @@
         if (roomUnsubscribe) roomUnsubscribe();
         if (roomChatUnsubscribe) roomChatUnsubscribe();
         renderedRoomChatIds.clear();
-        appState.loadedRoomMessages = [];
         const chatBox = document.getElementById('room-chat-messages');
         if (chatBox) chatBox.innerHTML = '';
 
@@ -4688,15 +4797,9 @@
           roomChatUnsubscribe = cloudSubscribeCollection(
             `room_messages/${roomId}`,
             (msgs) => {
-              const incomingBatch = !isInitialChatBatch;
-              isInitialChatBatch = false;
               msgs.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-              const recent = msgs.slice(-150);
-              appState.loadedRoomMessages = recent;
-              recent.forEach((m) => appendRoomChatMessage(m, incomingBatch));
-              if (!incomingBatch) {
-                recomputeRoomUnreadFromMessages();
-              }
+              msgs.slice(-150).forEach((m) => appendRoomChatMessage(m, !isInitialChatBatch));
+              isInitialChatBatch = false;
             },
             () => {},
             0,
@@ -4708,6 +4811,8 @@
       }
 
       // ==================== 6.5 房內在線成員列表（RTDB onDisconnect 原生離線自動清除） ====================
+      let currentSummaryPresenceRef = null;
+
       function startRoomPresenceHeartbeat(roomId) {
         updateMyRoomPresence(roomId, true);
       }
@@ -4717,6 +4822,11 @@
           try { currentPresenceRef.onDisconnect().cancel(); } catch (e) {}
           try { currentPresenceRef.remove(); } catch (e) {}
           currentPresenceRef = null;
+        }
+        if (currentSummaryPresenceRef) {
+          try { currentSummaryPresenceRef.onDisconnect().cancel(); } catch (e) {}
+          try { currentSummaryPresenceRef.remove(); } catch (e) {}
+          currentSummaryPresenceRef = null;
         }
         if (!roomId) return;
         const myUid = getMyUid();
@@ -4760,13 +4870,15 @@
         }
 
         if (syncCloud && useFirebase && rtdb && !appState.deletedRoomIds.has(roomId)) {
+          const cleanEntry = sanitizeForRtdb(entry);
           const memberRef = getCloudRef(`rooms/${roomId}/activeMembers/${myUid}`);
-          const summaryMemberRef = getCloudRef(`room_summaries/${roomId}/activeMembers/${myUid}`);
           currentPresenceRef = memberRef;
           memberRef.onDisconnect().remove().catch(() => {});
-          summaryMemberRef.onDisconnect().remove().catch(() => {});
-          const cleanEntry = sanitizeForRtdb(entry);
           memberRef.set(cleanEntry).catch(() => {});
+
+          const summaryMemberRef = getCloudRef(`room_summaries/${roomId}/activeMembers/${myUid}`);
+          currentSummaryPresenceRef = summaryMemberRef;
+          summaryMemberRef.onDisconnect().remove().catch(() => {});
           summaryMemberRef.set(cleanEntry).catch(() => {});
         }
       }
@@ -4897,130 +5009,7 @@
         }
       });
 
-      document.addEventListener('visibilitychange', () => {
-        if (document.visibilityState === 'visible') {
-          recordVaultLoginHeartbeat(false);
-        }
-      });
-
-      // ==================== 7. 房內即時聊天室、持續型未讀標示與盤面註釋連動 ====================
-      function recomputeRoomUnreadFromMessages() {
-        if (!state) return;
-        if (!hasRoomUnreadChat(state)) {
-          appState.unreadRoomChatCount = 0;
-          updateRoomChatUnreadUI();
-          return;
-        }
-        const myReadAt = getMyRoomReadAt(state);
-        const myVault = getMyVaultCode();
-        const myUid = getMyUid();
-        const unreadMsgs = (appState.loadedRoomMessages || []).filter((m) => {
-          if (!m || m.uid === 'system') return false;
-          const mVault = normalizeVaultCode(m.vaultCode || '');
-          if (mVault && myVault && mVault === myVault) return false;
-          if (!mVault && m.uid === myUid) return false;
-          return (Number(m.createdAt) || 0) > myReadAt;
-        });
-        appState.unreadRoomChatCount = Math.max(1, unreadMsgs.length);
-        updateRoomChatUnreadUI();
-      }
-
-      function updateRoomChatUnreadUI() {
-        const count = Math.max(0, Number(appState.unreadRoomChatCount) || 0);
-        const hasUnread = count > 0;
-        const countLabel = count > 1 ? `新留言 (${count > 99 ? '99+' : count})` : '新留言';
-
-        // 1. 手機／平板「即時聊天室」分頁按鈕未讀標示（未點開看過前持續亮著）
-        const tabChat = document.getElementById('mobile-tab-chat');
-        const mobileBadge = document.getElementById('mobile-chat-unread-badge');
-        const mobileText = document.getElementById('mobile-chat-unread-text');
-        const isChatTabActive = appState.mobileRoomTab === 'chat';
-
-        if (mobileBadge) {
-          mobileBadge.classList.toggle('hidden', !(hasUnread && !isChatTabActive));
-        }
-        if (mobileText) {
-          mobileText.textContent = countLabel;
-        }
-        if (tabChat && !isChatTabActive) {
-          tabChat.className = hasUnread
-            ? 'py-1.5 rounded-lg bg-amber-100 text-amber-950 ring-2 ring-amber-500 font-black text-xs transition inline-flex items-center justify-center gap-1.5 shadow-2xs'
-            : 'py-1.5 rounded-lg text-stone-600 font-bold text-xs transition inline-flex items-center justify-center gap-1.5';
-        }
-
-        // 2. 聊天室面板外框與標題列未讀標示（未點擊聊天室已讀前持續亮著）
-        const chatPanel = document.getElementById('room-chat-panel');
-        const chatHeader = document.getElementById('room-chat-header');
-        const panelBadge = document.getElementById('panel-chat-unread-badge');
-        const panelText = document.getElementById('panel-chat-unread-text');
-        const headerHint = document.getElementById('room-chat-header-hint');
-
-        if (chatPanel) {
-          chatPanel.classList.toggle('ring-2', hasUnread);
-          chatPanel.classList.toggle('ring-amber-500', hasUnread);
-          chatPanel.classList.toggle('border-amber-400', hasUnread);
-          chatPanel.classList.toggle('border-stone-200', !hasUnread);
-        }
-        if (chatHeader) {
-          chatHeader.classList.toggle('bg-amber-100/90', hasUnread);
-          chatHeader.classList.toggle('border-amber-300', hasUnread);
-          chatHeader.classList.toggle('bg-stone-100', !hasUnread);
-          chatHeader.classList.toggle('border-stone-200', !hasUnread);
-        }
-        if (panelBadge) {
-          panelBadge.classList.toggle('hidden', !hasUnread);
-        }
-        if (panelText) {
-          panelText.textContent = countLabel;
-        }
-        if (headerHint) {
-          headerHint.textContent = hasUnread ? '👆 點擊聊天室已讀' : '發言將保持房間活躍';
-          headerHint.className = hasUnread
-            ? 'text-[11px] font-bold text-amber-900 shrink-0'
-            : 'text-[11px] text-stone-500 shrink-0';
-        }
-      }
-
-      function markRoomChatAsRead() {
-        const hadUnread = (appState.unreadRoomChatCount || 0) > 0 || (state && hasRoomUnreadChat(state));
-        appState.unreadRoomChatCount = 0;
-        updateRoomChatUnreadUI();
-
-        if (!state || !state.id) return;
-        const myVaultKey = encodeRtdbKey(getMyVaultCode());
-        const readTs = Math.max(Date.now(), Number(state.lastChatAt) || 0);
-        if (!readTs) return;
-
-        if (!state.readBy || typeof state.readBy !== 'object') state.readBy = {};
-        const prevReadTs = Number(state.readBy[myVaultKey]) || 0;
-        if (!hadUnread && prevReadTs >= readTs) return;
-
-        state.readBy[myVaultKey] = readTs;
-        if (appState.rooms[state.id]) {
-          if (!appState.rooms[state.id].readBy || typeof appState.rooms[state.id].readBy !== 'object') {
-            appState.rooms[state.id].readBy = {};
-          }
-          appState.rooms[state.id].readBy[myVaultKey] = readTs;
-        }
-        if (activeSummariesCache[state.id]) {
-          if (!activeSummariesCache[state.id].readBy || typeof activeSummariesCache[state.id].readBy !== 'object') {
-            activeSummariesCache[state.id].readBy = {};
-          }
-          activeSummariesCache[state.id].readBy[myVaultKey] = readTs;
-        }
-        if (liveMatchSummariesCache[state.id]) {
-          if (!liveMatchSummariesCache[state.id].readBy || typeof liveMatchSummariesCache[state.id].readBy !== 'object') {
-            liveMatchSummariesCache[state.id].readBy = {};
-          }
-          liveMatchSummariesCache[state.id].readBy[myVaultKey] = readTs;
-        }
-
-        if (useFirebase && rtdb && !appState.deletedRoomIds.has(state.id)) {
-          getCloudRef(`rooms/${state.id}/readBy/${myVaultKey}`).set(readTs).catch(() => {});
-          getCloudRef(`room_summaries/${state.id}/readBy/${myVaultKey}`).set(readTs).catch(() => {});
-        }
-      }
-
+      // ==================== 7. 房內即時聊天室與盤面註釋連動 ====================
       function openStudyNoteModal() {
         if (!state || state.mode !== 'study') return;
         if (!isStudyPresenter()) {
@@ -5049,33 +5038,20 @@
           showToast('請輸入註釋內容');
           return;
         }
-        const now = Date.now();
-        const myUid = getMyUid();
-        const myVault = getMyVaultCode();
-        const myVaultKey = encodeRtdbKey(myVault);
         const branch = getActiveStudyBranch();
         const msg = {
           id: generateId('note'),
           roomId: state.id,
           type: 'note',
-          uid: myUid,
-          vaultCode: myVault,
+          uid: getMyUid(),
           name: getMyNickname(),
           text,
           branchId: branch.id,
           branchName: branch.name,
           cursor: branch.cursor,
           snapshotBranch: JSON.parse(JSON.stringify(branch)),
-          createdAt: now
+          createdAt: Date.now()
         };
-
-        state.lastChatAt = now;
-        state.lastChatUid = myUid;
-        state.lastChatVaultCode = myVault;
-        if (!state.readBy || typeof state.readBy !== 'object') state.readBy = {};
-        state.readBy[myVaultKey] = now;
-        appState.unreadRoomChatCount = 0;
-        updateRoomChatUnreadUI();
 
         appendRoomChatMessage(msg, false);
         persistCurrentRoomAndSync(true);
@@ -5136,27 +5112,14 @@
           showToast('⚠️ Firebase 尚未連線，無法發送訊息');
           return;
         }
-        const now = Date.now();
-        const myUid = getMyUid();
-        const myVault = getMyVaultCode();
-        const myVaultKey = encodeRtdbKey(myVault);
         const msg = {
           id: generateId('rc'),
           roomId: state.id,
-          uid: myUid,
-          vaultCode: myVault,
+          uid: getMyUid(),
           name: getMyNickname(),
           text,
-          createdAt: now
+          createdAt: Date.now()
         };
-
-        state.lastChatAt = now;
-        state.lastChatUid = myUid;
-        state.lastChatVaultCode = myVault;
-        if (!state.readBy || typeof state.readBy !== 'object') state.readBy = {};
-        state.readBy[myVaultKey] = now;
-        appState.unreadRoomChatCount = 0;
-        updateRoomChatUnreadUI();
 
         appendRoomChatMessage(msg, false);
         persistCurrentRoomAndSync(true);
@@ -5179,10 +5142,7 @@
 
         const box = document.getElementById('room-chat-messages');
         if (!box) return;
-        const myUid = getMyUid();
-        const myVault = getMyVaultCode();
-        const msgVault = normalizeVaultCode(msg.vaultCode || '');
-        const isMe = (msgVault && myVault && msgVault === myVault) || msg.uid === myUid;
+        const isMe = msg.uid === getMyUid();
         const isSystem = msg.uid === 'system';
         const timeStr = new Date(msg.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
@@ -5221,16 +5181,19 @@
         box.appendChild(wrapper);
         box.scrollTop = box.scrollHeight;
 
-        // 進房後收到新留言：點亮持續型未讀標示，直到使用者實際點開／查看聊天室才消失
-        if (isIncoming && !isSystem && !isMe) {
-          const isMobileViewport = window.innerWidth < 1024;
-          const isMobileChatOpen = isMobileViewport && appState.mobileRoomTab === 'chat';
-          const isDesktopChatFocused = !isMobileViewport && document.activeElement?.id === 'room-chat-input';
-          if (isMobileChatOpen || isDesktopChatFocused) {
-            markRoomChatAsRead();
-          } else {
-            appState.unreadRoomChatCount = (appState.unreadRoomChatCount || 0) + 1;
-            updateRoomChatUnreadUI();
+        const isFreshIncomingUserChat = isIncoming && !isMe && !isSystem;
+        if (isFreshIncomingUserChat) {
+          if (appState.mobileRoomTab !== 'chat') {
+            appState.hasUnreadRoomChat = true;
+            updateMobileRoomTabUI();
+          }
+          const chatPanel = document.getElementById('room-chat-panel');
+          if (chatPanel) {
+            chatPanel.classList.add('ring-2', 'ring-amber-400', 'border-amber-400');
+            clearTimeout(roomChatHighlightTimer);
+            roomChatHighlightTimer = setTimeout(() => {
+              chatPanel.classList.remove('ring-2', 'ring-amber-400', 'border-amber-400');
+            }, 2200);
           }
         }
       }
@@ -5334,6 +5297,10 @@
             }
             const updated = normalizeRoomFromRemote(res.snapshot.val());
             if (!updated) return;
+            const summary = buildRoomSummary(updated);
+            if (summary) {
+              cloudSetDoc('room_summaries', updated.id, summary).catch(() => {});
+            }
             appState.spectatorLocalMatch = null;
             syncVaultProfileToCloud(vault, uid, name);
             applyIncomingRoomSnapshot(updated);
@@ -5535,21 +5502,21 @@
         }, '確認認輸');
       }
 
-      function toggleTerritoryEvaluation() {
-        if (!state) return;
-        appState.showTerritoryEval = !appState.showTerritoryEval;
+      function handleScoreEstimate() {
+        if (!state || state.mode !== 'match') return;
+        appState.showTerritoryOverlay = !appState.showTerritoryOverlay;
         updateMatchPanelUI();
         drawBoard();
-        if (appState.showTerritoryEval) {
+
+        if (appState.showTerritoryOverlay) {
           const komi = state.boardSize === 19 ? 7.5 : 5.5;
-          const viewBoard =
-            state.mode === 'match' && appState.spectatorLocalMatch
-              ? getMatchSpectatorRenderState().board
-              : state.board;
-          const evalRes = computeTerritoryInfluenceMap(viewBoard, komi);
-          showToast(`📊 已開啟局勢評估（貼${komi}目）：黑 ${evalRes.blackPoints} vs 白 ${evalRes.whiteTotal}（${evalRes.winner === 'B' ? '黑' : '白'}領先 ${evalRes.margin} 目）`, 3600);
+          const viewBoard = appState.spectatorLocalMatch
+            ? getMatchSpectatorRenderState().board
+            : state.board;
+          const s = evaluateBoardInfluenceAndTerritory(viewBoard, komi);
+          showToast(`📊 已開啟局勢評估（貼${komi}目）：黑 ${s.blackTotal} 子 vs 白 ${s.whiteTotal} 子（${s.winner === 'B' ? '黑' : '白'}領先 ${s.margin} 子）`, 3600);
         } else {
-          showToast('已關閉局勢評估顯示');
+          showToast('已關閉棋盤局勢評估顯示');
         }
       }
 
@@ -5716,7 +5683,6 @@
         appState.pendingMove = null;
         appState.spectatorLocalMatch = null;
         appState.lastFinishedBannerId = '';
-        appState.showTerritoryEval = false;
 
         closeAllModals();
         persistCurrentRoomAndSync(true);
@@ -7117,10 +7083,6 @@
           createdAt: now,
           updatedAt: now,
           lastActivityAt: now,
-          lastChatAt: 0,
-          lastChatUid: null,
-          lastChatVaultCode: null,
-          readBy: {},
           activeMembers: { [getMyUid()]: { uid: getMyUid(), vaultCode: getMyVaultCode(), name: getMyNickname(), joinedAt: now, lastSeenAt: now } },
           status: 'playing',
           waitTimeoutSeconds: 0,
@@ -7156,13 +7118,16 @@
         studyRoom.turn = snap.turn;
 
         try {
-          const summaryDoc = buildRoomSummaryFromRoom(studyRoom);
-          await cloudSetDoc('rooms', roomId, serializeRoomForFirestore(studyRoom));
-          if (summaryDoc) {
-            await cloudSetDoc('room_summaries', roomId, summaryDoc).catch(() => {});
+          const summary = buildRoomSummary(studyRoom);
+          await Promise.all([
+            cloudSetDoc('rooms', roomId, serializeRoomForFirestore(studyRoom)),
+            summary ? cloudSetDoc('room_summaries', roomId, summary) : Promise.resolve()
+          ]);
+          if (summary) {
+            appState.rooms[roomId] = summary;
+            appState.recentRoomSummaries[roomId] = summary;
           }
-          appState.rooms[roomId] = serializeRoomForStorage(studyRoom);
-          await enterRoom(roomId);
+          await enterRoom(roomId, studyRoom);
         } catch (err) {
           showToast(`❌ 建立覆盤房間失敗：${formatFirebaseError(err)}`, 4000);
         }
@@ -7429,52 +7394,49 @@
           ctx.stroke();
         }
 
-        // 9. 局勢評估黑白勢力圖標示
+        // 8.5 局勢評估：在空點上繪製黑白勢力方塊並更新底部評估摘要
         const evalBadge = document.getElementById('board-eval-badge');
-        if (!isStudy && appState.showTerritoryEval) {
+        if (state.mode === 'match' && appState.showTerritoryOverlay) {
           const komi = size === 19 ? 7.5 : 5.5;
-          const evalRes = computeTerritoryInfluenceMap(board, komi);
-          ctx.save();
+          const evalRes = evaluateBoardInfluenceAndTerritory(board, komi);
           for (let y = 0; y < size; y++) {
             for (let x = 0; x < size; x++) {
               if (board[y][x] !== 0) continue;
-              const inf = evalRes.field[y][x];
-              const strength = Math.abs(inf);
-              if (strength < 0.22) continue;
-
+              const own = evalRes.ownership[y][x];
+              if (Math.abs(own) <= 0.16) continue;
+              const strength = Math.min(1, (Math.abs(own) - 0.16) / 0.65);
+              const boxSize = cellSize * (0.26 + strength * 0.18);
+              const half = boxSize / 2;
               const cx = padding + x * cellSize;
               const cy = padding + y * cellSize;
-              const isStrong = strength >= 0.55;
-              const boxSize = cellSize * (isStrong ? 0.36 : 0.23);
-              const half = boxSize / 2;
 
-              if (inf > 0) {
-                ctx.fillStyle = isStrong ? 'rgba(15, 23, 42, 0.85)' : 'rgba(15, 23, 42, 0.48)';
+              if (own > 0) {
+                ctx.fillStyle = `rgba(17, 24, 39, ${(0.38 + strength * 0.44).toFixed(2)})`;
                 ctx.fillRect(cx - half, cy - half, boxSize, boxSize);
-                ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
-                ctx.lineWidth = 0.8;
+                ctx.strokeStyle = `rgba(255, 255, 255, ${(0.28 + strength * 0.3).toFixed(2)})`;
+                ctx.lineWidth = 1;
                 ctx.strokeRect(cx - half, cy - half, boxSize, boxSize);
               } else {
-                ctx.fillStyle = isStrong ? 'rgba(255, 255, 255, 0.92)' : 'rgba(255, 255, 255, 0.65)';
+                ctx.fillStyle = `rgba(255, 255, 255, ${(0.55 + strength * 0.4).toFixed(2)})`;
                 ctx.fillRect(cx - half, cy - half, boxSize, boxSize);
-                ctx.strokeStyle = 'rgba(24, 24, 27, 0.65)';
-                ctx.lineWidth = 0.9;
+                ctx.strokeStyle = `rgba(30, 41, 59, ${(0.35 + strength * 0.35).toFixed(2)})`;
+                ctx.lineWidth = 1;
                 ctx.strokeRect(cx - half, cy - half, boxSize, boxSize);
               }
             }
           }
-          ctx.restore();
-
           if (evalBadge) {
-            const leadSide = evalRes.winner === 'B' ? '● 黑領先' : '○ 白領先';
-            evalBadge.textContent = `📊 局勢評估：黑 ${evalRes.blackPoints} vs 白 ${evalRes.whiteTotal}（${leadSide} ${evalRes.margin} 目）`;
+            const leadText = evalRes.margin === 0
+              ? '雙方均勢'
+              : `${evalRes.winner === 'B' ? '黑' : '白'}領先 ${evalRes.margin} 子`;
+            evalBadge.textContent = `📊 局勢（貼${komi}目）：●黑 ${evalRes.blackTotal} 子 vs ○白 ${evalRes.whiteTotal} 子｜${leadText}`;
             evalBadge.classList.remove('hidden');
           }
         } else if (evalBadge) {
           evalBadge.classList.add('hidden');
         }
 
-        // 10. 雙人對弈預選落子半透明指示（僅實況模式顯示）
+        // 9. 雙人對弈預選落子半透明指示（僅實況模式顯示）
         if (state.mode === 'match' && !appState.spectatorLocalMatch && appState.pendingMove) {
           const { x, y } = appState.pendingMove;
           const px = padding + x * cellSize;
@@ -7988,14 +7950,6 @@
           leaveW.classList.toggle('hidden', !showLeaveW);
         }
 
-        const evalBtn = document.getElementById('score-estimate-btn');
-        if (evalBtn) {
-          evalBtn.textContent = appState.showTerritoryEval ? '📊 局勢評估：開' : '📊 局勢評估';
-          evalBtn.className = appState.showTerritoryEval
-            ? 'py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-2xs transition'
-            : 'py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition';
-        }
-
         const numBtn = document.getElementById('toggle-move-numbers-btn');
         if (numBtn) {
           numBtn.textContent = appState.showMoveNumbers ? '🔢 手數：顯示' : '🔢 手數：隱藏';
@@ -8003,6 +7957,16 @@
         const soundBtn = document.getElementById('toggle-clock-sound-btn');
         if (soundBtn) {
           soundBtn.textContent = appState.clockTickSound ? '🔔 讀秒音：開' : '🔕 讀秒音：關';
+        }
+        const evalBtn = document.getElementById('score-estimate-btn');
+        if (evalBtn) {
+          if (appState.showTerritoryOverlay) {
+            evalBtn.textContent = '📊 局勢評估：開';
+            evalBtn.className = 'py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-xs transition';
+          } else {
+            evalBtn.textContent = '📊 局勢評估';
+            evalBtn.className = 'py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition';
+          }
         }
         const mainSel = document.getElementById('room-maintime-select');
         const byoSel = document.getElementById('room-byoyomi-select');
@@ -8177,7 +8141,13 @@
         const chatCol = document.getElementById('room-chat-column');
         const tabCtrl = document.getElementById('mobile-tab-control');
         const tabChat = document.getElementById('mobile-tab-chat');
+        const unreadDot = document.getElementById('mobile-chat-unread-dot');
         const isChat = appState.mobileRoomTab === 'chat';
+
+        if (isChat) {
+          appState.hasUnreadRoomChat = false;
+        }
+        const showUnread = !isChat && !!appState.hasUnreadRoomChat;
 
         if (ctrlPanel && chatCol) {
           ctrlPanel.classList.toggle('hidden', isChat);
@@ -8189,15 +8159,19 @@
             renderRoomMembersList();
           }
         }
+        if (unreadDot) {
+          unreadDot.classList.toggle('hidden', !showUnread);
+        }
         if (tabCtrl && tabChat) {
           tabCtrl.className = !isChat
             ? 'py-1.5 rounded-lg bg-white text-stone-900 font-bold text-xs shadow-xs transition'
             : 'py-1.5 rounded-lg text-stone-600 font-bold text-xs transition';
           tabChat.className = isChat
-            ? 'py-1.5 rounded-lg bg-white text-stone-900 font-bold text-xs shadow-xs transition inline-flex items-center justify-center gap-1.5'
-            : 'py-1.5 rounded-lg text-stone-600 font-bold text-xs transition inline-flex items-center justify-center gap-1.5';
+            ? 'py-1.5 rounded-lg bg-white text-stone-900 font-bold text-xs shadow-xs transition relative'
+            : showUnread
+              ? 'py-1.5 rounded-lg bg-amber-100 text-amber-900 ring-1 ring-amber-400 font-bold text-xs transition relative'
+              : 'py-1.5 rounded-lg text-stone-600 font-bold text-xs transition relative';
         }
-        updateRoomChatUnreadUI();
       }
 
       // ==================== 13. 全域事件綁定 ====================
@@ -8370,8 +8344,19 @@
           const extracted = extractRoomKeyFromInput(searchInp.value);
           const looksLikeRoomTarget = /^https?:\/\//i.test(searchInp.value.trim()) || /^#?\d{6}$/.test(searchInp.value.trim()) || /^room_/.test(extracted);
           quickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
-          if (appState.lobbyTab === 'records') renderLobbyRecords();
-          else renderLobbyRooms();
+          if (appState.lobbyTab === 'records') {
+            renderLobbyRecords();
+          } else {
+            rebuildMergedLobbyRooms();
+            if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
+            if (hasVal) {
+              searchCloudDebounceTimer = setTimeout(() => {
+                searchRoomSummariesInCloud(searchInp.value);
+              }, 300);
+            } else {
+              appState.searchRoomSummaries = {};
+            }
+          }
         });
         searchInp?.addEventListener('keydown', async (e) => {
           if (e.key === 'Enter') {
@@ -8392,10 +8377,12 @@
         clearSearchBtn?.addEventListener('click', () => {
           if (searchInp) searchInp.value = '';
           appState.searchQuery = '';
+          appState.searchRoomSummaries = {};
+          if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
           clearSearchBtn.classList.add('hidden');
           quickEnterBtn?.classList.add('hidden');
           if (appState.lobbyTab === 'records') renderLobbyRecords();
-          else renderLobbyRooms();
+          else rebuildMergedLobbyRooms();
         });
 
         document.getElementById('lobby-rooms-grid')?.addEventListener('click', async (e) => {
@@ -8563,7 +8550,7 @@
 
         document.getElementById('request-undo-btn')?.addEventListener('click', requestUndo);
         document.getElementById('resign-btn')?.addEventListener('click', handleResign);
-        document.getElementById('score-estimate-btn')?.addEventListener('click', toggleTerritoryEvaluation);
+        document.getElementById('score-estimate-btn')?.addEventListener('click', handleScoreEstimate);
         document.getElementById('match-save-sgf-btn')?.addEventListener('click', openSaveSgfModal);
         document.getElementById('accept-request-btn')?.addEventListener('click', () => respondToMatchRequest(true));
         document.getElementById('decline-request-btn')?.addEventListener('click', () => respondToMatchRequest(false));
@@ -8678,7 +8665,7 @@
           loadSgfIntoCurrentStudy(txt);
         });
 
-        // 房內即時聊天室、未讀已讀確認與手機分頁切換
+        // 房內即時聊天室與手機分頁切換
         document.getElementById('mobile-tab-control')?.addEventListener('click', () => {
           appState.mobileRoomTab = 'control';
           updateMobileRoomTabUI();
@@ -8686,10 +8673,7 @@
         document.getElementById('mobile-tab-chat')?.addEventListener('click', () => {
           appState.mobileRoomTab = 'chat';
           updateMobileRoomTabUI();
-          markRoomChatAsRead();
         });
-        document.getElementById('room-chat-panel')?.addEventListener('click', markRoomChatAsRead);
-        document.getElementById('room-chat-input')?.addEventListener('focus', markRoomChatAsRead);
         document.getElementById('room-chat-form')?.addEventListener('submit', (e) => {
           e.preventDefault();
           const inp = document.getElementById('room-chat-input');
@@ -8727,7 +8711,7 @@
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
 
-      // 啟動應用程式（透過 Firebase Realtime Database 條件式即時同步）
+      // 啟動應用程式（透過 Firebase Realtime Database 條件索引即時同步）
       (async () => {
         await hydrateStorageBeforeBoot();
 
