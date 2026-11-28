@@ -4055,6 +4055,7 @@
           const lastAct = r.lastActivityAt || r.createdAt || now;
           if (r.status === 'finished' && now - lastAct > 7 * DAY_24_MS) return;
 
+          const isCurrentRoom = !!(state && state.id === r.id);
           let category = 'opp_turn';
           let priority = 2;
           if (r.status === 'finished') {
@@ -4063,9 +4064,12 @@
           } else if (!r.blackUid || !r.whiteUid || r.status === 'waiting') {
             category = 'waiting_seat';
             priority = 3;
-          } else if (r.turn === myColor) {
+          } else if (r.turn === myColor && !isCurrentRoom) {
             category = 'my_turn';
             priority = 1;
+          } else if (r.turn === myColor && isCurrentRoom) {
+            category = 'in_room';
+            priority = 2;
           } else {
             category = 'opp_turn';
             priority = 2;
@@ -4157,6 +4161,9 @@
                 <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
                 <span>輪到您落子</span>
               </span>`;
+          } else if (category === 'in_room') {
+            cardClass = 'bg-amber-50/60 border-amber-300 hover:border-amber-500';
+            statusHtml = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold shrink-0">⚔️ 對弈中</span>`;
           } else if (category === 'opp_turn') {
             statusHtml = `<span class="px-2 py-0.5 rounded-full bg-stone-200/90 text-stone-700 text-[11px] font-bold shrink-0">⏳ 等待對手</span>`;
           } else if (category === 'waiting_seat') {
@@ -7182,6 +7189,7 @@
 
       function openSaveSgfModal(snapshotOverride = null) {
         if (!state && !snapshotOverride) return;
+        document.getElementById('game-over-modal')?.classList.add('hidden');
         const useSnap = snapshotOverride && snapshotOverride.sgf;
         const sgf = useSnap ? snapshotOverride.sgf : buildSgfFromCurrentRoom();
         const titleInput = document.getElementById('save-sgf-title-input');
