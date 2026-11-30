@@ -946,9 +946,9 @@
         measurementId: "G-4XW285PRPM"
       };
 
-      // 【App Check 設定】請至 Google reCAPTCHA v3 後台申請並貼上「網站金鑰 (Site Key)」
+      // 【App Check 設定】請至 Google Cloud Fraud Defense (reCAPTCHA Enterprise) 建立「網站」金鑰並貼上
       // 填入並部署後，即可至 Firebase Console → App Check 開啟 Realtime Database「強制執行」
-      const RECAPTCHA_V3_SITE_KEY = "請填入您的_RECAPTCHA_V3_SITE_KEY";
+      const RECAPTCHA_ENTERPRISE_SITE_KEY = "請填入您的_FRAUD_DEFENSE_網站金鑰";
 
       // ==================== 1. 個人身分、雲端識別碼與安全儲存（僅存個人設定，不快取房間） ====================
       const STORAGE_KEYS = {
@@ -2117,7 +2117,7 @@
         if (!err) return '未知雲端錯誤';
         const code = String(err.code || err.message || '');
         if (code.toLowerCase().includes('app-check') || code.toLowerCase().includes('appcheck')) {
-          return 'App Check 驗證未通過，請確認已在 Firebase Console → App Check 註冊 reCAPTCHA v3，且目前網域已加入白名單';
+          return 'App Check 驗證未通過，請確認已在 Firebase Console → App Check 註冊 Fraud Defense (reCAPTCHA Enterprise)，且目前網域已加入白名單';
         }
         if (code.includes('auth/admin-restricted-operation')) {
           return 'Firebase 專案尚未開啟「匿名登入 (Anonymous)」，請至 Firebase Console → Authentication → Sign-in method 啟用匿名登入';
@@ -3368,7 +3368,7 @@
       let appCheckActivated = false;
       function activateFirebaseAppCheckIfConfigured(externalMode) {
         if (appCheckActivated || !externalMode || !firebase.appCheck) return;
-        const siteKey = typeof RECAPTCHA_V3_SITE_KEY === 'string' ? RECAPTCHA_V3_SITE_KEY.trim() : '';
+        const siteKey = typeof RECAPTCHA_ENTERPRISE_SITE_KEY === 'string' ? RECAPTCHA_ENTERPRISE_SITE_KEY.trim() : '';
         if (!siteKey || siteKey.includes('請填入')) return;
         try {
           if (
@@ -3380,7 +3380,8 @@
           ) {
             self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
           }
-          firebase.appCheck().activate(siteKey, true);
+          const provider = new firebase.appCheck.ReCaptchaEnterpriseProvider(siteKey);
+          firebase.appCheck().activate(provider, true);
           appCheckActivated = true;
         } catch (err) {
           console.warn('App Check 初始化提示:', err);
