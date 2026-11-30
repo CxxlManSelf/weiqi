@@ -3,10 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>雲端圍棋對弈與研究室</title>
+  <title>棋弈點</title>
   <script src="https://cdn.tailwindcss.com"></script>
-  <!-- Firebase Compat SDKs（使用 Realtime Database 即時同步） -->
+  <!-- Firebase Compat SDKs（使用 Realtime Database 即時同步與 App Check 防護） -->
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
   <style>
@@ -70,7 +71,7 @@
     <div id="header-lobby-bar" class="max-w-6xl mx-auto px-3 sm:px-5 h-12 flex items-center justify-between gap-2">
       <div class="flex items-center gap-2 min-w-0">
         <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500 text-stone-950 font-black text-sm shrink-0">棋</span>
-        <span class="font-bold text-sm sm:text-base tracking-wide truncate">雲端圍棋對弈與研究室</span>
+        <span class="font-bold text-sm sm:text-base tracking-wide truncate">棋弈點</span>
         <span id="firebase-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-800 border border-stone-700 text-[11px] font-semibold text-amber-300 shrink-0">
           <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
           <span>連線 RTDB 中...</span>
@@ -129,7 +130,7 @@
     <div id="firebase-error-banner" class="hidden mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
       <div class="space-y-0.5">
         <div class="font-bold">⚠️ Firebase Realtime Database 連線異常</div>
-        <div id="firebase-error-detail" class="text-xs text-rose-700">請確認已在 Firebase Console 啟用 Realtime Database，且讀寫安全規則已正確設定。</div>
+        <div id="firebase-error-detail" class="text-xs text-rose-700">請確認已在 Firebase Console 啟用 Realtime Database，且安全規則與 App Check 設定正確。</div>
       </div>
       <button id="retry-firebase-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shrink-0 transition">🔄 重新連線</button>
     </div>
@@ -933,7 +934,7 @@
     (() => {
       'use strict';
 
-      // ==================== 0. 獨立雲端 Firebase Realtime Database 預設連線設定 ====================
+      // ==================== 0. 獨立雲端 Firebase Realtime Database 與 App Check 設定 ====================
       const DEFAULT_EXTERNAL_FIREBASE_CONFIG = {
         apiKey: "AIzaSyC213Jd7mA5ViTnwkAH0Pm_-dCnjZPyXms",
         authDomain: "my-go-a276e.firebaseapp.com",
@@ -944,6 +945,10 @@
         appId: "1:1045233117985:web:af1c7956ae63ee72d8ec60",
         measurementId: "G-4XW285PRPM"
       };
+
+      // 【App Check 設定】請至 Google Cloud Fraud Defense (reCAPTCHA Enterprise) 建立「網站」金鑰並貼上
+      // 填入並部署後，即可至 Firebase Console → App Check 開啟 Realtime Database「強制執行」
+      const RECAPTCHA_ENTERPRISE_SITE_KEY = "請填入您的_FRAUD_DEFENSE_網站金鑰";
 
       // ==================== 1. 個人身分、雲端識別碼與安全儲存（僅存個人設定，不快取房間） ====================
       const STORAGE_KEYS = {
@@ -2111,6 +2116,9 @@
       function formatFirebaseError(err) {
         if (!err) return '未知雲端錯誤';
         const code = String(err.code || err.message || '');
+        if (code.toLowerCase().includes('app-check') || code.toLowerCase().includes('appcheck')) {
+          return 'App Check 驗證未通過，請確認已在 Firebase Console → App Check 註冊 Fraud Defense (reCAPTCHA Enterprise)，且目前網域已加入白名單';
+        }
         if (code.includes('auth/admin-restricted-operation')) {
           return 'Firebase 專案尚未開啟「匿名登入 (Anonymous)」，請至 Firebase Console → Authentication → Sign-in method 啟用匿名登入';
         }
@@ -2118,7 +2126,7 @@
           return '連線 Realtime Database 逾時，請確認已在 Firebase Console → Build → Realtime Database 點擊「Create Database」啟用資料庫，並檢查網路連線';
         }
         if (code.toLowerCase().includes('permission_denied') || code.toLowerCase().includes('permission-denied')) {
-          return '權限被拒 (PERMISSION_DENIED)，請至 Firebase Console → Realtime Database → 規則 (Rules) 設為允許讀寫 (.read: true, .write: true)';
+          return '權限被拒 (PERMISSION_DENIED)，請確認安全規則與 App Check 網域授權（cxxlmanself.github.io）是否正確';
         }
         if (code === 'unavailable' || code === 'NETWORK_ERROR') {
           return '目前無法連線至 Firebase Realtime Database 伺服器，請檢查網路連線';
@@ -3357,6 +3365,29 @@
         return initSyncPromise;
       }
 
+      let appCheckActivated = false;
+      function activateFirebaseAppCheckIfConfigured(externalMode) {
+        if (appCheckActivated || !externalMode || !firebase.appCheck) return;
+        const siteKey = typeof RECAPTCHA_ENTERPRISE_SITE_KEY === 'string' ? RECAPTCHA_ENTERPRISE_SITE_KEY.trim() : '';
+        if (!siteKey || siteKey.includes('請填入')) return;
+        try {
+          if (
+            typeof window !== 'undefined' &&
+            (window.location.search.includes('appcheck_debug=1') ||
+              window.location.hostname === 'localhost' ||
+              window.location.hostname === '127.0.0.1' ||
+              window.location.protocol === 'file:')
+          ) {
+            self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+          }
+          const provider = new firebase.appCheck.ReCaptchaEnterpriseProvider(siteKey);
+          firebase.appCheck().activate(provider, true);
+          appCheckActivated = true;
+        } catch (err) {
+          console.warn('App Check 初始化提示:', err);
+        }
+      }
+
       async function runInitSyncBackend() {
         updateFirebaseStatusUI('connecting');
         updateVaultAndCloudStatusUI();
@@ -3384,6 +3415,7 @@
           if (!firebase.apps.length) {
             firebase.initializeApp(activeCfg);
           }
+          activateFirebaseAppCheckIfConfigured(externalMode);
 
           if (!networkListenersBound) {
             networkListenersBound = true;
