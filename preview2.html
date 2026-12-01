@@ -1,0 +1,3335 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>棋弈點</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Firebase Compat SDKs（使用 Realtime Database 即時同步與 App Check 防護） -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-check-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+  <style>
+    :root {
+      --board-bg: #d9a45b;
+      --board-border: #8c5822;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background-color: #f5f3ef;
+      color: #1f2937;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    button {
+      touch-action: manipulation;
+    }
+    #board-viewport {
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .board-responsive-frame {
+      width: 100%;
+      max-width: 700px;
+      aspect-ratio: 1 / 1;
+    }
+    @media (min-width: 1024px) {
+      .board-responsive-frame {
+        width: min(100%, 700px, calc(100dvh - 145px));
+        max-width: 700px;
+      }
+    }
+    canvas#go-board {
+      display: block;
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      box-shadow: 0 10px 25px -5px rgba(68, 42, 14, 0.28), 0 4px 10px -2px rgba(68, 42, 14, 0.16);
+      cursor: pointer;
+    }
+    .thin-scroll::-webkit-scrollbar {
+      width: 5px;
+      height: 5px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(120, 113, 108, 0.35);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- ==================== 極簡單排頂部導覽列 ==================== -->
+  <header class="sticky top-0 z-30 bg-stone-900 text-stone-100 border-b border-stone-800 shadow-sm">
+    <!-- 大廳模式頂部列 -->
+    <div id="header-lobby-bar" class="max-w-6xl mx-auto px-3 sm:px-5 h-12 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500 text-stone-950 font-black text-sm shrink-0">棋</span>
+        <span class="font-bold text-sm sm:text-base tracking-wide truncate">棋弈點</span>
+        <span id="firebase-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-800 border border-stone-700 text-[11px] font-semibold text-amber-300 shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>連線 RTDB 中...</span>
+        </span>
+      </div>
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="my-matches-btn-lobby" type="button" title="我的對戰房間" aria-label="我的對戰房間" class="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-stone-800 hover:bg-stone-700 active:bg-stone-600 border border-stone-700 text-sm transition shrink-0">
+          <span>⚔️</span>
+          <span id="my-matches-badge-lobby" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-stone-950 font-black text-[10px] leading-none flex items-center justify-center shadow-xs">0</span>
+        </button>
+        <button id="edit-nickname-btn-lobby" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-800 hover:bg-stone-700 border border-stone-700 text-xs sm:text-sm font-medium transition shrink-0">
+          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+          <span class="header-nickname-text max-w-[110px] sm:max-w-[160px] truncate">棋友</span>
+          <span class="text-stone-400 text-xs">✎</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 房間模式極簡單排頂部列 -->
+    <div id="header-room-bar" class="hidden max-w-7xl mx-auto px-2.5 sm:px-5 h-11 flex items-center justify-between gap-1.5">
+      <button id="back-to-lobby-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-800 hover:bg-stone-700 active:bg-stone-600 border border-stone-700 text-xs font-semibold text-stone-100 shrink-0 transition">
+        <span>←</span>
+        <span>大廳</span>
+      </button>
+
+      <div class="flex items-center gap-1 min-w-0">
+        <button id="copy-room-code-btn" type="button" title="點擊複製房號" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-800/90 hover:bg-stone-700 border border-stone-700/90 text-xs font-medium text-amber-300 min-w-0 truncate transition">
+          <span id="header-room-meta" class="truncate">19路 · #000000</span>
+          <span class="text-[11px] opacity-80 shrink-0">📋</span>
+        </button>
+        <button id="copy-room-link-btn" type="button" title="複製房間超連結" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-600/90 hover:bg-amber-500 text-white text-xs font-bold shrink-0 transition">
+          <span>🔗</span>
+          <span class="hidden sm:inline">分享連結</span>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <button id="my-matches-btn-room" type="button" title="我的對戰房間" aria-label="我的對戰房間" class="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-stone-800 hover:bg-stone-700 active:bg-stone-600 border border-stone-700 text-sm transition shrink-0">
+          <span>⚔️</span>
+          <span id="my-matches-badge-room" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-stone-950 font-black text-[10px] leading-none flex items-center justify-center shadow-xs">0</span>
+        </button>
+        <button id="edit-nickname-btn-room" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-800 hover:bg-stone-700 border border-stone-700 text-xs font-medium shrink-0 transition">
+          <span id="header-role-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+          <span id="header-role-badge" class="text-[11px] font-bold text-emerald-300 shrink-0">旁觀</span>
+          <span class="text-stone-600 text-[10px]">|</span>
+          <span class="header-nickname-text max-w-[68px] sm:max-w-[130px] truncate">棋友</span>
+          <span class="text-stone-400 text-[11px] shrink-0">✎</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== 遊戲大廳視圖 ==================== -->
+  <main id="lobby-view" class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 py-4">
+    <!-- Firebase 連線異常提示橫幅（僅在連線失敗時顯示） -->
+    <div id="firebase-error-banner" class="hidden mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+      <div class="space-y-0.5">
+        <div class="font-bold">⚠️ Firebase Realtime Database 連線異常</div>
+        <div id="firebase-error-detail" class="text-xs text-rose-700">請確認已在 Firebase Console 啟用 Realtime Database，且安全規則與 App Check 設定正確。</div>
+      </div>
+      <button id="retry-firebase-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shrink-0 transition">🔄 重新連線</button>
+    </div>
+
+    <!-- 頂部操作與篩選列 -->
+    <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
+      <div class="flex items-center gap-1.5 bg-stone-200/80 p-1 rounded-xl overflow-x-auto max-w-full">
+        <button type="button" data-lobby-tab="all" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-white text-stone-900 shadow-sm whitespace-nowrap transition">全部房間</button>
+        <button type="button" data-lobby-tab="match" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-900 whitespace-nowrap transition">⚔️ 雙人對弈</button>
+        <button type="button" data-lobby-tab="study" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-900 whitespace-nowrap transition">🔬 擺盤研究</button>
+        <button type="button" data-lobby-tab="records" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-900 whitespace-nowrap transition">☁️ 我的棋譜</button>
+      </div>
+
+      <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
+        <a href="#lobby-chat-section" class="lg:hidden inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold transition">
+          <span>💬 大廳聊天</span>
+        </a>
+        <button id="open-create-modal-btn" type="button" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
+          <span>＋ 建立房間</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 搜尋與房號/連結快速進房列 -->
+    <form id="lobby-search-form" class="mb-4 flex items-center gap-2">
+      <div class="relative flex-1 min-w-0">
+        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">🔍</span>
+        <input id="lobby-search-input" type="text" placeholder="搜尋房名、房號、貼上房間連結或棋友暱稱..." class="w-full pl-9 pr-8 py-2 rounded-xl bg-white border border-stone-300 focus:border-amber-500 focus:outline-none text-xs sm:text-sm" />
+        <button id="clear-search-btn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs font-bold">✕</button>
+      </div>
+      <button id="lobby-search-submit-btn" type="submit" class="px-3.5 sm:px-4 py-2 rounded-xl bg-stone-800 hover:bg-stone-700 active:bg-stone-900 text-white text-xs sm:text-sm font-bold shrink-0 shadow-xs transition">搜尋</button>
+      <button id="quick-enter-by-query-btn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shrink-0 shadow-xs transition">立即進房 →</button>
+    </form>
+
+    <!-- 大廳雙欄主體 -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <!-- 左側：房間列表與我的棋譜 -->
+      <div class="lg:col-span-7 space-y-3">
+        <div id="lobby-rooms-container">
+          <div class="flex items-center justify-between gap-2 mb-2 px-1">
+            <div class="flex items-center gap-2 min-w-0 flex-wrap">
+              <span id="lobby-rooms-count-label" class="text-xs font-semibold text-stone-500">正在從 Firebase 載入房間...</span>
+              <span id="lobby-waiting-count-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-black">🔥 0 間等待對局</span>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <span class="hidden sm:inline text-[11px] text-stone-400">條件索引即時同步</span>
+              <button id="refresh-rooms-btn" type="button" class="px-2 py-0.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-bold transition">🔄 刷新雲端</button>
+            </div>
+          </div>
+          <div id="lobby-rooms-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+        </div>
+
+        <div id="lobby-records-container" class="hidden space-y-2.5">
+          <!-- 獨一雲端棋譜識別碼管理卡片 -->
+          <div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-200 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                <span class="text-xs font-bold text-amber-950 shrink-0">🔑 雲端棋譜識別碼：</span>
+                <span id="vault-code-display" class="px-2 py-0.5 rounded-lg bg-white border border-amber-300 font-mono font-black text-xs text-amber-900 select-all">WQ-0000-KAYA</span>
+                <span id="vault-stats-badge" class="px-2 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-[11px] shrink-0">🏆 0勝 0敗</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="copy-vault-code-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold transition">📋 複製</button>
+                <button id="switch-vault-code-btn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">🔄 切換／自訂</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-200/70 text-[11px] text-amber-900/90">
+              <span>免登入跨手機／電腦與所有升級版本永久同步</span>
+              <div class="flex items-center gap-1.5">
+                <button id="export-vault-backup-btn" type="button" class="px-2 py-0.5 rounded bg-white hover:bg-amber-100 border border-amber-300 font-bold text-amber-900 transition">📦 匯出備份</button>
+                <button id="import-vault-backup-btn" type="button" class="px-2 py-0.5 rounded bg-white hover:bg-amber-100 border border-amber-300 font-bold text-amber-900 transition">📥 還原備份</button>
+                <input id="vault-backup-file-input" type="file" accept=".json,application/json" class="hidden" />
+              </div>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between px-1">
+            <span id="lobby-records-count-label" class="text-xs font-semibold text-stone-500">☁️ 獨立雲端棋譜庫</span>
+            <button id="lobby-import-sgf-btn" type="button" class="text-xs font-bold text-amber-700 hover:text-amber-800 underline">＋ 匯入 SGF 至雲端</button>
+          </div>
+          <div id="lobby-records-grid" class="space-y-2.5"></div>
+        </div>
+      </div>
+
+      <!-- 右側：大廳線上聊天室（最多保存 300 則留言） -->
+      <aside id="lobby-chat-section" class="lg:col-span-5 lg:sticky lg:top-16 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-3.5 py-2.5 bg-stone-100 border-b border-stone-200 flex items-center justify-between">
+          <div class="flex items-center gap-1.5">
+            <span class="text-sm">💬</span>
+            <h2 class="font-bold text-xs sm:text-sm text-stone-800">大廳線上聊天室</h2>
+          </div>
+          <span id="lobby-chat-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-stone-200 text-stone-600">0 / 300 則</span>
+        </div>
+
+        <div class="px-3 py-2 bg-stone-50 border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
+          <button type="button" data-lobby-quick="大家好！" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">大家好！</button>
+          <button type="button" data-lobby-quick="19路求對手！" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">19路求對手！</button>
+          <button type="button" data-lobby-quick="13路來一局" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">13路來一局</button>
+          <button type="button" data-lobby-quick="9路快棋！" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">9路快棋！</button>
+          <button type="button" data-lobby-quick="歡迎進房研究" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">歡迎進房研究</button>
+        </div>
+
+        <div id="lobby-chat-messages" class="p-3 h-64 sm:h-80 overflow-y-auto thin-scroll space-y-2 text-xs sm:text-sm bg-stone-50/40"></div>
+
+        <form id="lobby-chat-form" class="p-2.5 bg-white border-t border-stone-200 flex items-center gap-2">
+          <input id="lobby-chat-input" type="text" maxlength="200" placeholder="在大廳約戰或打聲招呼..." class="flex-1 px-3 py-1.5 rounded-xl bg-stone-100 focus:bg-white border border-stone-200 focus:border-amber-500 focus:outline-none text-xs sm:text-sm" />
+          <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-white text-xs font-bold shrink-0 transition">發送</button>
+        </form>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ==================== 房間視圖（雙人對弈 / 擺盤研究室） ==================== -->
+  <main id="room-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-2 sm:py-3">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-start">
+
+      <!-- 左側主區：狀態列 + 棋盤 + 棋盤正下方快捷操作列 -->
+      <div class="lg:col-span-7 flex flex-col items-center">
+        <!-- 棋盤上方狀態列（桌面版及擺盤研究室顯示） -->
+        <div id="classic-top-status-bar" class="w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-xs flex items-center justify-between gap-2 text-xs sm:text-sm">
+          <div class="flex items-center gap-2 min-w-0">
+            <span id="turn-stone-indicator" class="w-3.5 h-3.5 rounded-full bg-stone-900 border border-stone-400 shrink-0"></span>
+            <span id="turn-status-text" class="font-bold text-stone-800 truncate">黑方回合 · 第 1 手</span>
+          </div>
+          <span id="turn-sub-hint" class="text-[11px] sm:text-xs text-stone-500 shrink-0">點擊交叉點落子</span>
+        </div>
+
+        <!-- 手機／平板雙人對弈單排迷你計時 HUD -->
+        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-2 py-1 rounded-xl bg-white border border-stone-200 shadow-xs items-center justify-between gap-1.5 text-xs">
+          <!-- 黑方計時膠囊 -->
+          <div id="hud-black-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-stone-100 text-stone-800 min-w-0 transition-colors">
+            <span class="w-2.5 h-2.5 rounded-full bg-stone-900 border border-stone-500 shrink-0"></span>
+            <span id="hud-black-clock" class="font-mono font-black text-xs shrink-0">無限</span>
+            <span id="hud-black-byo" class="text-[10px] font-bold opacity-85 truncate"></span>
+          </div>
+
+          <!-- 中央手數指示 -->
+          <div id="hud-center-info" class="flex items-center justify-center gap-1 min-w-0 px-1 text-[11px] font-bold text-stone-600">
+            <span id="hud-turn-dot" class="w-2 h-2 rounded-full bg-stone-900 border border-stone-400 shrink-0"></span>
+            <span id="hud-center-text" class="truncate">第 1 手</span>
+          </div>
+
+          <!-- 白方計時膠囊 -->
+          <div id="hud-white-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-stone-100 text-stone-800 min-w-0 transition-colors">
+            <span id="hud-white-byo" class="text-[10px] font-bold opacity-85 truncate"></span>
+            <span id="hud-white-clock" class="font-mono font-black text-xs shrink-0">無限</span>
+            <span class="w-2.5 h-2.5 rounded-full bg-white border border-stone-400 shrink-0"></span>
+          </div>
+        </div>
+
+        <!-- 棋盤畫布容器 -->
+        <div id="board-viewport" class="board-responsive-frame mx-auto relative flex items-center justify-center">
+          <canvas id="go-board"></canvas>
+          <div id="board-floating-bubble" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-full bg-stone-900/90 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
+          <div id="board-eval-badge" class="hidden pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-stone-900/90 text-white border border-amber-400/60 text-[11px] sm:text-xs font-bold shadow-lg whitespace-nowrap"></div>
+        </div>
+
+        <!-- 【雙人對弈室】棋盤正下方獨立操作列 -->
+        <div id="match-primary-action-bar" class="w-full max-w-[700px] mx-auto mt-2 space-y-2">
+          <!-- 狀態 1：虛手 (Pass) 與對弈者本地變化圖入口 -->
+          <div id="match-pass-bar" class="grid grid-cols-2 gap-2">
+            <button id="board-pass-btn" type="button" class="py-2.5 px-3 rounded-xl bg-white hover:bg-stone-100 active:bg-stone-200 border border-stone-300 text-stone-800 font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5">
+              <span>✋</span>
+              <span>虛手 (Pass)</span>
+            </button>
+            <button id="player-open-local-var-btn" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 border border-emerald-300 text-emerald-900 font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5">
+              <span>🌿</span>
+              <span>本地變化圖</span>
+            </button>
+          </div>
+
+          <!-- 狀態 2：確認落子與取消 -->
+          <div id="match-confirm-bar" class="hidden grid grid-cols-3 gap-2">
+            <button id="confirm-move-btn" type="button" class="col-span-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5">
+              <span>✓</span>
+              <span id="confirm-move-label">確認落子</span>
+            </button>
+            <button id="cancel-move-btn" type="button" class="col-span-1 py-2.5 px-3 rounded-xl bg-stone-200 hover:bg-stone-300 active:bg-stone-400 text-stone-800 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1">
+              <span>✕</span>
+              <span>取消</span>
+            </button>
+          </div>
+
+          <!-- 狀態 3：對弈者與觀眾共用之本地變化圖與手數導覽控制列 -->
+          <div id="match-spectator-controls" class="hidden bg-white rounded-2xl border border-stone-200 p-2.5 shadow-xs space-y-2">
+            <div class="flex items-center justify-between gap-1.5 px-0.5">
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                <span id="match-spec-mode-badge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold shrink-0 whitespace-nowrap">🟢 同步實況</span>
+                <span id="match-spec-branch-label" class="text-xs font-bold text-stone-700 truncate">實況主線</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="match-player-turn-alert-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black animate-pulse whitespace-nowrap">🔔 輪到您落子</span>
+                <button id="match-spec-move-num-btn" type="button" class="px-2.5 py-1 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 text-[11px] font-bold whitespace-nowrap shrink-0 transition">🔢 手數：隱藏</button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 sm:gap-1.5">
+              <button id="match-spec-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="match-spec-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">◀</button>
+              <div id="match-spec-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-700 bg-stone-50 py-2 px-1.5 rounded-xl border border-stone-200/80 whitespace-nowrap">0 / 0 手</div>
+              <button id="match-spec-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="match-spec-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="match-spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 active:bg-amber-300 text-amber-900 border border-amber-300 font-bold text-xs shrink-0 transition">↩ 退一格</button>
+            </div>
+
+            <div id="match-spec-branches-row" class="hidden flex items-center gap-1.5 pt-0.5">
+              <div id="match-spec-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
+              <button id="match-spec-del-branch-btn" type="button" title="刪除此本地變化" class="hidden px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-[11px] font-bold shrink-0 transition">✕ 刪除</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <span id="match-spec-local-hint" class="text-[11px] text-stone-500 truncate px-0.5">💡 點擊棋盤交叉點可在本端推演變化圖</span>
+              <button id="match-spec-return-live-btn" type="button" class="hidden flex-1 py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs font-bold shadow-xs whitespace-nowrap transition flex items-center justify-center gap-1">↩ 回到對局實況</button>
+              <button id="match-spec-add-branch-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">＋ 本地變化</button>
+            </div>
+          </div>
+
+          <!-- 狀態 4：空席開放與等待倒數提示條 -->
+          <div id="match-open-seats-bar" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
+            <span id="match-open-seats-label" class="text-xs font-bold text-amber-900 px-1">🪑 席位開放中（先搶先贏）：</span>
+            <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
+              <button id="quick-join-black-btn" type="button" class="hidden flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition">● 入座執黑</button>
+              <button id="quick-join-white-btn" type="button" class="hidden flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-900 border border-stone-300 text-xs font-bold shadow-xs transition">○ 入座執白</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 【擺盤研究室】棋盤正下方快捷控制列（主講人工具 ＋ 旁觀棋友本端變化圖控制） -->
+        <div id="study-primary-action-bar" class="hidden w-full max-w-[700px] mx-auto mt-2 bg-white rounded-2xl border border-stone-200 p-2.5 shadow-xs space-y-2">
+          <!-- 主講人可操作的快捷工具 -->
+          <div id="study-presenter-quick-controls" class="space-y-2">
+            <div class="flex items-center gap-1 sm:gap-1.5">
+              <button id="study-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="study-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">◀</button>
+              <div id="study-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-700 bg-stone-50 py-2 px-1.5 rounded-xl border border-stone-200/80 whitespace-nowrap">0 / 0 手</div>
+              <button id="study-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="study-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="study-undo-btn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 active:bg-amber-300 text-amber-900 border border-amber-300 font-bold text-xs shrink-0 transition">↩ 退一手</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2">
+              <div class="inline-flex rounded-xl bg-stone-100 p-0.5 border border-stone-200 shrink-0">
+                <button id="study-mode-play-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-bold transition">♟️ 落子</button>
+                <button id="study-mode-setup-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 text-xs font-bold transition">🎯 擺子</button>
+              </div>
+
+              <div id="study-play-subtools" class="flex items-center gap-1.5 flex-1 justify-end">
+                <button id="study-quick-branch-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap transition">＋ 變化圖</button>
+                <button id="study-rezero-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-800 text-xs font-bold whitespace-nowrap transition">1️⃣ 重編號</button>
+              </div>
+
+              <div id="study-setup-subtools" class="hidden flex items-center gap-1.5 flex-1 justify-end">
+                <button type="button" data-setup-tool="B" class="study-setup-tool-btn px-2.5 py-1.5 rounded-xl bg-stone-900 text-white text-xs font-bold">● 黑</button>
+                <button type="button" data-setup-tool="W" class="study-setup-tool-btn px-2.5 py-1.5 rounded-xl bg-stone-100 text-stone-800 border border-stone-300 text-xs font-bold">○ 白</button>
+                <button type="button" data-setup-tool="E" class="study-setup-tool-btn px-2.5 py-1.5 rounded-xl bg-stone-100 text-stone-800 border border-stone-300 text-xs font-bold">✕ 移</button>
+              </div>
+            </div>
+
+            <!-- 第三排：主講人盤面註釋與綁定進度 -->
+            <div class="flex items-center gap-1.5 pt-0.5">
+              <button id="study-add-note-btn" type="button" class="flex-1 min-w-0 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5">
+                <span class="shrink-0">📝</span>
+                <span class="truncate">新增盤面註釋（點擊可跳轉）</span>
+              </button>
+              <span id="study-voice-bind-hint" class="text-[11px] font-semibold text-stone-500 bg-stone-100 px-2.5 py-2 rounded-xl border border-stone-200 shrink-0 whitespace-nowrap">主線 · 第0手</span>
+            </div>
+          </div>
+
+          <!-- 非主講人觀看與本端變化圖控制列 -->
+          <div id="study-spectator-quick-controls" class="hidden space-y-2">
+            <div class="flex items-center justify-between gap-1.5 px-0.5">
+              <div class="flex items-center gap-1.5 min-w-0 flex-1">
+                <span id="study-spectator-mode-badge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold shrink-0 whitespace-nowrap">🟢 跟隨主講</span>
+                <span id="study-spectator-status-label" class="text-xs font-bold text-stone-700 truncate">主講：主持人</span>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button id="study-quick-takeover-btn" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shadow-xs transition">✋ 接手擺盤</button>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-1 sm:gap-1.5">
+              <button id="spec-nav-start" type="button" title="本端回到開頭" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="spec-nav-prev" type="button" title="本端上一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">◀</button>
+              <div id="spec-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-700 bg-stone-50 py-2 px-1.5 rounded-xl border border-stone-200/80 whitespace-nowrap">0 / 0 手</div>
+              <button id="spec-nav-next" type="button" title="本端下一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="spec-nav-end" type="button" title="跳至本分支最新一手" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 active:bg-amber-300 text-amber-900 border border-amber-300 font-bold text-xs shrink-0 transition">↩ 退一手</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-0.5">
+              <span id="spec-local-hint" class="text-[11px] text-stone-500 truncate px-0.5">💡 點擊棋盤交叉點可在本端自由試下</span>
+              <button id="spec-return-live-btn" type="button" class="hidden flex-1 py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs font-bold shadow-xs whitespace-nowrap transition flex items-center justify-center gap-1">↩ 回到主講進度</button>
+              <button id="spec-add-branch-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">＋ 本端變化</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右側（手機為下方）：棋局控制 / 即時聊天室分頁與面板 -->
+      <div class="lg:col-span-5 w-full max-w-[700px] mx-auto space-y-3">
+        <!-- 手機分頁切換列 -->
+        <div class="lg:hidden grid grid-cols-2 bg-stone-200/90 p-1 rounded-xl gap-1">
+          <button id="mobile-tab-control" type="button" class="py-1.5 rounded-lg bg-white text-stone-900 font-bold text-xs shadow-xs transition">棋局控制</button>
+          <button id="mobile-tab-chat" type="button" class="py-1.5 rounded-lg text-stone-600 font-bold text-xs transition inline-flex items-center justify-center gap-1.5">
+            <span>即時聊天室</span>
+            <span id="mobile-chat-unread-badge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none shadow-2xs">
+              <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+              <span id="mobile-chat-unread-text">新留言</span>
+            </span>
+          </button>
+        </div>
+
+        <!-- ==================== 控制面板容器 ==================== -->
+        <section id="room-control-panel" class="bg-white rounded-2xl border border-stone-200 shadow-sm p-3.5 space-y-3.5">
+          <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-100">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5">
+                <span id="panel-room-badge" class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-bold shrink-0">⚔️ 19路對弈</span>
+                <h2 id="panel-room-title" class="font-bold text-sm text-stone-900 truncate">圍棋對弈室</h2>
+              </div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button id="panel-copy-link-btn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold shrink-0 transition">🔗 複製連結</button>
+              <button id="delete-room-btn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold shrink-0 transition">🗑️ 刪除房間</button>
+            </div>
+          </div>
+
+          <!-- 【雙人對弈控制區】 -->
+          <div id="match-control-section" class="space-y-3">
+            <div id="match-request-banner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
+              <p id="match-request-text" class="text-xs font-bold text-amber-900">對手請求悔棋...</p>
+              <div class="flex items-center gap-2">
+                <button id="accept-request-btn" type="button" class="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">✓ 同意</button>
+                <button id="decline-request-btn" type="button" class="flex-1 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold transition">✕ 婉拒</button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5">
+              <!-- 黑方選手卡 -->
+              <div id="black-player-card" class="p-2.5 rounded-xl border-2 border-stone-800 bg-stone-900 text-white space-y-1.5">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[11px] font-bold text-amber-400">● 執黑先行</span>
+                  <span id="black-captures" class="text-[11px] text-stone-300">提 0 子</span>
+                </div>
+                <div class="flex items-center justify-between gap-1">
+                  <div id="black-player-name" class="font-bold text-xs sm:text-sm truncate">等待入座...</div>
+                  <span id="black-player-record" class="hidden px-1.5 py-0.5 rounded bg-stone-800 border border-stone-700 text-[10px] font-bold text-amber-300 shrink-0">0勝 0敗</span>
+                </div>
+                <div class="flex items-center justify-between pt-1 border-t border-stone-700/80">
+                  <span id="black-clock-display" class="font-mono font-black text-base sm:text-lg text-amber-300">無限</span>
+                  <span id="black-byoyomi-display" class="text-[10px] text-stone-400">包乾</span>
+                </div>
+                <button id="join-black-btn" type="button" class="w-full py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs transition">入座執黑</button>
+                <button id="leave-black-seat-btn" type="button" class="hidden w-full py-1 rounded-lg bg-stone-700 hover:bg-stone-600 text-stone-200 font-semibold text-[11px] transition">離座讓出</button>
+              </div>
+
+              <!-- 白方選手卡 -->
+              <div id="white-player-card" class="p-2.5 rounded-xl border-2 border-stone-300 bg-stone-50 text-stone-900 space-y-1.5">
+                <div class="flex items-center justify-between gap-1">
+                  <span class="text-[11px] font-bold text-stone-600">○ 執白後手</span>
+                  <span id="white-captures" class="text-[11px] text-stone-500">提 0 子</span>
+                </div>
+                <div class="flex items-center justify-between gap-1">
+                  <div id="white-player-name" class="font-bold text-xs sm:text-sm truncate">等待入座...</div>
+                  <span id="white-player-record" class="hidden px-1.5 py-0.5 rounded bg-stone-200/90 text-[10px] font-bold text-stone-700 shrink-0">0勝 0敗</span>
+                </div>
+                <div class="flex items-center justify-between pt-1 border-t border-stone-200">
+                  <span id="white-clock-display" class="font-mono font-black text-base sm:text-lg text-stone-900">無限</span>
+                  <span id="white-byoyomi-display" class="text-[10px] text-stone-500">包乾</span>
+                </div>
+                <button id="join-white-btn" type="button" class="w-full py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs transition">入座執白</button>
+                <button id="leave-white-seat-btn" type="button" class="hidden w-full py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-semibold text-[11px] transition">離座讓出</button>
+              </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold text-stone-700">⏱️ 棋鐘與顯示設定</span>
+                <div class="flex items-center gap-1.5">
+                  <button id="toggle-clock-sound-btn" type="button" title="讀秒最後5秒提示音" class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-[11px] font-bold text-stone-800 transition">🔔 讀秒音：開</button>
+                  <button id="toggle-move-numbers-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-[11px] font-bold text-stone-800 transition">🔢 手數：隱藏</button>
+                </div>
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <select id="room-maintime-select" class="px-2.5 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-medium">
+                  <option value="0">基本：無限制</option>
+                  <option value="60">基本：1 分鐘</option>
+                  <option value="180">基本：3 分鐘</option>
+                  <option value="300">基本：5 分鐘</option>
+                  <option value="600">基本：10 分鐘</option>
+                  <option value="1200">基本：20 分鐘</option>
+                  <option value="1800">基本：30 分鐘</option>
+                  <option value="3600">基本：1 小時</option>
+                  <option value="7200">基本：2 小時</option>
+                  <option value="10800">基本：3 小時</option>
+                  <option value="86400">基本：1 天</option>
+                  <option value="604800">基本：1 週</option>
+                </select>
+                <select id="room-byoyomi-select" class="px-2.5 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-medium">
+                  <option value="none">讀秒：無（包乾）</option>
+                  <option value="10_3">讀秒：10秒 × 3次</option>
+                  <option value="20_3">讀秒：20秒 × 3次</option>
+                  <option value="30_3">讀秒：30秒 × 3次</option>
+                  <option value="60_3">讀秒：60秒 × 3次</option>
+                  <option value="120_3">讀秒：120秒 × 3次</option>
+                  <option value="1800_3">讀秒：30分鐘 × 3次</option>
+                  <option value="3600_3">讀秒：1小時 × 3次</option>
+                  <option value="86400_3">讀秒：1天 × 3次</option>
+                  <option value="604800_3">讀秒：1週 × 3次</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <button id="request-undo-btn" type="button" class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition">↩ 請求悔棋</button>
+              <button id="resign-btn" type="button" class="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition">🏳️ 認輸</button>
+              <button id="score-estimate-btn" type="button" class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition">📊 局勢評估</button>
+              <button id="match-save-sgf-btn" type="button" class="py-2 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs transition">💾 儲存棋譜</button>
+            </div>
+          </div>
+
+          <!-- 【擺盤研究室控制區】 -->
+          <div id="study-control-section" class="hidden space-y-3">
+            <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[11px] text-stone-500">擺盤主講權（離開房間仍保留）</div>
+                <div id="study-presenter-label" class="font-bold text-xs sm:text-sm text-stone-900 truncate">🎙️ 主講人：棋友</div>
+              </div>
+              <button id="study-release-btn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shrink-0 transition">🏳️ 放棄擺盤權</button>
+              <button id="study-takeover-btn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition">✋ 接手擺盤</button>
+              <span id="study-locked-badge" class="hidden px-2.5 py-1 rounded-lg bg-stone-200 text-stone-600 text-[11px] font-bold shrink-0">🔒 主講中</span>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold text-stone-700">🌿 變化圖線程</span>
+                <div class="flex items-center gap-1">
+                  <button id="study-add-branch-btn" type="button" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">＋ 新變化圖</button>
+                  <button id="study-rename-branch-btn" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-bold transition">✎ 命名</button>
+                  <button id="study-delete-branch-btn" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-stone-300 text-rose-600 text-[11px] font-bold transition">✕ 刪除</button>
+                </div>
+              </div>
+              <div id="study-branches-list" class="flex items-center gap-1.5 overflow-x-auto thin-scroll pb-0.5"></div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <button id="study-load-sgf-btn" type="button" class="py-2 px-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition">📂 載入棋譜</button>
+              <button id="study-save-sgf-btn" type="button" class="py-2 px-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs transition">💾 儲存棋譜</button>
+              <button id="study-clear-btn" type="button" class="py-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition">🗑️ 清空棋盤</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== 房內即時聊天室與在線成員列表 ==================== -->
+        <div id="room-chat-column" class="hidden lg:flex flex-col space-y-3">
+          <section id="room-chat-panel" class="flex flex-col bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden transition">
+            <div id="room-chat-header" class="px-3.5 py-2 bg-stone-100 border-b border-stone-200 flex items-center justify-between gap-2 transition-colors">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-bold text-xs text-stone-800 shrink-0">💬 房內即時聊天室</span>
+                <span id="panel-chat-unread-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none shadow-2xs shrink-0">
+                  <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
+                  <span id="panel-chat-unread-text">新留言</span>
+                </span>
+              </div>
+              <span id="room-chat-header-hint" class="text-[11px] text-stone-500 shrink-0">發言將保持房間活躍</span>
+            </div>
+
+            <div class="px-2.5 py-1.5 bg-stone-50 border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
+              <button type="button" data-room-quick="請多指教！" class="room-quick-btn px-2 py-0.5 rounded-md bg-white hover:bg-amber-50 border border-stone-200 text-[11px] text-stone-700 whitespace-nowrap">請多指教！</button>
+              <button type="button" data-room-quick="好棋！" class="room-quick-btn px-2 py-0.5 rounded-md bg-white hover:bg-amber-50 border border-stone-200 text-[11px] text-stone-700 whitespace-nowrap">好棋！</button>
+              <button type="button" data-room-quick="謝謝指導！" class="room-quick-btn px-2 py-0.5 rounded-md bg-white hover:bg-amber-50 border border-stone-200 text-[11px] text-stone-700 whitespace-nowrap">謝謝指導！</button>
+              <button type="button" data-room-quick="這手變化很有趣" class="room-quick-btn px-2 py-0.5 rounded-md bg-white hover:bg-amber-50 border border-stone-200 text-[11px] text-stone-700 whitespace-nowrap">這手變化很有趣</button>
+            </div>
+
+            <div id="room-chat-messages" class="p-3 h-52 sm:h-60 overflow-y-auto thin-scroll space-y-2 text-xs bg-stone-50/40"></div>
+
+            <form id="room-chat-form" class="p-2 bg-white border-t border-stone-200 flex items-center gap-1.5">
+              <input id="room-chat-input" type="text" maxlength="200" placeholder="輸入訊息與棋友交流..." class="flex-1 px-3 py-1.5 rounded-xl bg-stone-100 focus:bg-white border border-stone-200 focus:border-amber-500 focus:outline-none text-xs" />
+              <button type="submit" class="px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-white text-xs font-bold shrink-0 transition">發送</button>
+            </form>
+          </section>
+
+          <!-- 房間內所有在線成員列表 -->
+          <section id="room-members-panel" class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
+            <div class="px-3.5 py-2 bg-stone-100 border-b border-stone-200 flex items-center justify-between">
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs">👥</span>
+                <span class="font-bold text-xs text-stone-800">房內在線成員</span>
+              </div>
+              <span id="room-members-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">1 人在線</span>
+            </div>
+            <div id="room-members-list" class="p-2.5 max-h-44 overflow-y-auto thin-scroll flex flex-wrap gap-1.5 text-xs bg-stone-50/40"></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- ==================== 彈窗 1：建立房間 ==================== -->
+  <div id="create-room-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 overflow-y-auto flex items-start sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md max-h-[92vh] rounded-2xl shadow-xl border border-stone-200 overflow-hidden flex flex-col my-auto">
+      <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-sm sm:text-base">建立新房間（Firebase 雲端）</h3>
+        <button type="button" class="close-modal-btn text-stone-400 hover:text-white text-lg font-bold px-1">✕</button>
+      </div>
+      <div class="p-4 space-y-3.5 text-xs sm:text-sm overflow-y-auto thin-scroll">
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">房間類型</label>
+          <div class="grid grid-cols-2 gap-2">
+            <button type="button" data-create-mode="match" class="create-mode-btn py-2 px-3 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-950 font-bold">⚔️ 雙人對弈</button>
+            <button type="button" data-create-mode="study" class="create-mode-btn py-2 px-3 rounded-xl border-2 border-stone-200 bg-white text-stone-700 font-bold">🔬 擺盤研究室</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">棋盤路數</label>
+          <div class="grid grid-cols-3 gap-2">
+            <button type="button" data-create-size="19" class="create-size-btn py-2 rounded-xl border-2 border-stone-900 bg-stone-900 text-white font-bold">19 路</button>
+            <button type="button" data-create-size="13" class="create-size-btn py-2 rounded-xl border-2 border-stone-200 bg-white text-stone-700 font-bold">13 路</button>
+            <button type="button" data-create-size="9" class="create-size-btn py-2 rounded-xl border-2 border-stone-200 bg-white text-stone-700 font-bold">9 路</button>
+          </div>
+        </div>
+
+        <div>
+          <label for="create-room-title-input" class="block font-bold text-stone-700 mb-1">房間名稱</label>
+          <input id="create-room-title-input" type="text" maxlength="32" class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-amber-500 focus:outline-none" />
+        </div>
+
+        <div id="create-match-options" class="space-y-3">
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label for="create-maintime-select" class="block font-bold text-stone-700 mb-1">基本時限</label>
+              <select id="create-maintime-select" class="w-full px-2.5 py-2 rounded-xl border border-stone-300 bg-white text-xs">
+                <option value="0">無限制 (自由時間)</option>
+                <option value="60">1 分鐘</option>
+                <option value="180">3 分鐘</option>
+                <option value="300" selected>5 分鐘</option>
+                <option value="600">10 分鐘</option>
+                <option value="1200">20 分鐘</option>
+                <option value="1800">30 分鐘</option>
+                <option value="3600">1 小時</option>
+                <option value="7200">2 小時</option>
+                <option value="10800">3 小時</option>
+                <option value="86400">1 天</option>
+                <option value="604800">1 週</option>
+              </select>
+            </div>
+            <div>
+              <label for="create-byoyomi-select" class="block font-bold text-stone-700 mb-1">讀秒規則</label>
+              <select id="create-byoyomi-select" class="w-full px-2.5 py-2 rounded-xl border border-stone-300 bg-white text-xs">
+                <option value="none">無讀秒 (包乾制)</option>
+                <option value="10_3">10秒 × 3次</option>
+                <option value="20_3">20秒 × 3次</option>
+                <option value="30_3" selected>30秒 × 3次</option>
+                <option value="60_3">60秒 × 3次</option>
+                <option value="120_3">120秒 × 3次</option>
+                <option value="1800_3">30分鐘 × 3次</option>
+                <option value="3600_3">1小時 × 3次</option>
+                <option value="86400_3">1天 × 3次</option>
+                <option value="604800_3">1週 × 3次</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="create-wait-timeout-select" class="block font-bold text-stone-700 mb-1">等待入席時限（逾時自動刪房）</label>
+            <select id="create-wait-timeout-select" class="w-full px-2.5 py-2 rounded-xl border border-stone-300 bg-white text-xs">
+              <option value="0" selected>無限等待</option>
+              <option value="600">十分鐘</option>
+              <option value="1800">三十分鐘</option>
+              <option value="3600">一小時</option>
+              <option value="86400">一天</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-bold text-stone-700 mb-1">房主初始席位</label>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-create-seat="B" class="create-seat-btn py-1.5 rounded-xl border-2 border-stone-900 bg-stone-900 text-white font-bold text-xs">● 執黑先行</button>
+              <button type="button" data-create-seat="W" class="create-seat-btn py-1.5 rounded-xl border-2 border-stone-200 bg-white text-stone-700 font-bold text-xs">○ 執白後手</button>
+              <button type="button" data-create-seat="S" class="create-seat-btn py-1.5 rounded-xl border-2 border-stone-200 bg-white text-stone-700 font-bold text-xs">👀 開放雙席</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="px-4 py-3 bg-stone-50 border-t border-stone-200 flex items-center justify-end gap-2 shrink-0 relative z-10">
+        <button type="button" class="close-modal-btn px-4 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-700 font-bold text-xs">取消</button>
+        <button id="confirm-create-room-btn" type="button" class="px-5 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white font-bold text-xs shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">立即建立</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 2：設定個人暱稱與專屬雲端識別碼 ==================== -->
+  <div id="nickname-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 overflow-y-auto flex items-start sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md max-h-[92vh] rounded-2xl shadow-xl border border-stone-200 overflow-hidden flex flex-col my-auto">
+      <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-sm">👤 個人暱稱與專屬雲端識別碼</h3>
+        <button type="button" class="close-modal-btn text-stone-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <form id="nickname-form" class="p-4 space-y-3.5 overflow-y-auto thin-scroll">
+        <div>
+          <label for="nickname-input" class="block text-xs font-bold text-stone-700 mb-1">棋友顯示暱稱</label>
+          <input id="nickname-input" type="text" maxlength="16" placeholder="輸入暱稱（最多16字）" class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-amber-500 focus:outline-none text-sm" />
+        </div>
+
+        <!-- 專屬雲端識別碼 / 自訂代號 -->
+        <div class="p-3 rounded-xl bg-amber-50/80 border border-amber-300 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs font-bold text-amber-950">🔑 專屬雲端識別碼（跨裝置認領角色與棋譜）</div>
+            <button id="modal-copy-vault-btn" type="button" class="px-2 py-0.5 rounded-md bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold shrink-0 transition">📋 複製</button>
+          </div>
+          <!-- 識別碼綁定戰績統計列 -->
+          <div class="grid grid-cols-3 gap-1.5 p-2 rounded-lg bg-white border border-amber-200/90 text-center">
+            <div>
+              <div class="text-[10px] text-stone-500 font-semibold">🏆 勝次數</div>
+              <div id="modal-vault-wins" class="font-mono font-black text-sm text-emerald-700">0</div>
+            </div>
+            <div class="border-x border-stone-200">
+              <div class="text-[10px] text-stone-500 font-semibold">📉 敗次數</div>
+              <div id="modal-vault-losses" class="font-mono font-black text-sm text-rose-700">0</div>
+            </div>
+            <div>
+              <div class="text-[10px] text-stone-500 font-semibold">📊 勝率</div>
+              <div id="modal-vault-winrate" class="font-mono font-black text-sm text-amber-800">0%</div>
+            </div>
+          </div>
+          <div id="modal-vault-last-login" class="text-[11px] text-amber-900/80 font-medium text-right">🕒 最後登入時間：連線同步中...</div>
+          <p class="text-[11px] text-amber-900/90 leading-relaxed">
+            可直接輸入您習慣的<strong>專屬代號（或 Gmail 信箱）</strong>與選填 PIN 碼並套用；重開網頁或更換手機、電腦時輸入同一組識別碼，即可自動找回原暱稱、<strong>所有建立的房間管理權</strong>與雲端棋譜庫：
+          </p>
+          <div class="grid grid-cols-12 gap-1.5">
+            <input id="modal-vault-code-input" type="text" maxlength="36" placeholder="輸入自訂代號或識別碼..." class="col-span-8 px-2.5 py-1.5 rounded-lg bg-white border border-stone-300 focus:border-amber-600 focus:outline-none font-mono font-bold text-xs text-stone-900" />
+            <input id="modal-vault-pin-input" type="password" inputmode="numeric" maxlength="6" placeholder="PIN碼(選填)" class="col-span-4 px-2 py-1.5 rounded-lg bg-white border border-stone-300 focus:border-amber-600 focus:outline-none font-mono text-xs text-stone-900 text-center" />
+          </div>
+          <button id="modal-apply-vault-btn" type="button" class="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shadow-2xs transition">
+            切換角色
+          </button>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-1">
+          <button type="button" class="close-modal-btn px-4 py-2 rounded-xl bg-stone-100 text-stone-700 font-bold text-xs">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-stone-900 text-white font-bold text-xs">儲存暱稱</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 3：儲存與匯出棋譜 ==================== -->
+  <div id="save-sgf-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-stone-200 overflow-hidden">
+      <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between">
+        <h3 class="font-bold text-sm">💾 儲存與匯出棋譜</h3>
+        <button type="button" class="close-modal-btn text-stone-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs sm:text-sm">
+        <div class="flex items-center justify-between gap-2 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-xs">
+          <span class="font-semibold text-amber-900">☁️ 目標雲端識別碼：</span>
+          <span id="save-modal-vault-code" class="font-mono font-black text-amber-950">WQ-0000-KAYA</span>
+        </div>
+        <div>
+          <label for="save-sgf-title-input" class="block font-bold text-stone-700 mb-1">棋譜名稱</label>
+          <input id="save-sgf-title-input" type="text" maxlength="48" class="w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div>
+          <label class="block font-bold text-stone-700 mb-1">SGF 棋譜內容預覽</label>
+          <textarea id="save-sgf-preview" rows="4" readonly class="w-full p-2.5 rounded-xl bg-stone-50 border border-stone-200 font-mono text-[11px] text-stone-700 focus:outline-none"></textarea>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="save-to-my-records-btn" type="button" class="py-2.5 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-xs transition">☁️ 存入雲端棋譜</button>
+          <button id="download-sgf-file-btn" type="button" class="py-2.5 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs transition">⬇️ 下載 .sgf 檔</button>
+          <button id="copy-sgf-text-btn" type="button" class="col-span-2 py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition">📋 複製 SGF 文字</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 4：載入棋譜 ==================== -->
+  <div id="load-sgf-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl border border-stone-200 overflow-hidden max-h-[90dvh] flex flex-col">
+      <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between shrink-0">
+        <h3 class="font-bold text-sm">📂 載入棋譜至擺盤研究室</h3>
+        <button type="button" class="close-modal-btn text-stone-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <div class="p-4 overflow-y-auto thin-scroll space-y-4 text-xs sm:text-sm">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-1.5">
+            <span class="font-bold text-stone-800">1. 從「☁️ 雲端棋譜庫」一鍵載入</span>
+            <span id="load-modal-vault-code" class="text-[11px] font-mono font-bold px-2 py-0.5 rounded bg-amber-100 text-amber-900">WQ-0000-KAYA</span>
+          </div>
+          <div id="load-modal-records-list" class="max-h-40 overflow-y-auto thin-scroll space-y-1.5 p-2 rounded-xl bg-stone-50 border border-stone-200"></div>
+        </div>
+
+        <div>
+          <label class="block font-bold text-stone-800 mb-1">2. 上傳本機 .sgf 檔案</label>
+          <input id="load-sgf-file-input" type="file" accept=".sgf,text/plain" class="w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:font-bold file:bg-stone-800 file:text-white hover:file:bg-stone-700" />
+        </div>
+
+        <div>
+          <label for="load-sgf-textarea" class="block font-bold text-stone-800 mb-1">3. 貼上 SGF 棋譜文字</label>
+          <textarea id="load-sgf-textarea" rows="3" placeholder="(;GM[1]FF[4]SZ[19];B[pd];W[dd]...)" class="w-full p-2.5 rounded-xl border border-stone-300 font-mono text-xs focus:border-amber-500 focus:outline-none"></textarea>
+          <button id="confirm-paste-sgf-btn" type="button" class="mt-2 w-full py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs transition">匯入貼上的 SGF 棋譜</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 5：對局終局結果與開新棋局 ==================== -->
+  <div id="game-over-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-stone-200 overflow-hidden">
+      <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between">
+        <h3 class="font-bold text-sm sm:text-base">🏆 對局結束</h3>
+        <button type="button" class="close-modal-btn text-stone-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <div class="p-4 space-y-3.5 text-center">
+        <div id="game-over-winner" class="text-lg sm:text-xl font-black text-amber-700">黑方勝</div>
+        <p id="game-over-detail" class="text-xs sm:text-sm text-stone-600">對局結果說明</p>
+        <div id="game-over-new-match-notice" class="hidden px-3 py-2 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 text-xs font-bold leading-relaxed">
+          📢 房主已開啟新棋局！您仍可先儲存上一局棋譜，或關閉視窗加入新局。
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <button id="gameover-save-sgf-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs sm:text-sm transition">💾 儲存本局棋譜</button>
+          <button id="gameover-swap-rematch-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs sm:text-sm transition">🔄 交換黑白再戰一局</button>
+          <button id="gameover-open-new-match-btn" type="button" class="w-full py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs sm:text-sm transition">🆕 開新棋局（開放非房主席位 · 先搶先贏）</button>
+          <button type="button" class="close-modal-btn w-full py-2 px-4 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition">關閉檢視盤面</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 6：自訂確認與輸入對話框 ==================== -->
+  <div id="custom-dialog-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-stone-200 overflow-hidden">
+      <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between">
+        <h3 id="custom-dialog-title" class="font-bold text-sm">系統確認</h3>
+        <button id="custom-dialog-close-btn" type="button" class="text-stone-400 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <form id="custom-dialog-form" class="p-4 space-y-3">
+        <p id="custom-dialog-message" class="text-xs sm:text-sm text-stone-700 leading-relaxed whitespace-pre-line"></p>
+        <input id="custom-dialog-input" type="text" class="hidden w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-amber-500 focus:outline-none text-xs sm:text-sm" />
+        <div class="flex justify-end gap-2 pt-1">
+          <button id="custom-dialog-cancel-btn" type="button" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition">取消</button>
+          <button id="custom-dialog-confirm-btn" type="button" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition">確定</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 7：新增盤面註釋 ==================== -->
+  <div id="study-note-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 flex items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md rounded-2xl shadow-xl border border-stone-200 overflow-hidden">
+      <div class="px-4 py-3 bg-indigo-950 text-white flex items-center justify-between">
+        <h3 class="font-bold text-sm">📝 新增盤面註釋</h3>
+        <button type="button" class="close-modal-btn text-indigo-300 hover:text-white text-lg font-bold">✕</button>
+      </div>
+      <form id="study-note-form" class="p-4 space-y-3 text-xs sm:text-sm">
+        <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-indigo-50 border border-indigo-200">
+          <span class="text-xs font-semibold text-indigo-900">綁定盤面進度：</span>
+          <span id="study-note-bind-badge" class="text-xs font-bold text-indigo-700">🌿 主線 · 第 0 手</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto thin-scroll pb-0.5">
+          <button type="button" data-note-tag="【好手】" class="study-note-tag-btn px-2 py-1 rounded-lg bg-stone-100 hover:bg-indigo-100 text-stone-700 hover:text-indigo-900 text-[11px] font-bold whitespace-nowrap transition">好手</button>
+          <button type="button" data-note-tag="【疑問手】" class="study-note-tag-btn px-2 py-1 rounded-lg bg-stone-100 hover:bg-indigo-100 text-stone-700 hover:text-indigo-900 text-[11px] font-bold whitespace-nowrap transition">疑問手</button>
+          <button type="button" data-note-tag="【本手】" class="study-note-tag-btn px-2 py-1 rounded-lg bg-stone-100 hover:bg-indigo-100 text-stone-700 hover:text-indigo-900 text-[11px] font-bold whitespace-nowrap transition">本手</button>
+          <button type="button" data-note-tag="【急所】" class="study-note-tag-btn px-2 py-1 rounded-lg bg-stone-100 hover:bg-indigo-100 text-stone-700 hover:text-indigo-900 text-[11px] font-bold whitespace-nowrap transition">急所</button>
+          <button type="button" data-note-tag="【大場】" class="study-note-tag-btn px-2 py-1 rounded-lg bg-stone-100 hover:bg-indigo-100 text-stone-700 hover:text-indigo-900 text-[11px] font-bold whitespace-nowrap transition">大場</button>
+          <button type="button" data-note-tag="【定石變化】" class="study-note-tag-btn px-2 py-1 rounded-lg bg-stone-100 hover:bg-indigo-100 text-stone-700 hover:text-indigo-900 text-[11px] font-bold whitespace-nowrap transition">定石變化</button>
+        </div>
+
+        <div>
+          <textarea id="study-note-textarea" rows="4" maxlength="300" placeholder="輸入此手變化解說（其他棋友點擊註釋卡片即可自動跳轉到此盤面）..." class="w-full p-2.5 rounded-xl border border-stone-300 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm"></textarea>
+        </div>
+
+        <div class="flex justify-end gap-2 pt-0.5">
+          <button type="button" class="close-modal-btn px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition">取消</button>
+          <button type="submit" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs shadow-xs transition">送出註釋（綁定此盤面）</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 8：我的對戰房間清單（慢棋多局快速切換） ==================== -->
+  <div id="my-matches-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 overflow-y-auto flex items-start sm:items-center justify-center p-3">
+    <div class="bg-white w-full max-w-md max-h-[88vh] rounded-2xl shadow-xl border border-stone-200 overflow-hidden flex flex-col my-auto">
+      <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-base">⚔️</span>
+          <h3 class="font-bold text-sm sm:text-base truncate">我的對戰房間</h3>
+          <span id="my-matches-modal-summary" class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-emerald-300 text-[11px] font-bold shrink-0">0 盤待落子</span>
+        </div>
+        <button type="button" class="close-modal-btn text-stone-400 hover:text-white text-lg font-bold px-1">✕</button>
+      </div>
+      <div id="my-matches-list" class="p-3.5 overflow-y-auto thin-scroll space-y-2.5 bg-stone-50/60 flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Toast 全域提示 -->
+  <div id="toast-container" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-1.5"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // ==================== 0. 獨立雲端 Firebase Realtime Database 與 App Check 設定 ====================
+      const DEFAULT_EXTERNAL_FIREBASE_CONFIG = {
+        apiKey: "AIzaSyC213Jd7mA5ViTnwkAH0Pm_-dCnjZPyXms",
+        authDomain: "my-go-a276e.firebaseapp.com",
+        databaseURL: "https://my-go-a276e-default-rtdb.firebaseio.com",
+        projectId: "my-go-a276e",
+        storageBucket: "my-go-a276e.firebasestorage.app",
+        messagingSenderId: "1045233117985",
+        appId: "1:1045233117985:web:af1c7956ae63ee72d8ec60",
+        measurementId: "G-4XW285PRPM"
+      };
+
+      // Google Cloud Fraud Defense (reCAPTCHA Enterprise) 網站金鑰
+      const RECAPTCHA_ENTERPRISE_SITE_KEY = "6LcKBzouAAAAABsDAOpLSaXHauey0mz-JyX2Jx3P";
+
+      // ==================== 1. 個人身分、雲端識別碼與安全儲存（僅存個人設定，不快取房間） ====================
+      const STORAGE_KEYS = {
+        UID: 'weiqi_uid_v2',
+        NICKNAME: 'weiqi_nickname_v2',
+        IDENTITY: 'weiqi_identity_bundle_v2',
+        VAULT_CODE: 'weiqi_vault_code_v1',
+        VAULT_STATS: 'weiqi_vault_stats_v1',
+        LOCAL_VAULT_RECORDS: 'weiqi_local_vault_records_v1',
+        PUBLIC_BASE_URL: 'weiqi_public_base_url_v1'
+      };
+
+      const DAY_24_MS = 24 * 60 * 60 * 1000;
+      const MAX_LOBBY_CHAT = 300;
+      const COLS_STR = 'ABCDEFGHJKLMNOPQRST'; // 圍棋座標跳過 I
+      const MEMBER_STALE_MS = 12 * 60 * 60 * 1000; // 搭配 RTDB onDisconnect 自動離線清除
+
+      const memoryStorage = {};
+      const WINDOW_NAME_PREFIX = '__WEIQI_STATE_V2__:';
+      let isBootHydrated = false;
+      let hasExplicitPersistedUid = false;
+      let hasExplicitPersistedNickname = false;
+      let isFreshlyGeneratedUid = false;
+      let isFreshlyGeneratedVaultCode = false;
+      let needsCloudRegisterNewCharacter = false;
+      let fallbackSessionNickname = '';
+
+      // 舊版本地房間快取鍵值（啟動時主動清除，確保完全不使用本地房間快取）
+      const LEGACY_ROOM_CACHE_KEYS = ['weiqi_rooms_v2', 'weiqi_lobby_chat_v2'];
+
+      function purgeLegacyRoomCaches() {
+        LEGACY_ROOM_CACHE_KEYS.forEach((k) => {
+          try { window.localStorage.removeItem(k); } catch (e) {}
+          try { window.sessionStorage.removeItem(k); } catch (e) {}
+          deleteFromIndexedDb(k);
+        });
+        try {
+          const toDelLocal = [];
+          for (let i = 0; i < window.localStorage.length; i++) {
+            const key = window.localStorage.key(i);
+            if (key && (key.startsWith('weiqi_room_chat_') || key.startsWith('weiqi_room_members_') || key.startsWith('weiqi_rooms'))) {
+              toDelLocal.push(key);
+            }
+          }
+          toDelLocal.forEach((k) => window.localStorage.removeItem(k));
+        } catch (e) {}
+        try {
+          const toDelSess = [];
+          for (let i = 0; i < window.sessionStorage.length; i++) {
+            const key = window.sessionStorage.key(i);
+            if (key && (key.startsWith('weiqi_room_chat_') || key.startsWith('weiqi_room_members_') || key.startsWith('weiqi_rooms'))) {
+              toDelSess.push(key);
+            }
+          }
+          toDelSess.forEach((k) => window.sessionStorage.removeItem(k));
+        } catch (e) {}
+      }
+
+      function readWindowNameStore() {
+        try {
+          if (typeof window.name === 'string' && window.name.startsWith(WINDOW_NAME_PREFIX)) {
+            return JSON.parse(window.name.slice(WINDOW_NAME_PREFIX.length)) || {};
+          }
+        } catch (e) {}
+        return {};
+      }
+
+      function writeWindowNameStore(obj) {
+        try {
+          window.name = WINDOW_NAME_PREFIX + JSON.stringify(obj);
+        } catch (e) {}
+      }
+
+      function readCookieValue(key) {
+        try {
+          const prefix = encodeURIComponent(key) + '=';
+          const parts = document.cookie ? document.cookie.split(';') : [];
+          for (const part of parts) {
+            const trimmed = part.trim();
+            if (trimmed.startsWith(prefix)) {
+              return decodeURIComponent(trimmed.slice(prefix.length));
+            }
+          }
+        } catch (e) {}
+        return null;
+      }
+
+      function writeCookieValue(key, value) {
+        const encoded = `${encodeURIComponent(key)}=${encodeURIComponent(value)}; max-age=31536000; path=/`;
+        try {
+          if (window.location.protocol === 'https:') {
+            document.cookie = `${encoded}; SameSite=None; Secure`;
+          }
+          document.cookie = `${encoded}; SameSite=Lax`;
+        } catch (e) {}
+      }
+
+      function openIdentityDb() {
+        return new Promise((resolve) => {
+          try {
+            if (!window.indexedDB) {
+              resolve(null);
+              return;
+            }
+            const req = window.indexedDB.open('weiqi_identity_db', 1);
+            req.onupgradeneeded = (ev) => {
+              const idb = ev.target.result;
+              if (!idb.objectStoreNames.contains('kv_store')) {
+                idb.createObjectStore('kv_store');
+              }
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => resolve(null);
+          } catch (e) {
+            resolve(null);
+          }
+        });
+      }
+
+      function saveToIndexedDb(key, value) {
+        openIdentityDb().then((idb) => {
+          if (!idb) return;
+          try {
+            const tx = idb.transaction('kv_store', 'readwrite');
+            tx.objectStore('kv_store').put(value, key);
+          } catch (e) {}
+        });
+      }
+
+      function deleteFromIndexedDb(key) {
+        openIdentityDb().then((idb) => {
+          if (!idb) return;
+          try {
+            const tx = idb.transaction('kv_store', 'readwrite');
+            tx.objectStore('kv_store').delete(key);
+          } catch (e) {}
+        });
+      }
+
+      function loadAllFromIndexedDb() {
+        return openIdentityDb().then((idb) => {
+          if (!idb) return {};
+          return new Promise((resolve) => {
+            try {
+              const tx = idb.transaction('kv_store', 'readonly');
+              const store = tx.objectStore('kv_store');
+              const keysToRead = [
+                STORAGE_KEYS.UID,
+                STORAGE_KEYS.NICKNAME,
+                STORAGE_KEYS.IDENTITY,
+                STORAGE_KEYS.VAULT_CODE,
+                STORAGE_KEYS.VAULT_STATS,
+                STORAGE_KEYS.LOCAL_VAULT_RECORDS,
+                STORAGE_KEYS.PUBLIC_BASE_URL
+              ];
+              const result = {};
+              let remaining = keysToRead.length;
+              keysToRead.forEach((k) => {
+                const r = store.get(k);
+                r.onsuccess = () => {
+                  if (r.result !== undefined && r.result !== null) {
+                    result[k] = r.result;
+                  }
+                  remaining--;
+                  if (remaining === 0) resolve(result);
+                };
+                r.onerror = () => {
+                  remaining--;
+                  if (remaining === 0) resolve(result);
+                };
+              });
+            } catch (e) {
+              resolve({});
+            }
+          });
+        });
+      }
+
+      function safeGetStorage(key) {
+        if (memoryStorage[key] !== undefined && memoryStorage[key] !== null) {
+          return memoryStorage[key];
+        }
+        try {
+          const val = window.localStorage.getItem(key);
+          if (val !== null) {
+            memoryStorage[key] = val;
+            return val;
+          }
+        } catch (e) {}
+        try {
+          const sVal = window.sessionStorage.getItem(key);
+          if (sVal !== null) {
+            memoryStorage[key] = sVal;
+            return sVal;
+          }
+        } catch (e) {}
+        const wn = readWindowNameStore();
+        if (wn[key] !== undefined && wn[key] !== null) {
+          memoryStorage[key] = wn[key];
+          return wn[key];
+        }
+        const cVal = readCookieValue(key);
+        if (cVal !== null) {
+          memoryStorage[key] = cVal;
+          return cVal;
+        }
+        return null;
+      }
+
+      function safeSetStorage(key, value, writeToIdb = true) {
+        memoryStorage[key] = value;
+        try {
+          window.localStorage.setItem(key, value);
+        } catch (e) {}
+        try {
+          window.sessionStorage.setItem(key, value);
+        } catch (e) {}
+        if (
+          key === STORAGE_KEYS.UID ||
+          key === STORAGE_KEYS.NICKNAME ||
+          key === STORAGE_KEYS.IDENTITY ||
+          key === STORAGE_KEYS.VAULT_CODE ||
+          key === STORAGE_KEYS.VAULT_STATS ||
+          key === STORAGE_KEYS.PUBLIC_BASE_URL
+        ) {
+          const wn = readWindowNameStore();
+          wn[key] = value;
+          writeWindowNameStore(wn);
+          writeCookieValue(key, value);
+        }
+        if (writeToIdb) {
+          saveToIndexedDb(key, value);
+        }
+      }
+
+      function simpleStableHash(input) {
+        const str = String(input || '');
+        let h1 = 0xdeadbeef;
+        let h2 = 0x41c6ce57;
+        for (let i = 0; i < str.length; i++) {
+          const ch = str.charCodeAt(i);
+          h1 = Math.imul(h1 ^ ch, 2654435761);
+          h2 = Math.imul(h2 ^ ch, 1597334677);
+        }
+        h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+        h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+        return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+      }
+
+      function normalizeVaultCode(raw) {
+        const trimmed = String(raw || '').trim();
+        if (!trimmed) return '';
+        const cleaned = trimmed
+          .replace(/[\\/\s]+/g, '-')
+          .replace(/[^a-zA-Z0-9\u4e00-\u9fa5_@.-]/g, '')
+          .slice(0, 36);
+        if (cleaned.length < 2) return '';
+        return /^[a-zA-Z0-9_@.-]+$/.test(cleaned) ? cleaned.toUpperCase() : cleaned;
+      }
+
+      // 將 Gmail 信箱或自訂識別碼中的「.」等字元轉為 Firebase Realtime Database 合法路徑鍵名
+      function encodeRtdbKey(rawKey) {
+        return String(rawKey || '')
+          .replace(/\./g, '_DOT_')
+          .replace(/#/g, '_HASH_')
+          .replace(/\$/g, '_DOL_')
+          .replace(/\[/g, '_LB_')
+          .replace(/\]/g, '_RB_')
+          .replace(/\//g, '_SL_');
+      }
+
+      function generateVaultCode() {
+        const words = ['KAYA', 'STAR', 'TENGEN', 'HANE', 'ATARI', 'SENTE', 'JOSEKI', 'KO', 'DAME', 'GOBAN'];
+        const num = Math.floor(1000 + Math.random() * 9000);
+        const w = words[Math.floor(Math.random() * words.length)];
+        return `WQ-${num}-${w}`;
+      }
+
+      function generateNewGuestNickname(excludeName = '') {
+        let candidate = '';
+        for (let i = 0; i < 10; i++) {
+          const suffix = Math.floor(1000 + Math.random() * 9000);
+          candidate = `棋友_${suffix}`;
+          if (candidate !== excludeName) break;
+        }
+        return candidate;
+      }
+
+      function deriveDeterministicAccountUid(vaultCode, pin = '') {
+        const seed = `weiqi_acct_v1:${vaultCode}:${pin || ''}`;
+        return `acct_${simpleStableHash(seed)}_${simpleStableHash(seed + '_salt')}`;
+      }
+
+      function getMyVaultCode() {
+        const stored = normalizeVaultCode(safeGetStorage(STORAGE_KEYS.VAULT_CODE));
+        if (stored) return stored;
+        const fresh = generateVaultCode();
+        isFreshlyGeneratedVaultCode = true;
+        if (isBootHydrated) {
+          safeSetStorage(STORAGE_KEYS.VAULT_CODE, fresh, true);
+        } else {
+          memoryStorage[STORAGE_KEYS.VAULT_CODE] = fresh;
+        }
+        return fresh;
+      }
+
+      // 嚴格判斷某房間的指定席位（'B' 或 'W'）是否屬於目前角色（防止切換識別碼後誤抓同瀏覽器舊角色棋局）
+      function doesSeatMatchMe(room, color) {
+        if (!room) return false;
+        const myVault = getMyVaultCode();
+        const myUid = getMyUid();
+        const seatVault = normalizeVaultCode(color === 'B' ? room.blackVaultCode : room.whiteVaultCode);
+        const seatUid = color === 'B' ? room.blackUid : room.whiteUid;
+        if (seatVault) {
+          return !!myVault && seatVault === myVault;
+        }
+        return !!myUid && !!seatUid && seatUid === myUid;
+      }
+
+      // ==================== 識別碼戰績（勝次數、敗次數）與最後登入時間戳記 ====================
+      let vaultProfileUnsubscribe = null;
+
+      function getLocalVaultStatsMap() {
+        try {
+          const raw = safeGetStorage(STORAGE_KEYS.VAULT_STATS);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveLocalVaultStatsForCode(vaultCode, wins, losses, lastLoginAt = null) {
+        const code = normalizeVaultCode(vaultCode);
+        if (!code) return;
+        const map = getLocalVaultStatsMap();
+        const prev = map[code] || {};
+        map[code] = {
+          wins: Math.max(0, Math.floor(Number(wins) || 0)),
+          losses: Math.max(0, Math.floor(Number(losses) || 0)),
+          lastLoginAt: Number(lastLoginAt || prev.lastLoginAt || 0) || Date.now(),
+          updatedAt: Date.now()
+        };
+        try {
+          safeSetStorage(STORAGE_KEYS.VAULT_STATS, JSON.stringify(map), true);
+        } catch (e) {}
+      }
+
+      function getVaultStats(vaultCode) {
+        const code = normalizeVaultCode(vaultCode || getMyVaultCode());
+        if (!code) return { wins: 0, losses: 0, lastLoginAt: 0 };
+        const cloudProf = appState.vaultProfiles && appState.vaultProfiles[code];
+        const localProf = getLocalVaultStatsMap()[code];
+        const wins = Math.max(
+          0,
+          Math.floor(Number(cloudProf?.wins ?? localProf?.wins ?? 0) || 0)
+        );
+        const losses = Math.max(
+          0,
+          Math.floor(Number(cloudProf?.losses ?? localProf?.losses ?? 0) || 0)
+        );
+        const lastLoginAt = Math.max(
+          0,
+          Number(cloudProf?.lastLoginAt ?? localProf?.lastLoginAt ?? 0) || 0
+        );
+        return { wins, losses, lastLoginAt };
+      }
+
+      function subscribeVaultProfileStats(vaultCode) {
+        const code = normalizeVaultCode(vaultCode || getMyVaultCode());
+        if (vaultProfileUnsubscribe) {
+          vaultProfileUnsubscribe();
+          vaultProfileUnsubscribe = null;
+        }
+        updateVaultAndCloudStatusUI();
+        if (!useFirebase || !code) return;
+
+        vaultProfileUnsubscribe = cloudSubscribeDoc(
+          'vault_profiles',
+          encodeRtdbKey(code),
+          (d) => {
+            if (!d) return;
+            const wins = Math.max(0, Math.floor(Number(d.wins) || 0));
+            const losses = Math.max(0, Math.floor(Number(d.losses) || 0));
+            const lastLoginAt = Number(d.lastLoginAt || d.updatedAt || 0) || 0;
+            appState.vaultProfiles[code] = {
+              ...(appState.vaultProfiles[code] || {}),
+              ...d,
+              wins,
+              losses,
+              lastLoginAt
+            };
+            saveLocalVaultStatsForCode(code, wins, losses, lastLoginAt);
+            updateVaultAndCloudStatusUI();
+            if (state && state.mode === 'match') {
+              updateMatchPanelUI();
+            }
+          },
+          () => {}
+        );
+      }
+
+      async function recordVaultMatchOutcome(vaultCode, isWin, fallbackName = '') {
+        const code = normalizeVaultCode(vaultCode);
+        if (!code) return;
+
+        const curLocal = getVaultStats(code);
+        const nextLocalWins = curLocal.wins + (isWin ? 1 : 0);
+        const nextLocalLosses = curLocal.losses + (isWin ? 0 : 1);
+        saveLocalVaultStatsForCode(code, nextLocalWins, nextLocalLosses, curLocal.lastLoginAt || Date.now());
+        appState.vaultProfiles[code] = {
+          ...(appState.vaultProfiles[code] || {}),
+          vaultCode: code,
+          wins: nextLocalWins,
+          losses: nextLocalLosses,
+          updatedAt: Date.now()
+        };
+
+        if (useFirebase && rtdb) {
+          const docRef = getCloudRef(`vault_profiles/${encodeRtdbKey(code)}`);
+          try {
+            await docRef.transaction((existing) => {
+              const cur = existing && typeof existing === 'object' ? existing : {};
+              const baseWins = Math.max(0, Math.floor(Number(cur.wins) || 0));
+              const baseLosses = Math.max(0, Math.floor(Number(cur.losses) || 0));
+              const payload = {
+                ...cur,
+                vaultCode: code,
+                wins: baseWins + (isWin ? 1 : 0),
+                losses: baseLosses + (isWin ? 0 : 1),
+                updatedAt: Date.now()
+              };
+              if (!cur.nickname && fallbackName) {
+                payload.nickname = fallbackName;
+              }
+              return payload;
+            });
+          } catch (e) {}
+        }
+        updateVaultAndCloudStatusUI();
+      }
+
+      function settleFinishedMatchVaultStats() {
+        if (!state || state.mode !== 'match' || state.status !== 'finished' || !state.result) return;
+        if (state.statsRecorded) return;
+        const winner = state.result.winner;
+        if (winner !== 'B' && winner !== 'W') return;
+
+        state.statsRecorded = true;
+        const bVault = normalizeVaultCode(state.blackVaultCode);
+        const wVault = normalizeVaultCode(state.whiteVaultCode);
+
+        if (bVault) {
+          recordVaultMatchOutcome(bVault, winner === 'B', state.blackName || '');
+        }
+        if (wVault && wVault !== bVault) {
+          recordVaultMatchOutcome(wVault, winner === 'W', state.whiteName || '');
+        }
+      }
+
+      function syncVaultProfileToCloud(vaultCode, uid, nickname, pinHash = null) {
+        if (!useFirebase || !vaultCode || !uid) return;
+        const safeKey = encodeRtdbKey(vaultCode);
+        const localStats = getVaultStats(vaultCode);
+        const now = Date.now();
+        const payload = {
+          vaultCode,
+          uid,
+          nickname: nickname || getMyNickname(),
+          wins: localStats.wins,
+          losses: localStats.losses,
+          lastLoginAt: now,
+          updatedAt: now
+        };
+        if (pinHash !== null) {
+          payload.pinHash = pinHash;
+        }
+        appState.vaultProfiles[vaultCode] = {
+          ...(appState.vaultProfiles[vaultCode] || {}),
+          ...payload
+        };
+        saveLocalVaultStatsForCode(vaultCode, payload.wins, payload.losses, now);
+        updateVaultAndCloudStatusUI();
+
+        cloudGetDoc('vault_profiles', safeKey)
+          .then((ex) => {
+            if (ex) {
+              payload.wins = Math.max(localStats.wins, Math.floor(Number(ex.wins) || 0));
+              payload.losses = Math.max(localStats.losses, Math.floor(Number(ex.losses) || 0));
+            }
+            return cloudSetDoc('vault_profiles', safeKey, payload, { merge: true });
+          })
+          .catch(() => {});
+      }
+
+      function isDefaultGuestNickname(name) {
+        return !name || /^棋友_\d{4}$/.test(String(name).trim());
+      }
+
+      function isRoomHost(room) {
+        if (!room) return false;
+        const myUid = getMyUid();
+        const myVault = getMyVaultCode();
+        const myNick = String(getMyNickname() || '').trim();
+        if (room.hostVaultCode) {
+          return !!myVault && room.hostVaultCode === myVault;
+        }
+        if (room.hostUid && room.hostUid === myUid) return true;
+        if (!isDefaultGuestNickname(myNick) && room.hostName && room.hostName === myNick) return true;
+        return false;
+      }
+
+      function reclaimMatchingRolesAcrossRooms(targetUid, targetNickname, targetVaultCode = '') {
+        const myUid = targetUid || getMyUid();
+        const myVault = normalizeVaultCode(targetVaultCode || getMyVaultCode());
+        const myNick = String(targetNickname || getMyNickname() || '').trim();
+        const canMatchByNick = !isDefaultGuestNickname(myNick);
+        let reclaimedCount = 0;
+
+        const computeOwnershipPatch = (r) => {
+          if (!r) return null;
+          const patch = {};
+          let changed = false;
+
+          const matchHost =
+            (myVault && r.hostVaultCode === myVault) ||
+            (!r.hostVaultCode && r.hostUid === myUid);
+          if (matchHost) {
+            if (r.hostUid !== myUid) { r.hostUid = myUid; patch.hostUid = myUid; changed = true; }
+            if (myVault && r.hostVaultCode !== myVault) { r.hostVaultCode = myVault; patch.hostVaultCode = myVault; changed = true; }
+            if (canMatchByNick && r.hostName !== myNick) {
+              r.hostName = myNick;
+              r.hostNameLower = myNick.toLowerCase();
+              patch.hostName = myNick;
+              patch.hostNameLower = myNick.toLowerCase();
+              changed = true;
+            }
+          }
+
+          const matchBlack =
+            (myVault && r.blackVaultCode === myVault) ||
+            (!r.blackVaultCode && r.blackUid === myUid);
+          if (matchBlack) {
+            if (r.blackUid !== myUid) { r.blackUid = myUid; patch.blackUid = myUid; changed = true; }
+            if (myVault && r.blackVaultCode !== myVault) { r.blackVaultCode = myVault; patch.blackVaultCode = myVault; changed = true; }
+            if (canMatchByNick && r.blackName !== myNick) {
+              r.blackName = myNick;
+              r.blackNameLower = myNick.toLowerCase();
+              patch.blackName = myNick;
+              patch.blackNameLower = myNick.toLowerCase();
+              changed = true;
+            }
+          }
+
+          const matchWhite =
+            (myVault && r.whiteVaultCode === myVault) ||
+            (!r.whiteVaultCode && r.whiteUid === myUid);
+          if (matchWhite) {
+            if (r.whiteUid !== myUid) { r.whiteUid = myUid; patch.whiteUid = myUid; changed = true; }
+            if (myVault && r.whiteVaultCode !== myVault) { r.whiteVaultCode = myVault; patch.whiteVaultCode = myVault; changed = true; }
+            if (canMatchByNick && r.whiteName !== myNick) {
+              r.whiteName = myNick;
+              r.whiteNameLower = myNick.toLowerCase();
+              patch.whiteName = myNick;
+              patch.whiteNameLower = myNick.toLowerCase();
+              changed = true;
+            }
+          }
+
+          const matchPresenter =
+            (myVault && r.studyControllerVaultCode === myVault) ||
+            (!r.studyControllerVaultCode && r.studyControllerUid === myUid);
+          if (matchPresenter) {
+            if (r.studyControllerUid !== myUid) { r.studyControllerUid = myUid; patch.studyControllerUid = myUid; changed = true; }
+            if (myVault && r.studyControllerVaultCode !== myVault) { r.studyControllerVaultCode = myVault; patch.studyControllerVaultCode = myVault; changed = true; }
+            if (canMatchByNick && r.studyControllerName !== myNick) {
+              r.studyControllerName = myNick;
+              r.studyControllerNameLower = myNick.toLowerCase();
+              patch.studyControllerName = myNick;
+              patch.studyControllerNameLower = myNick.toLowerCase();
+              changed = true;
+            }
+          }
+
+          return changed ? patch : null;
+        };
+
+        const seenIds = new Set();
+        [appState.rooms, appState.myMatchRoomSummaries].forEach((bucket) => {
+          Object.values(bucket || {}).forEach((r) => {
+            if (!r || seenIds.has(r.id)) return;
+            seenIds.add(r.id);
+            const patch = computeOwnershipPatch(r);
+            if (patch) {
+              reclaimedCount++;
+              if (useFirebase) {
+                cloudSetDoc('rooms', r.id, patch, { merge: true }).catch(() => {});
+                cloudSetDoc('room_summaries', r.id, patch, { merge: true }).catch(() => {});
+              }
+            }
+          });
+        });
+
+        if (state && computeOwnershipPatch(state)) {
+          reclaimedCount++;
+          updateMyRoomPresence(state.id, true);
+          persistCurrentRoomAndSync(false);
+          updateAllRoomUI();
+        }
+        return reclaimedCount;
+      }
+
+      async function checkVaultCodeExistsInCloud(normCode) {
+        if (!normCode) return { exists: false, profile: null };
+
+        if (appState.vaultProfiles && appState.vaultProfiles[normCode]) {
+          return { exists: true, profile: appState.vaultProfiles[normCode] };
+        }
+
+        if (useFirebase) {
+          const prof = await cloudGetDoc('vault_profiles', encodeRtdbKey(normCode));
+          if (prof) {
+            appState.vaultProfiles[normCode] = prof;
+            return { exists: true, profile: prof };
+          }
+        }
+
+        const localStats = getLocalVaultStatsMap()[normCode];
+        const localRecs = loadLocalVaultRecordsForCode(normCode);
+        if (localStats || (localRecs && localRecs.length > 0)) {
+          return { exists: true, profile: null };
+        }
+
+        return { exists: false, profile: null };
+      }
+
+      async function switchCharacterByVaultCode(rawCode, rawPin = '') {
+        const norm = normalizeVaultCode(rawCode);
+        if (!norm) {
+          showToast('識別碼格式不符（請輸入 2～36 碼英數字、代號或信箱）');
+          return false;
+        }
+
+        if (!useFirebase) {
+          const connected = await ensureFirebaseConnected();
+          if (!connected) {
+            showToast('⚠️ Firebase 尚未連線，無法驗證雲端識別碼');
+            return false;
+          }
+        }
+
+        const pin = String(rawPin || '').trim();
+        const enteredPinHash = pin ? simpleStableHash(`${norm}#${pin}`) : '';
+        let exists = false;
+        let cloudProf = null;
+
+        if (norm === getMyVaultCode()) {
+          exists = true;
+          cloudProf = (appState.vaultProfiles && appState.vaultProfiles[norm]) || {
+            vaultCode: norm,
+            uid: getMyUid(),
+            nickname: getMyNickname()
+          };
+        } else {
+          try {
+            const checkRes = await checkVaultCodeExistsInCloud(norm);
+            exists = checkRes.exists;
+            cloudProf = checkRes.profile;
+          } catch (err) {
+            showToast(`⚠️ 查詢雲端識別碼失敗：${formatFirebaseError(err)}`);
+            return false;
+          }
+        }
+
+        if (exists) {
+          if (cloudProf && cloudProf.pinHash) {
+            if (!enteredPinHash || cloudProf.pinHash !== enteredPinHash) {
+              showToast('🔒 此角色識別碼設有安全 PIN 碼，請在右側輸入正確 PIN 碼！', 3600);
+              return false;
+            }
+          }
+
+          const targetUid = (cloudProf && cloudProf.uid) || deriveDeterministicAccountUid(norm, pin);
+          const targetNick = (cloudProf && cloudProf.nickname) || generateNewGuestNickname(getMyNickname());
+
+          isFreshlyGeneratedVaultCode = false;
+          hasExplicitPersistedUid = true;
+          hasExplicitPersistedNickname = true;
+          appState.myMatchRoomSummaries = {};
+          safeSetStorage(STORAGE_KEYS.VAULT_CODE, norm, true);
+          safeSetStorage(STORAGE_KEYS.UID, targetUid, true);
+          safeSetStorage(STORAGE_KEYS.NICKNAME, targetNick, true);
+          persistIdentityBundle(targetUid, targetNick, true);
+          setMyNickname(targetNick, true);
+          updateVaultAndCloudStatusUI();
+
+          reclaimMatchingRolesAcrossRooms(targetUid, targetNick, norm);
+          syncVaultProfileToCloud(norm, targetUid, targetNick, cloudProf?.pinHash || enteredPinHash || '');
+          cloudSetDoc(
+            'user_profiles',
+            encodeRtdbKey(targetUid),
+            { uid: targetUid, nickname: targetNick, vaultCode: norm, lastLoginAt: Date.now(), updatedAt: Date.now() },
+            { merge: true }
+          ).catch(() => {});
+
+          loadVaultRecordsForCode(norm);
+          subscribeVaultProfileStats(norm);
+          fetchMyMatchRoomsFromCloud();
+          rebuildMergedLobbyRooms();
+          if (state) {
+            updateMyRoomPresence(state.id, true);
+            recomputeRoomUnreadFromStateAndMessages();
+            updateAllRoomUI();
+          }
+          showToast(`✅ 已切換為角色「${targetNick}」（識別碼：${norm}）`);
+          return true;
+        } else {
+          const prevNick = getMyNickname();
+          const newUid = deriveDeterministicAccountUid(norm, pin);
+          const freshNick = generateNewGuestNickname(prevNick);
+
+          isFreshlyGeneratedVaultCode = false;
+          hasExplicitPersistedUid = true;
+          hasExplicitPersistedNickname = true;
+          appState.myMatchRoomSummaries = {};
+          safeSetStorage(STORAGE_KEYS.VAULT_CODE, norm, true);
+          safeSetStorage(STORAGE_KEYS.UID, newUid, true);
+          safeSetStorage(STORAGE_KEYS.NICKNAME, freshNick, true);
+          persistIdentityBundle(newUid, freshNick, true);
+          setMyNickname(freshNick, true);
+          updateVaultAndCloudStatusUI();
+
+          syncVaultProfileToCloud(norm, newUid, freshNick, enteredPinHash);
+          cloudSetDoc(
+            'user_profiles',
+            encodeRtdbKey(newUid),
+            { uid: newUid, nickname: freshNick, vaultCode: norm, lastLoginAt: Date.now(), updatedAt: Date.now() },
+            { merge: true }
+          ).catch(() => {});
+          loadVaultRecordsForCode(norm);
+          subscribeVaultProfileStats(norm);
+          fetchMyMatchRoomsFromCloud();
+          rebuildMergedLobbyRooms();
+          if (state) {
+            updateMyRoomPresence(state.id, true);
+            recomputeRoomUnreadFromStateAndMessages();
+            updateAllRoomUI();
+          }
+          showToast(`🆕 識別碼「${norm}」不存在，已用此識別碼建立新角色「${freshNick}」！`, 3600);
+          return true;
+        }
+      }
+
+      async function setMyVaultCode(rawCode, shouldLoadRecords = true, restoreIdentityFromCloud = true, rawPin = '') {
+        const norm = normalizeVaultCode(rawCode);
+        if (!norm) {
+          showToast('帳號格式不符（請輸入 2～36 碼 Gmail、中文、英數字）');
+          return false;
+        }
+        const pin = String(rawPin || '').trim();
+        const enteredPinHash = pin ? simpleStableHash(`${norm}#${pin}`) : '';
+        const deterministicUid = deriveDeterministicAccountUid(norm, pin);
+
+        let cloudProf = null;
+        if (restoreIdentityFromCloud && useFirebase) {
+          try {
+            cloudProf = await cloudGetDoc('vault_profiles', encodeRtdbKey(norm));
+          } catch (e) {}
+        }
+
+        if (cloudProf && cloudProf.pinHash) {
+          if (!enteredPinHash || cloudProf.pinHash !== enteredPinHash) {
+            showToast('🔒 此帳號設有安全 PIN 碼，請在右側輸入正確 PIN 碼！', 3600);
+            return false;
+          }
+        }
+
+        isFreshlyGeneratedVaultCode = false;
+        appState.myMatchRoomSummaries = {};
+        safeSetStorage(STORAGE_KEYS.VAULT_CODE, norm, true);
+        updateVaultAndCloudStatusUI();
+
+        const targetUid = (cloudProf && cloudProf.uid) || deterministicUid;
+        const guessedNickFromAcct = !hasExplicitPersistedNickname && !norm.includes('@') && !/^WQ-\d{4}-/.test(norm)
+          ? norm.slice(0, 16)
+          : null;
+        const targetNick = (cloudProf && cloudProf.nickname) || guessedNickFromAcct || (hasExplicitPersistedNickname ? getMyNickname() : null);
+
+        adoptPersistedIdentity(targetUid, targetNick, !!targetNick);
+        if (targetNick) {
+          setMyNickname(targetNick, true);
+        }
+
+        const effectiveNick = getMyNickname();
+        reclaimMatchingRolesAcrossRooms(getMyUid(), effectiveNick, norm);
+
+        if (useFirebase) {
+          syncVaultProfileToCloud(norm, getMyUid(), effectiveNick, cloudProf?.pinHash || enteredPinHash || '');
+        }
+
+        if (shouldLoadRecords) {
+          loadVaultRecordsForCode(norm);
+          subscribeVaultProfileStats(norm);
+          fetchMyMatchRoomsFromCloud();
+        }
+        return true;
+      }
+
+      function promptSwitchVaultCode() {
+        openNicknameSettingsModal();
+        setTimeout(() => {
+          const inp = document.getElementById('modal-vault-code-input');
+          inp?.focus();
+          inp?.select();
+        }, 60);
+      }
+
+      function updateVaultAndCloudStatusUI() {
+        const code = getMyVaultCode();
+        const stats = getVaultStats(code);
+        const total = stats.wins + stats.losses;
+        const winRate = total > 0 ? Math.round((stats.wins / total) * 100) : 0;
+
+        const codeEl = document.getElementById('vault-code-display');
+        const statsBadgeEl = document.getElementById('vault-stats-badge');
+        const saveCodeEl = document.getElementById('save-modal-vault-code');
+        const loadCodeEl = document.getElementById('load-modal-vault-code');
+        const modalVaultInp = document.getElementById('modal-vault-code-input');
+        const modalWinsEl = document.getElementById('modal-vault-wins');
+        const modalLossesEl = document.getElementById('modal-vault-losses');
+        const modalWinrateEl = document.getElementById('modal-vault-winrate');
+        const modalLastLoginEl = document.getElementById('modal-vault-last-login');
+
+        if (codeEl) codeEl.textContent = code;
+        if (statsBadgeEl) statsBadgeEl.textContent = `🏆 ${stats.wins}勝 ${stats.losses}敗 (${winRate}%)`;
+        if (saveCodeEl) saveCodeEl.textContent = code;
+        if (loadCodeEl) loadCodeEl.textContent = code;
+        if (modalWinsEl) modalWinsEl.textContent = String(stats.wins);
+        if (modalLossesEl) modalLossesEl.textContent = String(stats.losses);
+        if (modalWinrateEl) modalWinrateEl.textContent = `${winRate}%`;
+        if (modalLastLoginEl) {
+          if (stats.lastLoginAt > 0) {
+            const d = new Date(stats.lastLoginAt);
+            const tsStr = `${d.getFullYear()}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+            modalLastLoginEl.textContent = `🕒 最後登入時間：${tsStr}`;
+          } else {
+            modalLastLoginEl.textContent = '🕒 最後登入時間：連線同步中...';
+          }
+        }
+        if (modalVaultInp && document.activeElement !== modalVaultInp) {
+          modalVaultInp.value = code;
+        }
+      }
+
+      function persistIdentityBundle(uid, nickname, isExplicitNick) {
+        if (!uid) return;
+        const bundle = JSON.stringify({
+          uid,
+          nickname: isExplicitNick ? nickname : '',
+          updatedAt: Date.now()
+        });
+        safeSetStorage(STORAGE_KEYS.IDENTITY, bundle, true);
+      }
+
+      function hydrateIdentityFromBundle() {
+        try {
+          const raw = safeGetStorage(STORAGE_KEYS.IDENTITY);
+          if (!raw) return;
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.uid) {
+            safeSetStorage(STORAGE_KEYS.UID, parsed.uid, false);
+            hasExplicitPersistedUid = true;
+          }
+          if (parsed && parsed.nickname) {
+            safeSetStorage(STORAGE_KEYS.NICKNAME, parsed.nickname, false);
+            hasExplicitPersistedNickname = true;
+          }
+        } catch (e) {}
+      }
+
+      function generateId(prefix = 'id') {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
+      }
+
+      function getMyUid() {
+        hydrateIdentityFromBundle();
+        let uid = safeGetStorage(STORAGE_KEYS.UID);
+        if (uid) {
+          if (!uid.startsWith('tmp_')) {
+            hasExplicitPersistedUid = true;
+          }
+          return uid;
+        }
+        uid = generateId('u');
+        isFreshlyGeneratedUid = true;
+        if (isBootHydrated) {
+          hasExplicitPersistedUid = true;
+          safeSetStorage(STORAGE_KEYS.UID, uid, true);
+          persistIdentityBundle(uid, '', false);
+        } else {
+          memoryStorage[STORAGE_KEYS.UID] = uid;
+        }
+        return uid;
+      }
+
+      function getMyNickname() {
+        hydrateIdentityFromBundle();
+        const stored = safeGetStorage(STORAGE_KEYS.NICKNAME);
+        if (stored) {
+          hasExplicitPersistedNickname = true;
+          return stored;
+        }
+        if (!fallbackSessionNickname) {
+          fallbackSessionNickname = generateNewGuestNickname();
+        }
+        return fallbackSessionNickname;
+      }
+
+      function syncProfileNicknameToCloud(uid, nickname) {
+        if (!useFirebase || !uid || !nickname) return;
+        const vaultCode = getMyVaultCode();
+        const now = Date.now();
+        const payload = { uid, nickname, vaultCode, lastLoginAt: now, updatedAt: now };
+        cloudSetDoc('user_profiles', encodeRtdbKey(uid), payload, { merge: true }).catch(() => {});
+        syncVaultProfileToCloud(vaultCode, uid, nickname);
+      }
+
+      function setMyNickname(newName, isExplicit = true) {
+        const clean = String(newName || '').trim().slice(0, 16);
+        if (!clean) return getMyNickname();
+        const uid = getMyUid();
+        if (isExplicit) {
+          hasExplicitPersistedNickname = true;
+          safeSetStorage(STORAGE_KEYS.NICKNAME, clean, true);
+          persistIdentityBundle(uid, clean, true);
+        } else {
+          fallbackSessionNickname = clean;
+        }
+        document.querySelectorAll('.header-nickname-text').forEach((el) => {
+          el.textContent = clean;
+        });
+        if (isExplicit) {
+          syncProfileNicknameToCloud(uid, clean);
+        }
+        return clean;
+      }
+
+      function recoverNicknameFromKnownData(uid) {
+        if (!uid) return false;
+        const prof = appState.cloudProfiles && appState.cloudProfiles[uid];
+        if (prof) {
+          if (prof.vaultCode && isFreshlyGeneratedVaultCode) {
+            isFreshlyGeneratedVaultCode = false;
+            safeSetStorage(STORAGE_KEYS.VAULT_CODE, prof.vaultCode, true);
+            updateVaultAndCloudStatusUI();
+            loadVaultRecordsForCode(prof.vaultCode);
+            subscribeVaultProfileStats(prof.vaultCode);
+            fetchMyMatchRoomsFromCloud();
+          }
+          if (prof.nickname && !hasExplicitPersistedNickname) {
+            setMyNickname(prof.nickname, true);
+            return true;
+          }
+        }
+        if (hasExplicitPersistedNickname) return false;
+        const roomsList = Object.values(appState.rooms || {});
+        for (const r of roomsList) {
+          if (!r) continue;
+          const found =
+            (r.blackUid === uid && r.blackName) ||
+            (r.whiteUid === uid && r.whiteName) ||
+            (r.studyControllerUid === uid && r.studyControllerName) ||
+            (r.hostUid === uid && r.hostName) ||
+            '';
+          if (found) {
+            setMyNickname(found, true);
+            renderLobbyRooms();
+            if (state) updateAllRoomUI();
+            return true;
+          }
+        }
+        const chats = appState.lobbyChat || [];
+        for (let i = chats.length - 1; i >= 0; i--) {
+          if (chats[i] && chats[i].uid === uid && chats[i].name) {
+            setMyNickname(chats[i].name, true);
+            return true;
+          }
+        }
+        return false;
+      }
+
+      function adoptPersistedIdentity(targetUid, targetNickname, isExplicitNick = false) {
+        const oldUid = getMyUid();
+        const oldName = getMyNickname();
+        const myVault = getMyVaultCode();
+        let changed = false;
+
+        if (targetUid && targetUid !== oldUid) {
+          safeSetStorage(STORAGE_KEYS.UID, targetUid, true);
+          hasExplicitPersistedUid = true;
+          isFreshlyGeneratedUid = false;
+          changed = true;
+        }
+        if (targetNickname && (isExplicitNick || !hasExplicitPersistedNickname)) {
+          setMyNickname(targetNickname, isExplicitNick);
+          changed = true;
+        } else if (changed) {
+          persistIdentityBundle(getMyUid(), hasExplicitPersistedNickname ? getMyNickname() : '', hasExplicitPersistedNickname);
+        }
+
+        const finalUid = getMyUid();
+        const finalName = getMyNickname();
+
+        if (changed && (oldUid !== finalUid || (hasExplicitPersistedNickname && oldName !== finalName))) {
+          Object.values(appState.rooms || {}).forEach((r) => {
+            if (!r) return;
+            const patch = {};
+            let cloudRoomChanged = false;
+            if ((myVault && r.hostVaultCode === myVault) || (!r.hostVaultCode && r.hostUid === oldUid)) {
+              r.hostUid = finalUid; patch.hostUid = finalUid;
+              if (myVault) { r.hostVaultCode = myVault; patch.hostVaultCode = myVault; }
+              if (hasExplicitPersistedNickname) { r.hostName = finalName; patch.hostName = finalName; }
+              cloudRoomChanged = true;
+            }
+            if ((myVault && r.blackVaultCode === myVault) || (!r.blackVaultCode && r.blackUid === oldUid)) {
+              r.blackUid = finalUid; patch.blackUid = finalUid;
+              if (myVault) { r.blackVaultCode = myVault; patch.blackVaultCode = myVault; }
+              if (hasExplicitPersistedNickname) { r.blackName = finalName; patch.blackName = finalName; }
+              cloudRoomChanged = true;
+            }
+            if ((myVault && r.whiteVaultCode === myVault) || (!r.whiteVaultCode && r.whiteUid === oldUid)) {
+              r.whiteUid = finalUid; patch.whiteUid = finalUid;
+              if (myVault) { r.whiteVaultCode = myVault; patch.whiteVaultCode = myVault; }
+              if (hasExplicitPersistedNickname) { r.whiteName = finalName; patch.whiteName = finalName; }
+              cloudRoomChanged = true;
+            }
+            if ((myVault && r.studyControllerVaultCode === myVault) || (!r.studyControllerVaultCode && r.studyControllerUid === oldUid)) {
+              r.studyControllerUid = finalUid; patch.studyControllerUid = finalUid;
+              if (myVault) { r.studyControllerVaultCode = myVault; patch.studyControllerVaultCode = myVault; }
+              if (hasExplicitPersistedNickname) { r.studyControllerName = finalName; patch.studyControllerName = finalName; }
+              cloudRoomChanged = true;
+            }
+            if (cloudRoomChanged && useFirebase) {
+              cloudSetDoc('rooms', r.id, patch, { merge: true }).catch(() => {});
+              cloudSetDoc('room_summaries', r.id, patch, { merge: true }).catch(() => {});
+            }
+          });
+
+          if (state) {
+            let roomTouched = false;
+            if ((myVault && state.hostVaultCode === myVault) || (!state.hostVaultCode && state.hostUid === oldUid)) {
+              state.hostUid = finalUid;
+              if (myVault) state.hostVaultCode = myVault;
+              if (hasExplicitPersistedNickname) state.hostName = finalName;
+              roomTouched = true;
+            }
+            if ((myVault && state.blackVaultCode === myVault) || (!state.blackVaultCode && state.blackUid === oldUid)) {
+              state.blackUid = finalUid;
+              if (myVault) state.blackVaultCode = myVault;
+              if (hasExplicitPersistedNickname) state.blackName = finalName;
+              roomTouched = true;
+            }
+            if ((myVault && state.whiteVaultCode === myVault) || (!state.whiteVaultCode && state.whiteUid === oldUid)) {
+              state.whiteUid = finalUid;
+              if (myVault) state.whiteVaultCode = myVault;
+              if (hasExplicitPersistedNickname) state.whiteName = finalName;
+              roomTouched = true;
+            }
+            if ((myVault && state.studyControllerVaultCode === myVault) || (!state.studyControllerVaultCode && state.studyControllerUid === oldUid)) {
+              state.studyControllerUid = finalUid;
+              if (myVault) state.studyControllerVaultCode = myVault;
+              if (hasExplicitPersistedNickname) state.studyControllerName = finalName;
+              roomTouched = true;
+            }
+            if (roomTouched) {
+              updateMyRoomPresence(state.id, true);
+              persistCurrentRoomAndSync(false);
+            }
+          }
+        }
+
+        if (changed) {
+          renderLobbyRooms();
+          if (state) updateAllRoomUI();
+        }
+      }
+
+      // ==================== 以房間為中心的跨裝置／離線新留言未讀判斷（對弈室與擺盤研究室通用） ====================
+      function getMyRoomReadAt(room) {
+        if (!room || !room.readBy || typeof room.readBy !== 'object') return 0;
+        const myVaultKey = encodeRtdbKey(getMyVaultCode());
+        return Number(room.readBy[myVaultKey]) || 0;
+      }
+
+      function hasRoomUnreadChat(room) {
+        if (!room) return false;
+        const lastChatAt = Number(room.lastChatAt) || 0;
+        if (lastChatAt <= 0) return false;
+
+        const myVault = getMyVaultCode();
+        const myUid = getMyUid();
+        const lastSenderVault = normalizeVaultCode(room.lastChatVaultCode || '');
+        if (lastSenderVault && myVault && lastSenderVault === myVault) return false;
+        if (!lastSenderVault && room.lastChatUid && room.lastChatUid === myUid) return false;
+
+        const myReadAt = getMyRoomReadAt(room);
+        return lastChatAt > myReadAt;
+      }
+
+      function getCoordLabel(x, y, size) {
+        if (x < 0 || y < 0 || x >= size || y >= size) return '虛手';
+        const col = COLS_STR[x] || '?';
+        const row = size - y;
+        return `${col}${row}`;
+      }
+
+      function formatSeconds(sec) {
+        if (sec == null || sec < 0) return '無限';
+        const s = Math.max(0, Math.floor(sec));
+        if (s >= 86400) {
+          const d = Math.floor(s / 86400);
+          const h = Math.floor((s % 86400) / 3600);
+          const m = Math.floor((s % 3600) / 60);
+          return `${d}天${String(h).padStart(2, '0')}時${String(m).padStart(2, '0')}分`;
+        }
+        if (s >= 3600) {
+          const h = Math.floor(s / 3600);
+          const m = Math.floor((s % 3600) / 60);
+          const r = s % 60;
+          return `${h}:${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+        }
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+      }
+
+      function formatByoyomiShortLabel(sec) {
+        if (sec === 604800) return '1週';
+        if (sec === 86400) return '1天';
+        if (sec === 3600) return '1小時';
+        if (sec === 1800) return '30分';
+        return `${sec}s`;
+      }
+
+      function formatWaitTimeoutOptionLabel(sec) {
+        const s = Number(sec) || 0;
+        if (s === 600) return '十分鐘';
+        if (s === 1800) return '三十分鐘';
+        if (s === 3600) return '一小時';
+        if (s === 86400) return '一天';
+        if (s > 0) return `${Math.round(s / 60)}分鐘`;
+        return '無限等待';
+      }
+
+      function formatRemainingWaitTime(ms) {
+        const totalSec = Math.max(0, Math.ceil((Number(ms) || 0) / 1000));
+        if (totalSec >= 86400) {
+          const d = Math.floor(totalSec / 86400);
+          const h = Math.floor((totalSec % 86400) / 3600);
+          return `${d}天${h}時`;
+        }
+        if (totalSec >= 3600) {
+          const h = Math.floor(totalSec / 3600);
+          const m = Math.floor((totalSec % 3600) / 60);
+          return `${h}時${String(m).padStart(2, '0')}分`;
+        }
+        if (totalSec >= 60) {
+          const m = Math.floor(totalSec / 60);
+          const s = totalSec % 60;
+          return `${m}分${String(s).padStart(2, '0')}秒`;
+        }
+        return `${totalSec}秒`;
+      }
+
+      function isWaitingMatchRoom(room) {
+        if (!room || room.mode !== 'match') return false;
+        if (room.deleted || appState.deletedRoomIds.has(room.id)) return false;
+        if (room.status === 'finished') return false;
+        return !room.blackUid || !room.whiteUid;
+      }
+
+      function isRoomWaitExpired(room, now = Date.now()) {
+        if (!room || room.mode !== 'match') return false;
+        if (room.deleted || appState.deletedRoomIds.has(room.id)) return false;
+        if (room.status !== 'waiting') return false;
+        if (room.blackUid && room.whiteUid) return false;
+        const deadline = Number(room.waitDeadlineAt) || 0;
+        return deadline > 0 && now >= deadline;
+      }
+
+      function isRoomHiddenStale(room, now = Date.now()) {
+        if (!room) return false;
+        const lastAct = room.lastActivityAt || room.createdAt || now;
+        if (now - lastAct <= DAY_24_MS) return false;
+        // 雙人對弈室僅在「對局已結束」且超過 24 小時未活動時才隱藏，進行中或等待中的對弈室保持顯示
+        if (room.mode === 'match') {
+          return room.status === 'finished';
+        }
+        return true;
+      }
+
+      function parseByoyomiOption(val) {
+        if (!val || val === 'none') return { seconds: 0, periods: 0 };
+        const [sec, per] = val.split('_').map(Number);
+        return { seconds: sec || 30, periods: per || 3 };
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function formatFirebaseError(err) {
+        if (!err) return '未知雲端錯誤';
+        const code = String(err.code || err.message || '');
+        if (code.toLowerCase().includes('app-check') || code.toLowerCase().includes('appcheck')) {
+          return 'App Check 驗證未通過，請確認已在 Firebase Console → App Check 註冊 Fraud Defense (reCAPTCHA Enterprise)，且目前網域已加入白名單';
+        }
+        if (code.includes('auth/admin-restricted-operation')) {
+          return 'Firebase 專案尚未開啟「匿名登入 (Anonymous)」，請至 Firebase Console → Authentication → Sign-in method 啟用匿名登入';
+        }
+        if (code === 'CONNECTION_TIMEOUT' || code === 'WRITE_TIMEOUT' || code === 'DELETE_TIMEOUT') {
+          return '連線 Realtime Database 逾時，請確認已在 Firebase Console → Build → Realtime Database 點擊「Create Database」啟用資料庫，並檢查網路連線';
+        }
+        if (code.toLowerCase().includes('permission_denied') || code.toLowerCase().includes('permission-denied')) {
+          return '權限被拒 (PERMISSION_DENIED)，請確認安全規則與 App Check 網域授權（cxxlmanself.github.io）是否正確';
+        }
+        if (code === 'unavailable' || code === 'NETWORK_ERROR') {
+          return '目前無法連線至 Firebase Realtime Database 伺服器，請檢查網路連線';
+        }
+        return `${err.code ? `[${err.code}] ` : ''}${err.message || String(err)}`;
+      }
+
+      function withTimeout(promise, ms, timeoutCode = 'CONNECTION_TIMEOUT') {
+        let timer = null;
+        const timeoutPromise = new Promise((_, reject) => {
+          timer = setTimeout(() => {
+            const err = new Error(timeoutCode);
+            err.code = timeoutCode;
+            reject(err);
+          }, ms);
+        });
+        return Promise.race([promise, timeoutPromise]).finally(() => {
+          if (timer) clearTimeout(timer);
+        });
+      }
+
+      let toastTimer = null;
+      function showToast(msg, duration = 2600) {
+        const container = document.getElementById('toast-container');
+        if (!container) return;
+        container.innerHTML = '';
+        const div = document.createElement('div');
+        div.className = 'px-4 py-2 rounded-full bg-stone-900/95 text-white text-xs sm:text-sm font-bold shadow-lg border border-stone-700 transition-opacity';
+        div.textContent = msg;
+        container.appendChild(div);
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          div.style.opacity = '0';
+          setTimeout(() => div.remove(), 250);
+        }, duration);
+      }
+
+      let bubbleTimer = null;
+      function showBoardFloatingBubble(msg, duration = 2600) {
+        const el = document.getElementById('board-floating-bubble');
+        if (!el) return;
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(bubbleTimer);
+        bubbleTimer = setTimeout(() => {
+          el.classList.add('hidden');
+        }, duration);
+      }
+
+      let activeDialogConfirmHandler = null;
+      function openCustomConfirm(message, onConfirm, title = '系統確認') {
+        const modal = document.getElementById('custom-dialog-modal');
+        const titleEl = document.getElementById('custom-dialog-title');
+        const msgEl = document.getElementById('custom-dialog-message');
+        const inpEl = document.getElementById('custom-dialog-input');
+        if (!modal || !msgEl) return;
+        if (titleEl) titleEl.textContent = title;
+        msgEl.textContent = message;
+        if (inpEl) {
+          inpEl.classList.add('hidden');
+          inpEl.value = '';
+        }
+        activeDialogConfirmHandler = () => {
+          closeCustomDialog();
+          if (typeof onConfirm === 'function') onConfirm();
+        };
+        modal.classList.remove('hidden');
+      }
+
+      function openCustomPrompt(message, defaultValue, onConfirm, title = '請輸入內容', placeholder = '') {
+        const modal = document.getElementById('custom-dialog-modal');
+        const titleEl = document.getElementById('custom-dialog-title');
+        const msgEl = document.getElementById('custom-dialog-message');
+        const inpEl = document.getElementById('custom-dialog-input');
+        if (!modal || !msgEl || !inpEl) return;
+        if (titleEl) titleEl.textContent = title;
+        msgEl.textContent = message;
+        inpEl.classList.remove('hidden');
+        inpEl.value = defaultValue || '';
+        inpEl.placeholder = placeholder || '';
+        activeDialogConfirmHandler = () => {
+          const val = inpEl.value;
+          closeCustomDialog();
+          if (typeof onConfirm === 'function') onConfirm(val);
+        };
+        modal.classList.remove('hidden');
+        setTimeout(() => {
+          inpEl.focus();
+          inpEl.select();
+        }, 40);
+      }
+
+      function closeCustomDialog() {
+        document.getElementById('custom-dialog-modal')?.classList.add('hidden');
+        activeDialogConfirmHandler = null;
+      }
+
+      function fallbackExecCommandCopy(text) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.setAttribute('readonly', '');
+          ta.style.position = 'fixed';
+          ta.style.top = '0';
+          ta.style.left = '0';
+          ta.style.width = '2em';
+          ta.style.height = '2em';
+          ta.style.padding = '0';
+          ta.style.border = 'none';
+          ta.style.outline = 'none';
+          ta.style.boxShadow = 'none';
+          ta.style.background = 'transparent';
+          ta.style.opacity = '0';
+          ta.style.fontSize = '16px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          ta.setSelectionRange(0, text.length);
+          const ok = document.execCommand('copy');
+          ta.remove();
+          return !!ok;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function copyTextToClipboard(text, successMsg) {
+        const str = String(text || '');
+        if (!str) return;
+        const syncCopied = fallbackExecCommandCopy(str);
+
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          navigator.clipboard
+            .writeText(str)
+            .then(() => {
+              showToast(successMsg);
+            })
+            .catch(() => {
+              if (syncCopied) {
+                showToast(successMsg);
+              } else {
+                openCustomPrompt('因瀏覽器安全限制無法自動寫入剪貼簿，請直接複製下方內容：', str, null, '手動複製');
+              }
+            });
+        } else if (syncCopied) {
+          showToast(successMsg);
+        } else {
+          openCustomPrompt('因瀏覽器安全限制無法自動寫入剪貼簿，請直接複製下方內容：', str, null, '手動複製');
+        }
+      }
+
+      // ==================== 2. 三層清脆落子與讀秒音效引擎 ====================
+      let audioCtx = null;
+      let noiseBuffer = null;
+
+      function ensureAudioContext() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        if (audioCtx && !noiseBuffer) {
+          const sampleRate = audioCtx.sampleRate;
+          const length = Math.floor(sampleRate * 0.025);
+          noiseBuffer = audioCtx.createBuffer(1, length, sampleRate);
+          const data = noiseBuffer.getChannelData(0);
+          for (let i = 0; i < length; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (sampleRate * 0.004));
+          }
+        }
+      }
+
+      function playStoneSound() {
+        try {
+          ensureAudioContext();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const pitchJitter = 0.96 + Math.random() * 0.08;
+
+          if (noiseBuffer) {
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = noiseBuffer;
+            const filter = audioCtx.createBiquadFilter();
+            filter.type = 'bandpass';
+            filter.frequency.setValueAtTime(2650 * pitchJitter, now);
+            filter.Q.setValueAtTime(2.4, now);
+            const nGain = audioCtx.createGain();
+            nGain.gain.setValueAtTime(0.45, now);
+            nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.022);
+            noise.connect(filter);
+            filter.connect(nGain);
+            nGain.connect(audioCtx.destination);
+            noise.start(now);
+          }
+
+          const clackOsc = audioCtx.createOscillator();
+          const clackGain = audioCtx.createGain();
+          clackOsc.type = 'triangle';
+          clackOsc.frequency.setValueAtTime(1620 * pitchJitter, now);
+          clackOsc.frequency.exponentialRampToValueAtTime(780 * pitchJitter, now + 0.032);
+          clackGain.gain.setValueAtTime(0.32, now);
+          clackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
+          clackOsc.connect(clackGain);
+          clackGain.connect(audioCtx.destination);
+          clackOsc.start(now);
+          clackOsc.stop(now + 0.036);
+
+          const bodyOsc = audioCtx.createOscillator();
+          const bodyGain = audioCtx.createGain();
+          bodyOsc.type = 'sine';
+          bodyOsc.frequency.setValueAtTime(365 * pitchJitter, now);
+          bodyOsc.frequency.exponentialRampToValueAtTime(155 * pitchJitter, now + 0.055);
+          bodyGain.gain.setValueAtTime(0.26, now);
+          bodyGain.gain.exponentialRampToValueAtTime(0.001, now + 0.058);
+          bodyOsc.connect(bodyGain);
+          bodyGain.connect(audioCtx.destination);
+          bodyOsc.start(now);
+          bodyOsc.stop(now + 0.06);
+        } catch (e) {}
+      }
+
+      function playClockTickSound(isFinal = false) {
+        if (!appState.clockTickSound) return;
+        try {
+          ensureAudioContext();
+          if (!audioCtx) return;
+          const now = audioCtx.currentTime;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(isFinal ? 1180 : 880, now);
+          osc.frequency.exponentialRampToValueAtTime(isFinal ? 740 : 560, now + 0.055);
+          gain.gain.setValueAtTime(isFinal ? 0.24 : 0.16, now);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start(now);
+          osc.stop(now + 0.07);
+        } catch (e) {}
+      }
+
+      // ==================== 3. 圍棋規則引擎（提子、打劫、中國數子點目） ====================
+      function createEmptyBoard(size) {
+        return Array.from({ length: size }, () => Array(size).fill(0));
+      }
+
+      function cloneBoard(board) {
+        return board.map((row) => row.slice());
+      }
+
+      function boardToHash(board) {
+        return board.map((r) => r.join('')).join('|');
+      }
+
+      function getNeighbors(x, y, size) {
+        const list = [];
+        if (x > 0) list.push([x - 1, y]);
+        if (x < size - 1) list.push([x + 1, y]);
+        if (y > 0) list.push([x, y - 1]);
+        if (y < size - 1) list.push([x, y + 1]);
+        return list;
+      }
+
+      function getGroupAndLiberties(board, startX, startY) {
+        const size = board.length;
+        const color = board[startY][startX];
+        if (!color) return { stones: [], liberties: 0 };
+        const visited = new Set();
+        const libSet = new Set();
+        const stones = [];
+        const stack = [[startX, startY]];
+        visited.add(`${startX},${startY}`);
+
+        while (stack.length) {
+          const [cx, cy] = stack.pop();
+          stones.push([cx, cy]);
+          for (const [nx, ny] of getNeighbors(cx, cy, size)) {
+            const val = board[ny][nx];
+            if (val === 0) {
+              libSet.add(`${nx},${ny}`);
+            } else if (val === color) {
+              const key = `${nx},${ny}`;
+              if (!visited.has(key)) {
+                visited.add(key);
+                stack.push([nx, ny]);
+              }
+            }
+          }
+        }
+        return { stones, liberties: libSet.size };
+      }
+
+      function tryApplyMoveOnBoard(board, x, y, color, previousBoardHash = '') {
+        const size = board.length;
+        if (x < 0 || y < 0 || x >= size || y >= size) {
+          return { ok: false, reason: '超出棋盤範圍' };
+        }
+        if (board[y][x] !== 0) {
+          return { ok: false, reason: '此交叉點已有棋子' };
+        }
+
+        const next = cloneBoard(board);
+        next[y][x] = color;
+        const opponent = color === 1 ? 2 : 1;
+        let capturedCount = 0;
+
+        for (const [nx, ny] of getNeighbors(x, y, size)) {
+          if (next[ny][nx] === opponent) {
+            const grp = getGroupAndLiberties(next, nx, ny);
+            if (grp.liberties === 0) {
+              for (const [sx, sy] of grp.stones) {
+                next[sy][sx] = 0;
+                capturedCount++;
+              }
+            }
+          }
+        }
+
+        const myGrp = getGroupAndLiberties(next, x, y);
+        if (myGrp.liberties === 0) {
+          return { ok: false, reason: '禁著點（不可自殺）' };
+        }
+
+        const nextHash = boardToHash(next);
+        if (previousBoardHash && nextHash === previousBoardHash) {
+          return { ok: false, reason: '打劫禁著，請先尋劫' };
+        }
+
+        return { ok: true, board: next, captured: capturedCount, hash: nextHash };
+      }
+
+      function computeChineseScore(board, komi = 7.5) {
+        const size = board.length;
+        let blackArea = 0;
+        let whiteArea = 0;
+        const visited = Array.from({ length: size }, () => Array(size).fill(false));
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const v = board[y][x];
+            if (v === 1) {
+              blackArea++;
+            } else if (v === 2) {
+              whiteArea++;
+            } else if (!visited[y][x]) {
+              const region = [];
+              const borders = new Set();
+              const stack = [[x, y]];
+              visited[y][x] = true;
+              while (stack.length) {
+                const [cx, cy] = stack.pop();
+                region.push([cx, cy]);
+                for (const [nx, ny] of getNeighbors(cx, cy, size)) {
+                  const nv = board[ny][nx];
+                  if (nv === 0 && !visited[ny][nx]) {
+                    visited[ny][nx] = true;
+                    stack.push([nx, ny]);
+                  } else if (nv === 1 || nv === 2) {
+                    borders.add(nv);
+                  }
+                }
+              }
+              if (borders.size === 1) {
+                if (borders.has(1)) blackArea += region.length;
+                else if (borders.has(2)) whiteArea += region.length;
+              }
+            }
+          }
+        }
+
+        const whiteTotal = whiteArea + komi;
+        const diff = blackArea - whiteTotal;
+        return {
+          blackArea,
+          whiteArea,
+          komi,
+          whiteTotal,
+          winner: diff > 0 ? 'B' : 'W',
+          margin: Math.abs(diff)
+        };
+      }
+
+      // 局勢評估引擎：結合完全圍空判定與棋子多輪勢力輻射模型，計算棋盤黑白勢力分布
+      function evaluateBoardInfluenceAndTerritory(board, komi = 7.5) {
+        const size = board.length;
+        const ownership = Array.from({ length: size }, () => Array(size).fill(0));
+        const visited = Array.from({ length: size }, () => Array(size).fill(false));
+        const sealedOwner = Array.from({ length: size }, () => Array(size).fill(0));
+
+        let blackStones = 0;
+        let whiteStones = 0;
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const v = board[y][x];
+            if (v === 1) {
+              blackStones++;
+            } else if (v === 2) {
+              whiteStones++;
+            } else if (!visited[y][x]) {
+              const region = [];
+              const borders = new Set();
+              const stack = [[x, y]];
+              visited[y][x] = true;
+              while (stack.length) {
+                const [cx, cy] = stack.pop();
+                region.push([cx, cy]);
+                for (const [nx, ny] of getNeighbors(cx, cy, size)) {
+                  const nv = board[ny][nx];
+                  if (nv === 0 && !visited[ny][nx]) {
+                    visited[ny][nx] = true;
+                    stack.push([nx, ny]);
+                  } else if (nv === 1 || nv === 2) {
+                    borders.add(nv);
+                  }
+                }
+              }
+              if (borders.size === 1) {
+                const owner = borders.has(1) ? 1 : -1;
+                for (const [rx, ry] of region) {
+                  sealedOwner[ry][rx] = owner;
+                }
+              }
+            }
+          }
+        }
+
+        if (blackStones + whiteStones < 2) {
+          const whiteTotal = whiteStones + komi;
+          const diff = blackStones - whiteTotal;
+          return {
+            ownership,
+            blackStones,
+            whiteStones,
+            blackTerritory: 0,
+            whiteTerritory: 0,
+            blackTotal: blackStones,
+            whiteTotal,
+            komi,
+            winner: diff > 0 ? 'B' : 'W',
+            margin: Math.abs(diff)
+          };
+        }
+
+        const stoneSource = Array.from({ length: size }, () => Array(size).fill(0));
+        const libertyChecked = Array.from({ length: size }, () => Array(size).fill(false));
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            const v = board[y][x];
+            if ((v === 1 || v === 2) && !libertyChecked[y][x]) {
+              const grp = getGroupAndLiberties(board, x, y);
+              const weight = grp.liberties <= 1 ? 0.35 : 1.0;
+              const sign = v === 1 ? 1 : -1;
+              for (const [sx, sy] of grp.stones) {
+                libertyChecked[sy][sx] = true;
+                stoneSource[sy][sx] = sign * weight;
+              }
+            }
+          }
+        }
+
+        let field = stoneSource.map((row) => row.slice());
+        const iterations = 6;
+        for (let iter = 0; iter < iterations; iter++) {
+          const next = Array.from({ length: size }, () => Array(size).fill(0));
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              if (board[y][x] !== 0) {
+                next[y][x] = stoneSource[y][x];
+                continue;
+              }
+              let sum = field[y][x] * 0.45;
+              let weightSum = 0.45;
+              for (let dy = -1; dy <= 1; dy++) {
+                for (let dx = -1; dx <= 1; dx++) {
+                  if (dx === 0 && dy === 0) continue;
+                  const nx = x + dx;
+                  const ny = y + dy;
+                  if (nx < 0 || ny < 0 || nx >= size || ny >= size) continue;
+                  const w = dx === 0 || dy === 0 ? 1.0 : 0.45;
+                  sum += field[ny][nx] * w;
+                  weightSum += w;
+                }
+              }
+              const edgeDistX = Math.min(x, size - 1 - x);
+              const edgeDistY = Math.min(y, size - 1 - y);
+              const cornerBonus = (edgeDistX <= 3 ? 1.06 : 1.0) * (edgeDistY <= 3 ? 1.06 : 1.0);
+              next[y][x] = Math.max(-1, Math.min(1, (sum / weightSum) * 0.88 * cornerBonus));
+            }
+          }
+          field = next;
+        }
+
+        let blackTerritory = 0;
+        let whiteTerritory = 0;
+        const THRESHOLD = 0.16;
+
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            if (board[y][x] !== 0) {
+              ownership[y][x] = 0;
+              continue;
+            }
+            const val = sealedOwner[y][x] !== 0 ? sealedOwner[y][x] : field[y][x];
+            ownership[y][x] = val;
+            if (val > THRESHOLD) {
+              blackTerritory++;
+            } else if (val < -THRESHOLD) {
+              whiteTerritory++;
+            }
+          }
+        }
+
+        const blackTotal = blackStones + blackTerritory;
+        const whitePoints = whiteStones + whiteTerritory;
+        const whiteTotal = whitePoints + komi;
+        const diff = blackTotal - whiteTotal;
+
+        return {
+          ownership,
+          blackStones,
+          whiteStones,
+          blackTerritory,
+          whiteTerritory,
+          blackTotal,
+          whiteTotal,
+          komi,
+          winner: diff > 0 ? 'B' : 'W',
+          margin: Math.abs(diff)
+        };
+      }
+
+      // ==================== 4. 狀態管理與 Firebase Realtime Database 條件式即時同步 ====================
+      const appState = {
+        lobbyTab: 'all',
+        searchQuery: '',
+        isSearchingRooms: false,
+        rooms: {},
+        recentRoomSummaries: {},
+        activeMatchSummaries: {},
+        searchRoomSummaries: {},
+        myMatchRoomSummaries: {},
+        roomsLoadedFromCloud: false,
+        studySummariesBackfilled: false,
+        cloudProfiles: {},
+// ... existing code ... -->
+      async function syncMissingOrStaleRoomSummaries() {
+        if (!useFirebase || !rtdb) return;
+        try {
+          const now = Date.now();
+          const cutoff24h = now - DAY_24_MS;
+
+          // 條件式向 rooms 查詢進行中、等待中、所有擺盤研究室與 24 小時內活躍的房間，補齊或校準 room_summaries 索引
+          const [playingSnap, waitingSnap, studySnap, recentSnap] = await Promise.all([
+            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('playing').once('value'), 7000, 'CONNECTION_TIMEOUT'),
+            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('waiting').once('value'), 7000, 'CONNECTION_TIMEOUT'),
+            withTimeout(getCloudRef('rooms').orderByChild('mode').equalTo('study').once('value'), 7000, 'CONNECTION_TIMEOUT'),
+            withTimeout(getCloudRef('rooms').orderByChild('lastActivityAt').startAt(cutoff24h).once('value'), 7000, 'CONNECTION_TIMEOUT')
+          ]);
+
+          const candidateMap = {};
+          [playingSnap.val(), waitingSnap.val(), studySnap.val(), recentSnap.val()].forEach((bucket) => {
+            if (!bucket || typeof bucket !== 'object') return;
+            Object.values(bucket).forEach((raw) => {
+              if (raw && raw.id && !raw.deleted && !appState.deletedRoomIds.has(raw.id)) {
+                candidateMap[raw.id] = raw;
+              }
+            });
+          });
+
+          const updates = {};
+          let localChanged = false;
+// ... existing code ... -->
+          if (Object.keys(updates).length > 0) {
+            await withTimeout(getCloudRef('room_summaries').update(updates), 8000, 'WRITE_TIMEOUT');
+          }
+          appState.studySummariesBackfilled = true;
+          if (localChanged) {
+            appState.roomsLoadedFromCloud = true;
+            rebuildMergedLobbyRooms();
+          }
+        } catch (e) {}
+      }
+
+      function subscribeLobbyRoomSummaries() {
+// ... existing code ... -->
+      // 伺服端索引全關鍵字搜尋（不限筆數上限，支援房名任意位置子字串、房號與棋友暱稱比對）
+      async function searchRoomSummariesInCloud(rawQuery, isExplicitSubmit = false) {
+        const trimmed = String(rawQuery || '').trim();
+        if (!trimmed) {
+          appState.isSearchingRooms = false;
+          appState.searchRoomSummaries = {};
+          rebuildMergedLobbyRooms();
+          return;
+        }
+        if (!useFirebase || !rtdb) {
+          if (isExplicitSubmit) {
+            showToast('⚠️ Firebase 尚未連線，僅顯示目前已載入的房間');
+          }
+          return;
+        }
+
+        const extractedKey = extractRoomKeyFromInput(trimmed);
+        const qExact = extractedKey || trimmed;
+        const qLower = qExact.toLowerCase();
+        const queryToken = ++latestLobbySearchToken;
+
+        appState.isSearchingRooms = true;
+        renderLobbyRooms();
+
+        try {
+          // 首次搜尋或尚未補齊擺盤研究室索引時，先確保所有擺盤研究室皆已寫入 room_summaries
+          if (!appState.studySummariesBackfilled) {
+            await syncMissingOrStaleRoomSummaries();
+          }
+
+          const ref = getCloudRef('room_summaries');
+          const tasks = [];
+
+          // 1. 完整房間 ID 精準查詢
+          if (/^room_/.test(qExact)) {
+            tasks.push(
+              withTimeout(ref.child(qExact).once('value'), 7000, 'CONNECTION_TIMEOUT')
+                .then((snap) => (snap.exists() ? [snap.val()] : []))
+                .catch(() => [])
+            );
+          }
+
+          // 2. 房號精準查詢
+          if (/^\d{4,6}$/.test(qExact)) {
+            tasks.push(
+              withTimeout(ref.orderByChild('code').equalTo(qExact).once('value'), 7000, 'CONNECTION_TIMEOUT')
+                .then((snap) => {
+                  const v = snap.val();
+                  return v && typeof v === 'object' ? Object.values(v) : [];
+                })
+                .catch(() => [])
+            );
+          }
+
+          // 3. 讀取輕量化 room_summaries 索引（無筆數上限，支援「○○的擺盤研究室」等中後段關鍵字比對）
+          tasks.push(
+            withTimeout(ref.once('value'), 8000, 'CONNECTION_TIMEOUT')
+              .then((snap) => {
+                const v = snap.val();
+                return v && typeof v === 'object' ? Object.values(v) : [];
+              })
+              .catch(() => [])
+          );
+
+          const batches = await Promise.all(tasks);
+          if (queryToken !== latestLobbySearchToken) return;
+
+          const found = {};
+          batches.forEach((arr) => {
+            (arr || []).forEach((raw) => {
+              const item = normalizeSummaryEntry(raw);
+              if (!item || !item.id || item.deleted || appState.deletedRoomIds.has(item.id)) return;
+              const hay = `${item.title || ''} ${item.code || ''} ${item.hostName || ''} ${item.blackName || ''} ${item.whiteName || ''} ${item.studyControllerName || ''}`.toLowerCase();
+              const isExactId = String(item.id).toLowerCase() === qLower;
+              if (hay.includes(qLower) || isExactId) {
+                found[item.id] = item;
+              }
+            });
+          });
+
+          appState.searchRoomSummaries = found;
+          appState.isSearchingRooms = false;
+          rebuildMergedLobbyRooms();
+        } catch (e) {
+          if (queryToken === latestLobbySearchToken) {
+            appState.isSearchingRooms = false;
+            renderLobbyRooms();
+          }
+        }
+      }
+
+      // 條件式查詢目前角色所有未刪除的歷史與進行中對弈房間（不限時間、不混入大廳搜尋結果）
+// ... existing code ... -->
+        if (!appState.roomsLoadedFromCloud && useFirebase) {
+          label.textContent = '正在從 Firebase 載入房間...';
+        } else if (q && appState.isSearchingRooms) {
+          label.textContent = `正在雲端搜尋「${rawQ}」...`;
+        } else {
+          label.textContent = q
+            ? `搜尋「${rawQ}」結果：共 ${list.length} 間雲端房間`
+            : `Firebase 線上活躍房間：${list.length} 間`;
+        }
+
+        if (!list.length) {
+          grid.innerHTML = `
+            <div class="col-span-full p-8 text-center rounded-2xl bg-white border border-dashed border-stone-300 text-stone-500 text-xs sm:text-sm">
+              ${q ? (appState.isSearchingRooms ? '正在搜尋雲端房間，請稍候...' : '找不到符合條件的雲端房間，若是房號或房間連結可點擊右側「立即進房 →」嘗試連線！') : 'Firebase 雲端目前尚無活躍房間，點擊右上角「＋ 建立房間」立即在雲端開局！'}
+            </div>`;
+          return;
+        }
+// ... existing code ... -->
+        const searchForm = document.getElementById('lobby-search-form');
+        const searchInp = document.getElementById('lobby-search-input');
+        const clearSearchBtn = document.getElementById('clear-search-btn');
+        const quickEnterBtn = document.getElementById('quick-enter-by-query-btn');
+
+        const executeLobbySearchNow = (isExplicit = false) => {
+          if (!searchInp) return;
+          const val = searchInp.value;
+          appState.searchQuery = val;
+          const hasVal = !!val.trim();
+          clearSearchBtn?.classList.toggle('hidden', !hasVal);
+          const extracted = extractRoomKeyFromInput(val);
+          const looksLikeRoomTarget = /^https?:\/\//i.test(val.trim()) || /^#?\d{6}$/.test(val.trim()) || /^room_/.test(extracted);
+          quickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
+
+          if (searchCloudDebounceTimer) {
+            clearTimeout(searchCloudDebounceTimer);
+            searchCloudDebounceTimer = null;
+          }
+
+          if (appState.lobbyTab === 'records') {
+            renderLobbyRecords();
+            return;
+          }
+
+          if (!hasVal) {
+            appState.isSearchingRooms = false;
+            appState.searchRoomSummaries = {};
+            latestLobbySearchToken++;
+            rebuildMergedLobbyRooms();
+            return;
+          }
+
+          rebuildMergedLobbyRooms();
+          if (isExplicit) {
+            searchRoomSummariesInCloud(val, true);
+          } else {
+            searchCloudDebounceTimer = setTimeout(() => {
+              searchRoomSummariesInCloud(val, false);
+            }, 280);
+          }
+        };
+
+        searchForm?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          executeLobbySearchNow(true);
+        });
+        searchInp?.addEventListener('input', () => {
+          executeLobbySearchNow(false);
+        });
+        quickEnterBtn?.addEventListener('click', async () => {
+          if (!searchInp) return;
+          const key = extractRoomKeyFromInput(searchInp.value);
+          const joined = await fetchAndJoinRemoteRoomByParam(searchInp.value);
+          if (!joined) showToast(`找不到房間 #${key}，請確認房號或連結是否正確`);
+        });
+        clearSearchBtn?.addEventListener('click', () => {
+          if (searchInp) searchInp.value = '';
+          appState.searchQuery = '';
+          appState.isSearchingRooms = false;
+          appState.searchRoomSummaries = {};
+          latestLobbySearchToken++;
+          if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
+          clearSearchBtn.classList.add('hidden');
+          quickEnterBtn?.classList.add('hidden');
+          if (appState.lobbyTab === 'records') renderLobbyRecords();
+          else rebuildMergedLobbyRooms();
+        });
+
+        document.getElementById('lobby-rooms-grid')?.addEventListener('click', async (e) => {
+          const delBtn = e.target.closest('[data-delete-room-lobby]');
+          if (delBtn) {
+            e.stopPropagation();
+            const rid = delBtn.dataset.deleteRoomLobby;
+            const targetRoom = appState.rooms[rid];
+            if (delBtn.disabled || (targetRoom && targetRoom.mode === 'match' && targetRoom.status === 'playing')) {
+              showToast('對局進行中不可刪除房間');
+              return;
+            }
+            openCustomConfirm('確定要從 Firebase 雲端永久刪除此房間嗎？', () => deleteRoomById(rid), '刪除雲端房間');
+            return;
+          }
+          const card = e.target.closest('[data-enter-room]');
+          if (card) {
+            await enterRoom(card.dataset.enterRoom);
+          }
+        });
+
+        // 我的棋譜列表操作（擺盤覆盤、下載、刪除）
+        document.getElementById('lobby-records-grid')?.addEventListener('click', async (e) => {
+          const revBtn = e.target.closest('[data-review-record]');
+          if (revBtn) {
+            if (revBtn.disabled) return;
+            const rec = appState.records.find((r) => String(r.id) === String(revBtn.dataset.reviewRecord));
+            if (rec) {
+              const origHtml = revBtn.innerHTML;
+              revBtn.disabled = true;
+              revBtn.textContent = '⏳ 開啟中...';
+              try {
+                await openStudyRoomWithRecord(rec);
+              } finally {
+                revBtn.disabled = false;
+                revBtn.innerHTML = origHtml;
+              }
+            }
+            return;
+          }
+          const dlBtn = e.target.closest('[data-download-record]');
+          if (dlBtn) {
+            const rec = appState.records.find((r) => String(r.id) === String(dlBtn.dataset.downloadRecord));
+            if (rec) downloadTextFile(`${rec.title}.sgf`, rec.sgf);
+            return;
+          }
+          const delBtn = e.target.closest('[data-delete-record]');
+          if (delBtn) {
+            const recId = delBtn.dataset.deleteRecord;
+            openCustomConfirm('確定要從雲端永久刪除此棋譜嗎？', () => {
+              deleteCloudRecord(recId);
+            }, '刪除雲端棋譜');
+          }
+        });
+
+        document.getElementById('lobby-import-sgf-btn')?.addEventListener('click', () => {
+          openCustomPrompt(
+            `請貼上標準 SGF 棋譜字串（將存入雲端識別碼「${getMyVaultCode()}」）：`,
+            '',
+            (sgf) => {
+              if (sgf && sgf.trim()) {
+                saveRecordToLibrary(`匯入棋譜_${new Date().toLocaleDateString()}`, sgf.trim());
+              }
+            },
+            '匯入 SGF 棋譜至雲端'
+          );
+        });
+
+        document.getElementById('lobby-chat-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('lobby-chat-input');
+          if (inp && inp.value.trim()) {
+            sendLobbyChatMessage(inp.value);
+            inp.value = '';
+          }
+        });
+        document.querySelectorAll('.lobby-quick-btn').forEach((btn) => {
+          btn.addEventListener('click', () => sendLobbyChatMessage(btn.dataset.lobbyQuick));
+        });
+
+        const openCreateBtn = document.getElementById('open-create-modal-btn');
+        if (openCreateBtn) openCreateBtn.onclick = openCreateModal;
+
+        document.querySelectorAll('.create-mode-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            appState.createDraft.mode = btn.dataset.createMode;
+            document.querySelectorAll('.create-mode-btn').forEach((b) => {
+              const active = b.dataset.createMode === appState.createDraft.mode;
+              b.className = active
+                ? 'create-mode-btn py-2 px-3 rounded-xl border-2 border-amber-500 bg-amber-50 text-amber-950 font-bold'
+                : 'create-mode-btn py-2 px-3 rounded-xl border-2 border-stone-200 bg-white text-stone-700 font-bold';
+            });
+            document.getElementById('create-match-options')?.classList.toggle('hidden', appState.createDraft.mode === 'study');
+            const titleInput = document.getElementById('create-room-title-input');
+            if (titleInput) {
+              titleInput.value = `${getMyNickname()}${appState.createDraft.mode === 'study' ? '的擺盤研究室' : '的對弈室'}`;
+            }
+          });
+        });
+        document.querySelectorAll('.create-size-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            appState.createDraft.size = Number(btn.dataset.createSize);
+            document.querySelectorAll('.create-size-btn').forEach((b) => {
+              const active = Number(b.dataset.createSize) === appState.createDraft.size;
+              b.className = active
+                ? 'create-size-btn py-2 rounded-xl border-2 border-stone-900 bg-stone-900 text-white font-bold'
+                : 'create-size-btn py-2 rounded-xl border-2 border-stone-200 bg-white text-stone-700 font-bold';
+            });
+          });
+        });
+        document.querySelectorAll('.create-seat-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            appState.createDraft.seat = btn.dataset.createSeat;
+            document.querySelectorAll('.create-seat-btn').forEach((b) => {
+              const active = b.dataset.createSeat === appState.createDraft.seat;
+              b.className = active
+                ? 'create-seat-btn py-1.5 rounded-xl border-2 border-stone-900 bg-stone-900 text-white font-bold text-xs'
+                : 'create-seat-btn py-1.5 rounded-xl border-2 border-stone-200 bg-white text-stone-700 font-bold text-xs';
+            });
+          });
+        });
+
+        const confirmCreateBtn = document.getElementById('confirm-create-room-btn');
+        if (confirmCreateBtn) {
+          confirmCreateBtn.addEventListener('click', confirmCreateRoom);
+        }
+
+        // 對弈室快捷操作列、本地變化圖導覽列與選手卡事件
+        document.getElementById('board-pass-btn')?.addEventListener('click', handleMatchPass);
+        document.getElementById('player-open-local-var-btn')?.addEventListener('click', openPlayerMatchLocalVariation);
+        document.getElementById('confirm-move-btn')?.addEventListener('click', confirmPendingMatchMove);
+        document.getElementById('cancel-move-btn')?.addEventListener('click', cancelPendingMatchMove);
+        document.getElementById('match-spec-nav-start')?.addEventListener('click', () => stepMatchSpectatorCursor(-9999));
+        document.getElementById('match-spec-nav-prev')?.addEventListener('click', () => stepMatchSpectatorCursor(-1));
+        document.getElementById('match-spec-nav-next')?.addEventListener('click', () => stepMatchSpectatorCursor(1));
+        document.getElementById('match-spec-nav-end')?.addEventListener('click', () => stepMatchSpectatorCursor(9999));
+        document.getElementById('match-spec-undo-btn')?.addEventListener('click', undoMatchSpectatorLocalMove);
+        document.getElementById('match-spec-add-branch-btn')?.addEventListener('click', createMatchSpectatorLocalBranch);
+        document.getElementById('match-spec-return-live-btn')?.addEventListener('click', returnMatchSpectatorToLive);
+        document.getElementById('match-spec-del-branch-btn')?.addEventListener('click', deleteActiveMatchSpectatorBranch);
+        document.getElementById('match-spec-move-num-btn')?.addEventListener('click', () => {
+          appState.showMoveNumbers = !appState.showMoveNumbers;
+          updateMatchSpectatorControlsUI();
+          updateMatchPanelUI();
+          drawBoard();
+        });
+        document.getElementById('match-spec-branches-list')?.addEventListener('click', (e) => {
+          const chip = e.target.closest('[data-mspec-branch-id]');
+          if (chip) switchMatchSpectatorBranch(chip.dataset.mspecBranchId);
+        });
+        document.getElementById('join-black-btn')?.addEventListener('click', () => claimSeat('B'));
+        document.getElementById('join-white-btn')?.addEventListener('click', () => claimSeat('W'));
+        document.getElementById('quick-join-black-btn')?.addEventListener('click', () => claimSeat('B'));
+        document.getElementById('quick-join-white-btn')?.addEventListener('click', () => claimSeat('W'));
+        document.getElementById('leave-black-seat-btn')?.addEventListener('click', () => leaveSeat('B'));
+        document.getElementById('leave-white-seat-btn')?.addEventListener('click', () => leaveSeat('W'));
+
+        document.getElementById('toggle-move-numbers-btn')?.addEventListener('click', () => {
+          appState.showMoveNumbers = !appState.showMoveNumbers;
+          updateMatchPanelUI();
+          drawBoard();
+        });
+
+        document.getElementById('toggle-clock-sound-btn')?.addEventListener('click', () => {
+          appState.clockTickSound = !appState.clockTickSound;
+          updateMatchPanelUI();
+          showToast(appState.clockTickSound ? '🔔 已開啟讀秒最後 5 秒提示音' : '🔕 已靜音讀秒提示音');
+        });
+
+        document.getElementById('room-maintime-select')?.addEventListener('change', (e) => {
+          if (!state || state.mode !== 'match' || getMyRole() === 'S') return;
+          state.mainTime = Number(e.target.value) || 0;
+          resetClocksOnly();
+        });
+        document.getElementById('room-byoyomi-select')?.addEventListener('change', (e) => {
+          if (!state || state.mode !== 'match' || getMyRole() === 'S') return;
+          const { seconds, periods } = parseByoyomiOption(e.target.value);
+          state.byoyomiSeconds = seconds;
+          state.byoyomiPeriods = periods;
+          resetClocksOnly();
+        });
+
+        document.getElementById('request-undo-btn')?.addEventListener('click', requestUndo);
+        document.getElementById('resign-btn')?.addEventListener('click', handleResign);
+        document.getElementById('score-estimate-btn')?.addEventListener('click', handleScoreEstimate);
+        document.getElementById('match-save-sgf-btn')?.addEventListener('click', () => openSaveSgfModal());
+        document.getElementById('accept-request-btn')?.addEventListener('click', () => respondToMatchRequest(true));
+        document.getElementById('decline-request-btn')?.addEventListener('click', () => respondToMatchRequest(false));
+
+        document.getElementById('gameover-save-sgf-btn')?.addEventListener('click', () => {
+          const snap =
+            appState.lastFinishedGameSnapshot &&
+            (!state || state.status !== 'finished' || appState.lastFinishedGameSnapshot.roomId === state.id)
+              ? appState.lastFinishedGameSnapshot
+              : null;
+          openSaveSgfModal(snap);
+        });
+        document.getElementById('gameover-swap-rematch-btn')?.addEventListener('click', () => requestOrExecuteNewMatch('swap'));
+        document.getElementById('gameover-open-new-match-btn')?.addEventListener('click', () => requestOrExecuteNewMatch('open_new'));
+
+        // 擺盤研究室快捷列與控制面板事件
+        document.getElementById('study-nav-start')?.addEventListener('click', () => stepStudyCursor(-9999));
+        document.getElementById('study-nav-prev')?.addEventListener('click', () => stepStudyCursor(-1));
+        document.getElementById('study-nav-next')?.addEventListener('click', () => stepStudyCursor(1));
+        document.getElementById('study-nav-end')?.addEventListener('click', () => stepStudyCursor(9999));
+        document.getElementById('study-undo-btn')?.addEventListener('click', undoStudyMove);
+        document.getElementById('spec-nav-start')?.addEventListener('click', () => stepStudyCursor(-9999));
+        document.getElementById('spec-nav-prev')?.addEventListener('click', () => stepStudyCursor(-1));
+        document.getElementById('spec-nav-next')?.addEventListener('click', () => stepStudyCursor(1));
+        document.getElementById('spec-nav-end')?.addEventListener('click', () => stepStudyCursor(9999));
+        document.getElementById('spec-undo-btn')?.addEventListener('click', undoStudyMove);
+        document.getElementById('spec-add-branch-btn')?.addEventListener('click', createSpectatorLocalBranch);
+        document.getElementById('spec-return-live-btn')?.addEventListener('click', returnSpectatorToPresenterLive);
+        document.getElementById('study-rezero-btn')?.addEventListener('click', rezeroStudyMoves);
+        document.getElementById('study-quick-branch-btn')?.addEventListener('click', createNewStudyBranch);
+        document.getElementById('study-add-branch-btn')?.addEventListener('click', createNewStudyBranch);
+        document.getElementById('study-rename-branch-btn')?.addEventListener('click', renameActiveStudyBranch);
+        document.getElementById('study-delete-branch-btn')?.addEventListener('click', deleteActiveStudyBranch);
+        document.getElementById('study-clear-btn')?.addEventListener('click', clearStudyBoard);
+        document.getElementById('study-release-btn')?.addEventListener('click', releaseStudyControl);
+        document.getElementById('study-takeover-btn')?.addEventListener('click', takeOverStudyControl);
+        document.getElementById('study-quick-takeover-btn')?.addEventListener('click', takeOverStudyControl);
+        document.getElementById('study-save-sgf-btn')?.addEventListener('click', () => openSaveSgfModal());
+        document.getElementById('study-load-sgf-btn')?.addEventListener('click', openLoadSgfModal);
+
+        // 主講人盤面註釋按鈕與彈窗
+        document.getElementById('study-add-note-btn')?.addEventListener('click', openStudyNoteModal);
+        document.querySelectorAll('.study-note-tag-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const ta = document.getElementById('study-note-textarea');
+            if (!ta) return;
+            const tag = btn.dataset.noteTag || '';
+            ta.value = `${tag}${ta.value}`;
+            ta.focus();
+          });
+        });
+        document.getElementById('study-note-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const ta = document.getElementById('study-note-textarea');
+          sendStudyNoteMessage(ta?.value || '');
+        });
+
+        document.getElementById('study-mode-play-btn')?.addEventListener('click', () => {
+          appState.studyToolMode = 'play';
+          updateStudyPanelUI();
+        });
+        document.getElementById('study-mode-setup-btn')?.addEventListener('click', () => {
+          appState.studyToolMode = 'setup';
+          updateStudyPanelUI();
+        });
+        document.querySelectorAll('.study-setup-tool-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            appState.studySetupColor = btn.dataset.setupTool || 'B';
+            updateStudyPanelUI();
+          });
+        });
+
+        document.getElementById('study-branches-list')?.addEventListener('click', (e) => {
+          const chip = e.target.closest('[data-branch-id]');
+          if (chip) switchStudyBranch(chip.dataset.branchId);
+        });
+
+        // 儲存 / 匯出棋譜彈窗事件
+        document.getElementById('save-to-my-records-btn')?.addEventListener('click', () => {
+          const title = document.getElementById('save-sgf-title-input')?.value;
+          const sgf = document.getElementById('save-sgf-preview')?.value;
+          const modalBoardSize = Number(document.getElementById('save-sgf-modal')?.dataset.boardSize) || state?.boardSize || 19;
+          const saved = saveRecordToLibrary(title, sgf, modalBoardSize);
+          if (saved) closeAllModals();
+        });
+        document.getElementById('download-sgf-file-btn')?.addEventListener('click', () => {
+          const title = document.getElementById('save-sgf-title-input')?.value.trim() || 'weiqi_game';
+          const sgf = document.getElementById('save-sgf-preview')?.value || '';
+          downloadTextFile(`${title}.sgf`, sgf);
+        });
+        document.getElementById('copy-sgf-text-btn')?.addEventListener('click', () => {
+          const sgf = document.getElementById('save-sgf-preview')?.value || '';
+          copyTextToClipboard(sgf, '已複製 SGF 棋譜文字');
+        });
+
+        // 載入棋譜彈窗事件
+        document.getElementById('load-modal-records-list')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('[data-load-record-into-study]');
+          if (btn) {
+            const rec = appState.records.find((r) => r.id === btn.dataset.loadRecordIntoStudy);
+            if (rec) loadSgfIntoCurrentStudy(rec.sgf);
+          }
+        });
+        document.getElementById('load-sgf-file-input')?.addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            if (reader.result) loadSgfIntoCurrentStudy(String(reader.result));
+          };
+          reader.readAsText(file);
+          e.target.value = '';
+        });
+        document.getElementById('confirm-paste-sgf-btn')?.addEventListener('click', () => {
+          const txt = document.getElementById('load-sgf-textarea')?.value.trim();
+          if (!txt) {
+            showToast('請先貼上 SGF 內容');
+            return;
+          }
+          loadSgfIntoCurrentStudy(txt);
+        });
+
+        // 房內即時聊天室、未讀已讀確認與手機分頁切換
+        document.getElementById('mobile-tab-control')?.addEventListener('click', () => {
+          appState.mobileRoomTab = 'control';
+          updateMobileRoomTabUI();
+        });
+        document.getElementById('mobile-tab-chat')?.addEventListener('click', () => {
+          appState.mobileRoomTab = 'chat';
+          updateMobileRoomTabUI();
+          markRoomChatAsRead();
+        });
+        document.getElementById('room-chat-panel')?.addEventListener('click', markRoomChatAsRead);
+        document.getElementById('room-chat-input')?.addEventListener('focus', markRoomChatAsRead);
+        document.getElementById('room-chat-form')?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const inp = document.getElementById('room-chat-input');
+          if (inp && inp.value.trim()) {
+            sendRoomChatMessage(inp.value);
+            inp.value = '';
+          }
+        });
+        document.querySelectorAll('.room-quick-btn').forEach((btn) => {
+          btn.addEventListener('click', () => sendRoomChatMessage(btn.dataset.roomQuick));
+        });
+      }
+
+      function resetClocksOnly() {
+        if (!state) return;
+        const inByo = state.mainTime === 0 && state.byoyomiSeconds > 0;
+        state.clocks = {
+          B: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo },
+          W: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo }
+        };
+        state.lastTickAt = Date.now();
+        persistCurrentRoomAndSync(true);
+        updateClockDisplayOnly();
+      }
+
+      function downloadTextFile(filename, content) {
+        const blob = new Blob([content], { type: 'application/x-go-sgf;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      // 啟動應用程式（透過 Firebase Realtime Database 條件索引即時同步）
+      (async () => {
+        await hydrateStorageBeforeBoot();
+
+        window.addEventListener('hashchange', () => {
+          const target = getPendingRoomParamFromUrl();
+          if (target && (!state || (state.id !== target && String(state.code) !== target))) {
+            appState.pendingAutoJoinRoom = target;
+            fetchAndJoinRemoteRoomByParam(target);
+          }
+        });
+
+        appState.pendingAutoJoinRoom = getPendingRoomParamFromUrl();
+        if (appState.pendingAutoJoinRoom) {
+          showToast(`正在尋找並進入房間 #${appState.pendingAutoJoinRoom}...`, 3500);
+          setTimeout(() => {
+            if (appState.pendingAutoJoinRoom && !state) {
+              const missingCode = appState.pendingAutoJoinRoom;
+              appState.pendingAutoJoinRoom = '';
+              syncBrowserUrlWithRoom(null);
+              showToast(`找不到房間 #${missingCode}，可能已被房主刪除或輸入有誤`, 4000);
+            }
+          }, 7500);
+        }
+        bindAllEvents();
+        renderLobbyRooms();
+        renderLobbyChat();
+        await initSyncBackend();
+      })();
+    })();
+  </script>
+</body>
+</html>
