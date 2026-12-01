@@ -2725,7 +2725,7 @@
         roomsLoadedFromCloud: false,
         studySummariesBackfilled: false,
         cloudProfiles: {},
-// ... existing code ... -->
+        vaultProfiles: {},
       async function syncMissingOrStaleRoomSummaries() {
         if (!useFirebase || !rtdb) return;
         try {
@@ -2734,10 +2734,10 @@
 
           // 條件式向 rooms 查詢進行中、等待中、所有擺盤研究室與 24 小時內活躍的房間，補齊或校準 room_summaries 索引
           const [playingSnap, waitingSnap, studySnap, recentSnap] = await Promise.all([
-            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('playing').once('value'), 7000, 'CONNECTION_TIMEOUT'),
-            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('waiting').once('value'), 7000, 'CONNECTION_TIMEOUT'),
-            withTimeout(getCloudRef('rooms').orderByChild('mode').equalTo('study').once('value'), 7000, 'CONNECTION_TIMEOUT'),
-            withTimeout(getCloudRef('rooms').orderByChild('lastActivityAt').startAt(cutoff24h).once('value'), 7000, 'CONNECTION_TIMEOUT')
+            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('playing').once('value'), 10000, 'CONNECTION_TIMEOUT'),
+            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('waiting').once('value'), 10000, 'CONNECTION_TIMEOUT'),
+            withTimeout(getCloudRef('rooms').orderByChild('mode').equalTo('study').once('value'), 10000, 'CONNECTION_TIMEOUT'),
+            withTimeout(getCloudRef('rooms').orderByChild('lastActivityAt').startAt(cutoff24h).once('value'), 10000, 'CONNECTION_TIMEOUT')
           ]);
 
           const candidateMap = {};
@@ -2754,7 +2754,7 @@
           let localChanged = false;
 // ... existing code ... -->
           if (Object.keys(updates).length > 0) {
-            await withTimeout(getCloudRef('room_summaries').update(updates), 8000, 'WRITE_TIMEOUT');
+            await withTimeout(getCloudRef('room_summaries').update(updates), 10000, 'WRITE_TIMEOUT');
           }
           appState.studySummariesBackfilled = true;
           if (localChanged) {
@@ -2791,7 +2791,6 @@
         renderLobbyRooms();
 
         try {
-          // 首次搜尋或尚未補齊擺盤研究室索引時，先確保所有擺盤研究室皆已寫入 room_summaries
           if (!appState.studySummariesBackfilled) {
             await syncMissingOrStaleRoomSummaries();
           }
@@ -2802,7 +2801,7 @@
           // 1. 完整房間 ID 精準查詢
           if (/^room_/.test(qExact)) {
             tasks.push(
-              withTimeout(ref.child(qExact).once('value'), 7000, 'CONNECTION_TIMEOUT')
+              withTimeout(ref.child(qExact).once('value'), 8000, 'CONNECTION_TIMEOUT')
                 .then((snap) => (snap.exists() ? [snap.val()] : []))
                 .catch(() => [])
             );
@@ -2811,7 +2810,7 @@
           // 2. 房號精準查詢
           if (/^\d{4,6}$/.test(qExact)) {
             tasks.push(
-              withTimeout(ref.orderByChild('code').equalTo(qExact).once('value'), 7000, 'CONNECTION_TIMEOUT')
+              withTimeout(ref.orderByChild('code').equalTo(qExact).once('value'), 8000, 'CONNECTION_TIMEOUT')
                 .then((snap) => {
                   const v = snap.val();
                   return v && typeof v === 'object' ? Object.values(v) : [];
@@ -2820,9 +2819,9 @@
             );
           }
 
-          // 3. 讀取輕量化 room_summaries 索引（無筆數上限，支援「○○的擺盤研究室」等中後段關鍵字比對）
+          // 3. 讀取輕量化 room_summaries 索引（無筆數上限，支援「○○的擺盤研究室」等任意位置關鍵字比對）
           tasks.push(
-            withTimeout(ref.once('value'), 8000, 'CONNECTION_TIMEOUT')
+            withTimeout(ref.once('value'), 10000, 'CONNECTION_TIMEOUT')
               .then((snap) => {
                 const v = snap.val();
                 return v && typeof v === 'object' ? Object.values(v) : [];
@@ -2856,9 +2855,139 @@
           }
         }
       }
+      let appCheckActivated = false;
+      let lastAppCheckError = null;
+      function activateFirebaseAppCheckIfConfigured(externalMode) {
+        if (appCheckActivated || !externalMode || !firebase.appCheck) return;
+        const siteKey = typeof RECAPTCHA_ENTERPRISE_SITE_KEY === 'string' ? RECAPTCHA_ENTERPRISE_SITE_KEY.trim() : '';
+        if (!siteKey || siteKey.includes('請填入')) return;
+        try {
+          const isFileProtocol = typeof window !== 'undefined' && window.location.protocol === 'file:';
+          const isLocalHost =
+            typeof window !== 'undefined' &&
+            (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1');
+          const urlParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
+          const explicitDebugToken = urlParams ? (urlParams.get('debug_token') || '').trim() : '';
+          const hasDebugFlag = urlParams ? urlParams.get('appcheck_debug') === '1' : false;
 
-      // 條件式查詢目前角色所有未刪除的歷史與進行中對弈房間（不限時間、不混入大廳搜尋結果）
+          // 直接雙擊本機檔案 (file://) 時無合法網域，若未帶入已登記的 ?debug_token=UUID 則略過自動啟動，避免未登記權杖回傳 400 阻斷連線
+          if (isFileProtocol && !explicitDebugToken) {
+            return;
+          }
+
+          if (explicitDebugToken) {
+            self.FIREBASE_APPCHECK_DEBUG_TOKEN = explicitDebugToken;
+          } else if (isLocalHost || hasDebugFlag) {
+            self.FIREBASE_APPCHECK_DEBUG_TOKEN = true;
+          }
+
+          const provider = new firebase.appCheck.ReCaptchaEnterpriseProvider(siteKey);
+          firebase.appCheck().activate(provider, true);
+          appCheckActivated = true;
+
+          firebase.appCheck().getToken(false).then(
+            () => { lastAppCheckError = null; },
+            (err) => {
+              lastAppCheckError = err;
+              console.warn('App Check 權杖取得異常:', err);
+            }
+          );
+        } catch (err) {
+          lastAppCheckError = err;
+          console.warn('App Check 初始化提示:', err);
+        }
+      }
+
+      async function runInitSyncBackend() {
+        updateFirebaseStatusUI('connecting');
+        updateVaultAndCloudStatusUI();
+        recoverNicknameFromKnownData(getMyUid());
+
+        if (recentRoomsUnsubscribe) { recentRoomsUnsubscribe(); recentRoomsUnsubscribe = null; }
+        if (activeMatchesUnsubscribe) { activeMatchesUnsubscribe(); activeMatchesUnsubscribe = null; }
+        if (lobbyChatUnsubscribe) { lobbyChatUnsubscribe(); lobbyChatUnsubscribe = null; }
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          useFirebase = false;
+          updateFirebaseStatusUI('error', '目前裝置處於離線狀態，請連線網路後點擊「重新連線」');
+          appState.roomsLoadedFromCloud = true;
+          renderLobbyRooms();
+          return;
+        }
+
+        try {
+          const { cfg: activeCfg, external: externalMode } = getActiveFirebaseConfig();
+          if (!activeCfg || !activeCfg.apiKey || !activeCfg.databaseURL) {
+            throw new Error('找不到 Firebase Realtime Database 設定檔 (databaseURL)');
+          }
+          isExternalFirebase = externalMode;
+
+          if (!firebase.apps.length) {
+            firebase.initializeApp(activeCfg);
+          }
+          activateFirebaseAppCheckIfConfigured(externalMode);
+
+          if (!networkListenersBound) {
+            networkListenersBound = true;
+            window.addEventListener('online', () => {
+              if (!useFirebase) initSyncBackend();
+            });
+            window.addEventListener('offline', () => {
+              useFirebase = false;
+              updateFirebaseStatusUI('error', '網路已中斷，恢復連線後將自動重新連接 RTDB');
+            });
+            document.addEventListener('visibilitychange', () => {
+              if (document.visibilityState === 'visible' && useFirebase) {
+                const stats = getVaultStats(getMyVaultCode());
+                if (!stats.lastLoginAt || Date.now() - stats.lastLoginAt > 30 * 60 * 1000) {
+                  syncProfileNicknameToCloud(getMyUid(), getMyNickname());
+                }
+              }
+            });
+          }
+
+          if (firebase.auth) {
+            auth = firebase.auth();
+            currentUser = auth.currentUser || null;
+            if (!currentUser) {
+              const authPromise = externalMode
+                ? auth.signInAnonymously()
+                : (typeof __initial_auth_token !== 'undefined' && __initial_auth_token
+                    ? auth.signInWithCustomToken(__initial_auth_token).catch(() => auth.signInAnonymously())
+                    : auth.signInAnonymously());
+              authPromise
+                .then((cred) => {
+                  const u = (cred && cred.user) || auth.currentUser || null;
+                  if (u) {
+                    currentUser = u;
+                    if (useFirebase) handleAuthenticatedUserReady(u);
+                  }
+                })
+                .catch(() => {});
+            }
+          }
+
+          rtdb = firebase.database();
+          try { rtdb.goOnline(); } catch (e) {}
+          await withTimeout(getCloudRef('room_summaries').limitToLast(1).once('value'), 15000, 'CONNECTION_TIMEOUT');
+
+          useFirebase = true;
+          updateFirebaseStatusUI('connected');
+        } catch (e) {
+          useFirebase = false;
+          let detail = formatFirebaseError(e);
+          if (lastAppCheckError && e && e.code === 'CONNECTION_TIMEOUT') {
+            detail = `App Check 權杖驗證失敗（${lastAppCheckError.message || lastAppCheckError.code || 'Token Error'}），請確認已在 Firebase Console → App Check 註冊網站金鑰，且目前網址網域已加入白名單。`;
+          }
+          updateFirebaseStatusUI('error', detail);
+          appState.roomsLoadedFromCloud = true;
+          renderLobbyRooms();
+          return;
+        }
 // ... existing code ... -->
+        const searchForm = document.getElementById('lobby-search-form');
+        const searchInp = document.getElementById('lobby-search-input');
+        const clearSearchBtn = document.getElementById('clear-search-btn');
         if (!appState.roomsLoadedFromCloud && useFirebase) {
           label.textContent = '正在從 Firebase 載入房間...';
         } else if (q && appState.isSearchingRooms) {
@@ -2876,7 +3005,6 @@
             </div>`;
           return;
         }
-// ... existing code ... -->
         const searchForm = document.getElementById('lobby-search-form');
         const searchInp = document.getElementById('lobby-search-input');
         const clearSearchBtn = document.getElementById('clear-search-btn');
