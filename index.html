@@ -191,6 +191,8 @@
                 <span class="text-xs font-bold text-amber-950 shrink-0">🔑 雲端棋譜識別碼：</span>
                 <span id="vault-code-display" class="px-2 py-0.5 rounded-lg bg-white border border-amber-300 font-mono font-black text-xs text-amber-900 select-all">WQ-0000-KAYA</span>
                 <span id="vault-stats-badge" class="px-2 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-[11px] shrink-0">🏆 0勝 0敗</span>
+                <span id="vault-points-badge" class="px-2 py-0.5 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 font-bold text-[11px] shrink-0">⭐ 棋弈點數 0</span>
+                <span id="vault-valid-wins-badge" class="px-2 py-0.5 rounded-lg bg-indigo-100 border border-indigo-300 text-indigo-900 font-bold text-[11px] shrink-0">🏅 有效勝績 0 (0/5)</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button id="copy-vault-code-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold transition">📋 複製</button>
@@ -757,6 +759,17 @@
               <div id="modal-vault-winrate" class="font-mono font-black text-sm text-amber-800">0%</div>
             </div>
           </div>
+          <!-- 棋弈點數與有效勝績列（由雲端後端自動結算） -->
+          <div class="grid grid-cols-2 gap-1.5 p-2 rounded-lg bg-white border border-amber-200/90 text-center">
+            <div class="min-w-0">
+              <div class="text-[10px] text-stone-500 font-semibold">⭐ 棋弈點數</div>
+              <div id="modal-vault-points" class="font-mono font-black text-sm text-amber-700 break-all">0</div>
+            </div>
+            <div class="border-l border-stone-200 min-w-0">
+              <div class="text-[10px] text-stone-500 font-semibold">🏅 有效勝績</div>
+              <div id="modal-vault-valid-wins" class="font-mono font-black text-sm text-indigo-700 break-all">0 (0/5)</div>
+            </div>
+          </div>
           <div id="modal-vault-last-login" class="text-[11px] text-amber-900/80 font-medium text-right">🕒 最後登入時間：連線同步中...</div>
           <p class="text-[11px] text-amber-900/90 leading-relaxed">
             可直接輸入您習慣的<strong>專屬代號（或 Gmail 信箱）</strong>與選填 PIN 碼並套用；重開網頁或更換手機、電腦時輸入同一組識別碼，即可自動找回原暱稱、<strong>所有建立的房間管理權</strong>與雲端棋譜庫：
@@ -1268,8 +1281,62 @@
         return !!myUid && !!seatUid && seatUid === myUid;
       }
 
-      // ==================== 識別碼戰績（勝次數、敗次數）與最後登入時間戳記 ====================
+      // ==================== 識別碼戰績、有效勝績與棋弈點數（BigInt 大數顯示；數值由後端 Cloud Functions 結算） ====================
       let vaultProfileUnsubscribe = null;
+      let rewardRulesUnsubscribe = null;
+      const rewardRulesConfig = {
+        M: '5',
+        N: '10',
+        O: 30,
+        minOpponentGames: 3,
+        minMoves9: 20,
+        minMoves13: 40,
+        minMoves19: 60
+      };
+
+      function parseNonNegativeBigIntString(val, fallback = '0') {
+        if (typeof val === 'bigint') return val >= 0n ? val.toString() : fallback;
+        if (typeof val === 'number') {
+          if (!Number.isFinite(val) || val < 0) return fallback;
+          return BigInt(Math.floor(val)).toString();
+        }
+        if (typeof val === 'string') {
+          const trimmed = val.trim();
+          if (/^\d+$/.test(trimmed)) {
+            try {
+              return BigInt(trimmed).toString();
+            } catch (e) {}
+          }
+        }
+        return fallback;
+      }
+
+      function formatBigIntWithCommas(val) {
+        const clean = parseNonNegativeBigIntString(val, '0');
+        return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      function subscribeRewardRulesConfig() {
+        if (rewardRulesUnsubscribe || !useFirebase || !rtdb) return;
+        const ref = getCloudRef('system_config/reward_rules');
+        const handler = (snap) => {
+          const cfg = snap.exists() && typeof snap.val() === 'object' ? snap.val() : null;
+          if (cfg) {
+            const parsedM = parseNonNegativeBigIntString(cfg.M, '5');
+            rewardRulesConfig.M = BigInt(parsedM) >= 1n ? parsedM : '5';
+            rewardRulesConfig.N = parseNonNegativeBigIntString(cfg.N, '10');
+            const rawO = Number(cfg.O);
+            rewardRulesConfig.O = Number.isFinite(rawO) ? Math.max(0, Math.min(100, rawO)) : 30;
+            rewardRulesConfig.minOpponentGames = Math.max(0, Math.floor(Number(cfg.minOpponentGames) || 0));
+            rewardRulesConfig.minMoves9 = Math.max(0, Math.floor(Number(cfg.minMoves9) || 20));
+            rewardRulesConfig.minMoves13 = Math.max(0, Math.floor(Number(cfg.minMoves13) || 40));
+            rewardRulesConfig.minMoves19 = Math.max(0, Math.floor(Number(cfg.minMoves19) || 60));
+            updateVaultAndCloudStatusUI();
+          }
+        };
+        ref.on('value', handler, () => {});
+        rewardRulesUnsubscribe = () => ref.off('value', handler);
+      }
 
       function getLocalVaultStatsMap() {
         try {
@@ -1281,7 +1348,7 @@
         }
       }
 
-      function saveLocalVaultStatsForCode(vaultCode, wins, losses, lastLoginAt = null) {
+      function saveLocalVaultStatsForCode(vaultCode, wins, losses, lastLoginAt = null, extra = null) {
         const code = normalizeVaultCode(vaultCode);
         if (!code) return;
         const map = getLocalVaultStatsMap();
@@ -1289,6 +1356,9 @@
         map[code] = {
           wins: Math.max(0, Math.floor(Number(wins) || 0)),
           losses: Math.max(0, Math.floor(Number(losses) || 0)),
+          validWins: parseNonNegativeBigIntString(extra?.validWins ?? prev.validWins, '0'),
+          validWinProgress: parseNonNegativeBigIntString(extra?.validWinProgress ?? prev.validWinProgress, '0'),
+          weiqiPoints: parseNonNegativeBigIntString(extra?.weiqiPoints ?? prev.weiqiPoints, '0'),
           lastLoginAt: Number(lastLoginAt || prev.lastLoginAt || 0) || Date.now(),
           updatedAt: Date.now()
         };
@@ -1299,7 +1369,9 @@
 
       function getVaultStats(vaultCode) {
         const code = normalizeVaultCode(vaultCode || getMyVaultCode());
-        if (!code) return { wins: 0, losses: 0, lastLoginAt: 0 };
+        if (!code) {
+          return { wins: 0, losses: 0, validWins: '0', validWinProgress: '0', weiqiPoints: '0', lastLoginAt: 0 };
+        }
         const cloudProf = appState.vaultProfiles && appState.vaultProfiles[code];
         const localProf = getLocalVaultStatsMap()[code];
         const wins = Math.max(
@@ -1310,11 +1382,14 @@
           0,
           Math.floor(Number(cloudProf?.losses ?? localProf?.losses ?? 0) || 0)
         );
+        const validWins = parseNonNegativeBigIntString(cloudProf?.validWins ?? localProf?.validWins, '0');
+        const validWinProgress = parseNonNegativeBigIntString(cloudProf?.validWinProgress ?? localProf?.validWinProgress, '0');
+        const weiqiPoints = parseNonNegativeBigIntString(cloudProf?.weiqiPoints ?? localProf?.weiqiPoints, '0');
         const lastLoginAt = Math.max(
           0,
           Number(cloudProf?.lastLoginAt ?? localProf?.lastLoginAt ?? 0) || 0
         );
-        return { wins, losses, lastLoginAt };
+        return { wins, losses, validWins, validWinProgress, weiqiPoints, lastLoginAt };
       }
 
       function subscribeVaultProfileStats(vaultCode) {
@@ -1326,6 +1401,9 @@
         updateVaultAndCloudStatusUI();
         if (!useFirebase || !code) return;
 
+        // 同步訂閱後臺可變參數（system_config/reward_rules），不更動 RTDB 連線核心
+        subscribeRewardRulesConfig();
+
         vaultProfileUnsubscribe = cloudSubscribeDoc(
           'vault_profiles',
           encodeRtdbKey(code),
@@ -1333,15 +1411,25 @@
             if (!d) return;
             const wins = Math.max(0, Math.floor(Number(d.wins) || 0));
             const losses = Math.max(0, Math.floor(Number(d.losses) || 0));
+            const validWins = parseNonNegativeBigIntString(d.validWins, '0');
+            const validWinProgress = parseNonNegativeBigIntString(d.validWinProgress, '0');
+            const weiqiPoints = parseNonNegativeBigIntString(d.weiqiPoints, '0');
             const lastLoginAt = Number(d.lastLoginAt || d.updatedAt || 0) || 0;
             appState.vaultProfiles[code] = {
               ...(appState.vaultProfiles[code] || {}),
               ...d,
               wins,
               losses,
+              validWins,
+              validWinProgress,
+              weiqiPoints,
               lastLoginAt
             };
-            saveLocalVaultStatsForCode(code, wins, losses, lastLoginAt);
+            saveLocalVaultStatsForCode(code, wins, losses, lastLoginAt, {
+              validWins,
+              validWinProgress,
+              weiqiPoints
+            });
             updateVaultAndCloudStatusUI();
             if (state && state.mode === 'match') {
               updateMatchPanelUI();
@@ -1351,97 +1439,41 @@
         );
       }
 
-      async function recordVaultMatchOutcome(vaultCode, isWin, fallbackName = '') {
-        const code = normalizeVaultCode(vaultCode);
-        if (!code) return;
-
-        const curLocal = getVaultStats(code);
-        const nextLocalWins = curLocal.wins + (isWin ? 1 : 0);
-        const nextLocalLosses = curLocal.losses + (isWin ? 0 : 1);
-        saveLocalVaultStatsForCode(code, nextLocalWins, nextLocalLosses, curLocal.lastLoginAt || Date.now());
-        appState.vaultProfiles[code] = {
-          ...(appState.vaultProfiles[code] || {}),
-          vaultCode: code,
-          wins: nextLocalWins,
-          losses: nextLocalLosses,
-          updatedAt: Date.now()
-        };
-
-        if (useFirebase && rtdb) {
-          const docRef = getCloudRef(`vault_profiles/${encodeRtdbKey(code)}`);
-          try {
-            await docRef.transaction((existing) => {
-              const cur = existing && typeof existing === 'object' ? existing : {};
-              const baseWins = Math.max(0, Math.floor(Number(cur.wins) || 0));
-              const baseLosses = Math.max(0, Math.floor(Number(cur.losses) || 0));
-              const payload = {
-                ...cur,
-                vaultCode: code,
-                wins: baseWins + (isWin ? 1 : 0),
-                losses: baseLosses + (isWin ? 0 : 1),
-                updatedAt: Date.now()
-              };
-              if (!cur.nickname && fallbackName) {
-                payload.nickname = fallbackName;
-              }
-              return payload;
-            });
-          } catch (e) {}
-        }
-        updateVaultAndCloudStatusUI();
-      }
-
+      // 戰績（wins / losses）、有效勝績與棋弈點數統一由後端 Cloud Functions 防作弊結算，前端不再直接寫入
       function settleFinishedMatchVaultStats() {
-        if (!state || state.mode !== 'match' || state.status !== 'finished' || !state.result) return;
-        if (state.statsRecorded) return;
-        const winner = state.result.winner;
-        if (winner !== 'B' && winner !== 'W') return;
-
-        state.statsRecorded = true;
-        const bVault = normalizeVaultCode(state.blackVaultCode);
-        const wVault = normalizeVaultCode(state.whiteVaultCode);
-
-        if (bVault) {
-          recordVaultMatchOutcome(bVault, winner === 'B', state.blackName || '');
-        }
-        if (wVault && wVault !== bVault) {
-          recordVaultMatchOutcome(wVault, winner === 'W', state.whiteName || '');
-        }
+        // 後端 Cloud Function (settleFinishedMatchReward) 會自動監聽房間 status === 'finished' 並結算；
+        // 結算完成後透過 subscribeVaultProfileStats() 即時推送最新戰績與點數至前端 UI。
       }
 
       function syncVaultProfileToCloud(vaultCode, uid, nickname, pinHash = null) {
         if (!useFirebase || !vaultCode || !uid) return;
         const safeKey = encodeRtdbKey(vaultCode);
-        const localStats = getVaultStats(vaultCode);
         const now = Date.now();
+        // 僅更新前端獲權寫入之基本個人欄位，不觸碰由後端控管的 wins / losses / validWins / weiqiPoints
         const payload = {
           vaultCode,
           uid,
           nickname: nickname || getMyNickname(),
-          wins: localStats.wins,
-          losses: localStats.losses,
           lastLoginAt: now,
           updatedAt: now
         };
         if (pinHash !== null) {
           payload.pinHash = pinHash;
         }
+        const prevStats = getVaultStats(vaultCode);
         appState.vaultProfiles[vaultCode] = {
           ...(appState.vaultProfiles[vaultCode] || {}),
-          ...payload
+          ...payload,
+          wins: prevStats.wins,
+          losses: prevStats.losses,
+          validWins: prevStats.validWins,
+          validWinProgress: prevStats.validWinProgress,
+          weiqiPoints: prevStats.weiqiPoints
         };
-        saveLocalVaultStatsForCode(vaultCode, payload.wins, payload.losses, now);
+        saveLocalVaultStatsForCode(vaultCode, prevStats.wins, prevStats.losses, now, prevStats);
         updateVaultAndCloudStatusUI();
 
-        cloudGetDoc('vault_profiles', safeKey)
-          .then((ex) => {
-            if (ex) {
-              payload.wins = Math.max(localStats.wins, Math.floor(Number(ex.wins) || 0));
-              payload.losses = Math.max(localStats.losses, Math.floor(Number(ex.losses) || 0));
-            }
-            return cloudSetDoc('vault_profiles', safeKey, payload, { merge: true });
-          })
-          .catch(() => {});
+        cloudSetDoc('vault_profiles', safeKey, payload, { merge: true }).catch(() => {});
       }
 
       function isDefaultGuestNickname(name) {
@@ -1789,21 +1821,34 @@
 
         const codeEl = document.getElementById('vault-code-display');
         const statsBadgeEl = document.getElementById('vault-stats-badge');
+        const pointsBadgeEl = document.getElementById('vault-points-badge');
+        const validWinsBadgeEl = document.getElementById('vault-valid-wins-badge');
         const saveCodeEl = document.getElementById('save-modal-vault-code');
         const loadCodeEl = document.getElementById('load-modal-vault-code');
         const modalVaultInp = document.getElementById('modal-vault-code-input');
         const modalWinsEl = document.getElementById('modal-vault-wins');
         const modalLossesEl = document.getElementById('modal-vault-losses');
         const modalWinrateEl = document.getElementById('modal-vault-winrate');
+        const modalPointsEl = document.getElementById('modal-vault-points');
+        const modalValidWinsEl = document.getElementById('modal-vault-valid-wins');
         const modalLastLoginEl = document.getElementById('modal-vault-last-login');
+
+        const pointsDisplay = formatBigIntWithCommas(stats.weiqiPoints);
+        const validWinsDisplay = formatBigIntWithCommas(stats.validWins);
+        const progressDisplay = formatBigIntWithCommas(stats.validWinProgress);
+        const thresholdMDisplay = formatBigIntWithCommas(rewardRulesConfig.M);
 
         if (codeEl) codeEl.textContent = code;
         if (statsBadgeEl) statsBadgeEl.textContent = `🏆 ${stats.wins}勝 ${stats.losses}敗 (${winRate}%)`;
+        if (pointsBadgeEl) pointsBadgeEl.textContent = `⭐ 棋弈點數 ${pointsDisplay}`;
+        if (validWinsBadgeEl) validWinsBadgeEl.textContent = `🏅 有效勝績 ${validWinsDisplay} (${progressDisplay}/${thresholdMDisplay})`;
         if (saveCodeEl) saveCodeEl.textContent = code;
         if (loadCodeEl) loadCodeEl.textContent = code;
         if (modalWinsEl) modalWinsEl.textContent = String(stats.wins);
         if (modalLossesEl) modalLossesEl.textContent = String(stats.losses);
         if (modalWinrateEl) modalWinrateEl.textContent = `${winRate}%`;
+        if (modalPointsEl) modalPointsEl.textContent = pointsDisplay;
+        if (modalValidWinsEl) modalValidWinsEl.textContent = `${validWinsDisplay} (${progressDisplay}/${thresholdMDisplay})`;
         if (modalLastLoginEl) {
           if (stats.lastLoginAt > 0) {
             const d = new Date(stats.lastLoginAt);
@@ -5233,6 +5278,7 @@
             pendingRequest: null,
             result: null,
             statsRecorded: false,
+            matchRound: 1,
             studyControllerUid: isStudy ? myUid : null,
             studyControllerVaultCode: isStudy ? myVault : null,
             studyControllerName: isStudy ? myName : '',
@@ -6658,6 +6704,7 @@
         state.turn = 'B';
         state.result = null;
         state.statsRecorded = false;
+        state.matchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1)) + 1;
         state.pendingRequest = null;
         state.status = state.blackUid && state.whiteUid ? 'playing' : 'waiting';
         if (state.status === 'waiting' && (Number(state.waitTimeoutSeconds) || 0) > 0) {
