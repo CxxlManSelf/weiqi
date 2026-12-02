@@ -155,14 +155,15 @@
     </div>
 
     <!-- 搜尋與房號/連結快速進房列 -->
-    <div class="mb-4 flex items-center gap-2">
+    <form id="lobby-search-form" class="mb-4 flex items-center gap-2">
       <div class="relative flex-1">
         <span class="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">🔍</span>
         <input id="lobby-search-input" type="text" placeholder="搜尋房名、房號、貼上房間連結或棋友暱稱..." class="w-full pl-9 pr-8 py-2 rounded-xl bg-white border border-stone-300 focus:border-amber-500 focus:outline-none text-xs sm:text-sm" />
-        <button id="clear-search-btn" type="button" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs font-bold">✕</button>
+        <button id="clear-search-btn" type="button" title="清除搜尋" aria-label="清除搜尋" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs font-bold">✕</button>
       </div>
+      <button id="lobby-search-submit-btn" type="submit" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 disabled:opacity-60 text-white text-xs sm:text-sm font-bold shrink-0 shadow-xs transition">搜尋</button>
       <button id="quick-enter-by-query-btn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shrink-0 shadow-xs transition">立即進房 →</button>
-    </div>
+    </form>
 
     <!-- 大廳雙欄主體 -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -190,6 +191,8 @@
                 <span class="text-xs font-bold text-amber-950 shrink-0">🔑 雲端棋譜識別碼：</span>
                 <span id="vault-code-display" class="px-2 py-0.5 rounded-lg bg-white border border-amber-300 font-mono font-black text-xs text-amber-900 select-all">WQ-0000-KAYA</span>
                 <span id="vault-stats-badge" class="px-2 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-[11px] shrink-0">🏆 0勝 0敗</span>
+                <span id="vault-points-badge" class="px-2 py-0.5 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 font-bold text-[11px] shrink-0">⭐ 棋弈點數 0</span>
+                <span id="vault-valid-wins-badge" class="px-2 py-0.5 rounded-lg bg-indigo-100 border border-indigo-300 text-indigo-900 font-bold text-[11px] shrink-0">🏅 有效勝績 0 (0/5)</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button id="copy-vault-code-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold transition">📋 複製</button>
@@ -756,6 +759,17 @@
               <div id="modal-vault-winrate" class="font-mono font-black text-sm text-amber-800">0%</div>
             </div>
           </div>
+          <!-- 棋弈點數與有效勝績列（由雲端後端自動結算） -->
+          <div class="grid grid-cols-2 gap-1.5 p-2 rounded-lg bg-white border border-amber-200/90 text-center">
+            <div class="min-w-0">
+              <div class="text-[10px] text-stone-500 font-semibold">⭐ 棋弈點數</div>
+              <div id="modal-vault-points" class="font-mono font-black text-sm text-amber-700 break-all">0</div>
+            </div>
+            <div class="border-l border-stone-200 min-w-0">
+              <div class="text-[10px] text-stone-500 font-semibold">🏅 有效勝績</div>
+              <div id="modal-vault-valid-wins" class="font-mono font-black text-sm text-indigo-700 break-all">0 (0/5)</div>
+            </div>
+          </div>
           <div id="modal-vault-last-login" class="text-[11px] text-amber-900/80 font-medium text-right">🕒 最後登入時間：連線同步中...</div>
           <p class="text-[11px] text-amber-900/90 leading-relaxed">
             可直接輸入您習慣的<strong>專屬代號（或 Gmail 信箱）</strong>與選填 PIN 碼並套用；重開網頁或更換手機、電腦時輸入同一組識別碼，即可自動找回原暱稱、<strong>所有建立的房間管理權</strong>與雲端棋譜庫：
@@ -1267,8 +1281,62 @@
         return !!myUid && !!seatUid && seatUid === myUid;
       }
 
-      // ==================== 識別碼戰績（勝次數、敗次數）與最後登入時間戳記 ====================
+      // ==================== 識別碼戰績、有效勝績與棋弈點數（BigInt 大數顯示；數值由後端 Cloud Functions 結算） ====================
       let vaultProfileUnsubscribe = null;
+      let rewardRulesUnsubscribe = null;
+      const rewardRulesConfig = {
+        M: '5',
+        N: '10',
+        O: 30,
+        minOpponentGames: 3,
+        minMoves9: 20,
+        minMoves13: 40,
+        minMoves19: 60
+      };
+
+      function parseNonNegativeBigIntString(val, fallback = '0') {
+        if (typeof val === 'bigint') return val >= 0n ? val.toString() : fallback;
+        if (typeof val === 'number') {
+          if (!Number.isFinite(val) || val < 0) return fallback;
+          return BigInt(Math.floor(val)).toString();
+        }
+        if (typeof val === 'string') {
+          const trimmed = val.trim();
+          if (/^\d+$/.test(trimmed)) {
+            try {
+              return BigInt(trimmed).toString();
+            } catch (e) {}
+          }
+        }
+        return fallback;
+      }
+
+      function formatBigIntWithCommas(val) {
+        const clean = parseNonNegativeBigIntString(val, '0');
+        return clean.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+      }
+
+      function subscribeRewardRulesConfig() {
+        if (rewardRulesUnsubscribe || !useFirebase || !rtdb) return;
+        const ref = getCloudRef('system_config/reward_rules');
+        const handler = (snap) => {
+          const cfg = snap.exists() && typeof snap.val() === 'object' ? snap.val() : null;
+          if (cfg) {
+            const parsedM = parseNonNegativeBigIntString(cfg.M, '5');
+            rewardRulesConfig.M = BigInt(parsedM) >= 1n ? parsedM : '5';
+            rewardRulesConfig.N = parseNonNegativeBigIntString(cfg.N, '10');
+            const rawO = Number(cfg.O);
+            rewardRulesConfig.O = Number.isFinite(rawO) ? Math.max(0, Math.min(100, rawO)) : 30;
+            rewardRulesConfig.minOpponentGames = Math.max(0, Math.floor(Number(cfg.minOpponentGames) || 0));
+            rewardRulesConfig.minMoves9 = Math.max(0, Math.floor(Number(cfg.minMoves9) || 20));
+            rewardRulesConfig.minMoves13 = Math.max(0, Math.floor(Number(cfg.minMoves13) || 40));
+            rewardRulesConfig.minMoves19 = Math.max(0, Math.floor(Number(cfg.minMoves19) || 60));
+            updateVaultAndCloudStatusUI();
+          }
+        };
+        ref.on('value', handler, () => {});
+        rewardRulesUnsubscribe = () => ref.off('value', handler);
+      }
 
       function getLocalVaultStatsMap() {
         try {
@@ -1280,7 +1348,7 @@
         }
       }
 
-      function saveLocalVaultStatsForCode(vaultCode, wins, losses, lastLoginAt = null) {
+      function saveLocalVaultStatsForCode(vaultCode, wins, losses, lastLoginAt = null, extra = null) {
         const code = normalizeVaultCode(vaultCode);
         if (!code) return;
         const map = getLocalVaultStatsMap();
@@ -1288,6 +1356,9 @@
         map[code] = {
           wins: Math.max(0, Math.floor(Number(wins) || 0)),
           losses: Math.max(0, Math.floor(Number(losses) || 0)),
+          validWins: parseNonNegativeBigIntString(extra?.validWins ?? prev.validWins, '0'),
+          validWinProgress: parseNonNegativeBigIntString(extra?.validWinProgress ?? prev.validWinProgress, '0'),
+          weiqiPoints: parseNonNegativeBigIntString(extra?.weiqiPoints ?? prev.weiqiPoints, '0'),
           lastLoginAt: Number(lastLoginAt || prev.lastLoginAt || 0) || Date.now(),
           updatedAt: Date.now()
         };
@@ -1298,7 +1369,9 @@
 
       function getVaultStats(vaultCode) {
         const code = normalizeVaultCode(vaultCode || getMyVaultCode());
-        if (!code) return { wins: 0, losses: 0, lastLoginAt: 0 };
+        if (!code) {
+          return { wins: 0, losses: 0, validWins: '0', validWinProgress: '0', weiqiPoints: '0', lastLoginAt: 0 };
+        }
         const cloudProf = appState.vaultProfiles && appState.vaultProfiles[code];
         const localProf = getLocalVaultStatsMap()[code];
         const wins = Math.max(
@@ -1309,11 +1382,14 @@
           0,
           Math.floor(Number(cloudProf?.losses ?? localProf?.losses ?? 0) || 0)
         );
+        const validWins = parseNonNegativeBigIntString(cloudProf?.validWins ?? localProf?.validWins, '0');
+        const validWinProgress = parseNonNegativeBigIntString(cloudProf?.validWinProgress ?? localProf?.validWinProgress, '0');
+        const weiqiPoints = parseNonNegativeBigIntString(cloudProf?.weiqiPoints ?? localProf?.weiqiPoints, '0');
         const lastLoginAt = Math.max(
           0,
           Number(cloudProf?.lastLoginAt ?? localProf?.lastLoginAt ?? 0) || 0
         );
-        return { wins, losses, lastLoginAt };
+        return { wins, losses, validWins, validWinProgress, weiqiPoints, lastLoginAt };
       }
 
       function subscribeVaultProfileStats(vaultCode) {
@@ -1325,6 +1401,9 @@
         updateVaultAndCloudStatusUI();
         if (!useFirebase || !code) return;
 
+        // 同步訂閱後臺可變參數（system_config/reward_rules），不更動 RTDB 連線核心
+        subscribeRewardRulesConfig();
+
         vaultProfileUnsubscribe = cloudSubscribeDoc(
           'vault_profiles',
           encodeRtdbKey(code),
@@ -1332,15 +1411,25 @@
             if (!d) return;
             const wins = Math.max(0, Math.floor(Number(d.wins) || 0));
             const losses = Math.max(0, Math.floor(Number(d.losses) || 0));
+            const validWins = parseNonNegativeBigIntString(d.validWins, '0');
+            const validWinProgress = parseNonNegativeBigIntString(d.validWinProgress, '0');
+            const weiqiPoints = parseNonNegativeBigIntString(d.weiqiPoints, '0');
             const lastLoginAt = Number(d.lastLoginAt || d.updatedAt || 0) || 0;
             appState.vaultProfiles[code] = {
               ...(appState.vaultProfiles[code] || {}),
               ...d,
               wins,
               losses,
+              validWins,
+              validWinProgress,
+              weiqiPoints,
               lastLoginAt
             };
-            saveLocalVaultStatsForCode(code, wins, losses, lastLoginAt);
+            saveLocalVaultStatsForCode(code, wins, losses, lastLoginAt, {
+              validWins,
+              validWinProgress,
+              weiqiPoints
+            });
             updateVaultAndCloudStatusUI();
             if (state && state.mode === 'match') {
               updateMatchPanelUI();
@@ -1350,97 +1439,41 @@
         );
       }
 
-      async function recordVaultMatchOutcome(vaultCode, isWin, fallbackName = '') {
-        const code = normalizeVaultCode(vaultCode);
-        if (!code) return;
-
-        const curLocal = getVaultStats(code);
-        const nextLocalWins = curLocal.wins + (isWin ? 1 : 0);
-        const nextLocalLosses = curLocal.losses + (isWin ? 0 : 1);
-        saveLocalVaultStatsForCode(code, nextLocalWins, nextLocalLosses, curLocal.lastLoginAt || Date.now());
-        appState.vaultProfiles[code] = {
-          ...(appState.vaultProfiles[code] || {}),
-          vaultCode: code,
-          wins: nextLocalWins,
-          losses: nextLocalLosses,
-          updatedAt: Date.now()
-        };
-
-        if (useFirebase && rtdb) {
-          const docRef = getCloudRef(`vault_profiles/${encodeRtdbKey(code)}`);
-          try {
-            await docRef.transaction((existing) => {
-              const cur = existing && typeof existing === 'object' ? existing : {};
-              const baseWins = Math.max(0, Math.floor(Number(cur.wins) || 0));
-              const baseLosses = Math.max(0, Math.floor(Number(cur.losses) || 0));
-              const payload = {
-                ...cur,
-                vaultCode: code,
-                wins: baseWins + (isWin ? 1 : 0),
-                losses: baseLosses + (isWin ? 0 : 1),
-                updatedAt: Date.now()
-              };
-              if (!cur.nickname && fallbackName) {
-                payload.nickname = fallbackName;
-              }
-              return payload;
-            });
-          } catch (e) {}
-        }
-        updateVaultAndCloudStatusUI();
-      }
-
+      // 戰績（wins / losses）、有效勝績與棋弈點數統一由後端 Cloud Functions 防作弊結算，前端不再直接寫入
       function settleFinishedMatchVaultStats() {
-        if (!state || state.mode !== 'match' || state.status !== 'finished' || !state.result) return;
-        if (state.statsRecorded) return;
-        const winner = state.result.winner;
-        if (winner !== 'B' && winner !== 'W') return;
-
-        state.statsRecorded = true;
-        const bVault = normalizeVaultCode(state.blackVaultCode);
-        const wVault = normalizeVaultCode(state.whiteVaultCode);
-
-        if (bVault) {
-          recordVaultMatchOutcome(bVault, winner === 'B', state.blackName || '');
-        }
-        if (wVault && wVault !== bVault) {
-          recordVaultMatchOutcome(wVault, winner === 'W', state.whiteName || '');
-        }
+        // 後端 Cloud Function (settleFinishedMatchReward) 會自動監聽房間 status === 'finished' 並結算；
+        // 結算完成後透過 subscribeVaultProfileStats() 即時推送最新戰績與點數至前端 UI。
       }
 
       function syncVaultProfileToCloud(vaultCode, uid, nickname, pinHash = null) {
         if (!useFirebase || !vaultCode || !uid) return;
         const safeKey = encodeRtdbKey(vaultCode);
-        const localStats = getVaultStats(vaultCode);
         const now = Date.now();
+        // 僅更新前端獲權寫入之基本個人欄位，不觸碰由後端控管的 wins / losses / validWins / weiqiPoints
         const payload = {
           vaultCode,
           uid,
           nickname: nickname || getMyNickname(),
-          wins: localStats.wins,
-          losses: localStats.losses,
           lastLoginAt: now,
           updatedAt: now
         };
         if (pinHash !== null) {
           payload.pinHash = pinHash;
         }
+        const prevStats = getVaultStats(vaultCode);
         appState.vaultProfiles[vaultCode] = {
           ...(appState.vaultProfiles[vaultCode] || {}),
-          ...payload
+          ...payload,
+          wins: prevStats.wins,
+          losses: prevStats.losses,
+          validWins: prevStats.validWins,
+          validWinProgress: prevStats.validWinProgress,
+          weiqiPoints: prevStats.weiqiPoints
         };
-        saveLocalVaultStatsForCode(vaultCode, payload.wins, payload.losses, now);
+        saveLocalVaultStatsForCode(vaultCode, prevStats.wins, prevStats.losses, now, prevStats);
         updateVaultAndCloudStatusUI();
 
-        cloudGetDoc('vault_profiles', safeKey)
-          .then((ex) => {
-            if (ex) {
-              payload.wins = Math.max(localStats.wins, Math.floor(Number(ex.wins) || 0));
-              payload.losses = Math.max(localStats.losses, Math.floor(Number(ex.losses) || 0));
-            }
-            return cloudSetDoc('vault_profiles', safeKey, payload, { merge: true });
-          })
-          .catch(() => {});
+        cloudSetDoc('vault_profiles', safeKey, payload, { merge: true }).catch(() => {});
       }
 
       function isDefaultGuestNickname(name) {
@@ -1540,12 +1573,27 @@
           Object.values(bucket || {}).forEach((r) => {
             if (!r || seenIds.has(r.id)) return;
             seenIds.add(r.id);
+            const prevSnapshot = {
+              title: r.title,
+              code: r.code,
+              mode: r.mode,
+              hostName: r.hostName,
+              blackName: r.blackName,
+              whiteName: r.whiteName,
+              studyControllerName: r.studyControllerName,
+              searchTokens: Array.isArray(r.searchTokens) ? [...r.searchTokens] : undefined
+            };
             const patch = computeOwnershipPatch(r);
             if (patch) {
               reclaimedCount++;
+              const nextTokens = extractSearchTokensForRoom(r);
+              r.searchTokens = nextTokens;
+              r.searchIndexVersion = SEARCH_INDEX_VERSION;
+              const summaryPatch = { ...patch, searchTokens: nextTokens, searchIndexVersion: SEARCH_INDEX_VERSION };
               if (useFirebase) {
                 cloudSetDoc('rooms', r.id, patch, { merge: true }).catch(() => {});
-                cloudSetDoc('room_summaries', r.id, patch, { merge: true }).catch(() => {});
+                cloudSetDoc('room_summaries', r.id, summaryPatch, { merge: true }).catch(() => {});
+                syncRoomSearchIndexEntry(r.id, r, prevSnapshot);
               }
             }
           });
@@ -1773,21 +1821,34 @@
 
         const codeEl = document.getElementById('vault-code-display');
         const statsBadgeEl = document.getElementById('vault-stats-badge');
+        const pointsBadgeEl = document.getElementById('vault-points-badge');
+        const validWinsBadgeEl = document.getElementById('vault-valid-wins-badge');
         const saveCodeEl = document.getElementById('save-modal-vault-code');
         const loadCodeEl = document.getElementById('load-modal-vault-code');
         const modalVaultInp = document.getElementById('modal-vault-code-input');
         const modalWinsEl = document.getElementById('modal-vault-wins');
         const modalLossesEl = document.getElementById('modal-vault-losses');
         const modalWinrateEl = document.getElementById('modal-vault-winrate');
+        const modalPointsEl = document.getElementById('modal-vault-points');
+        const modalValidWinsEl = document.getElementById('modal-vault-valid-wins');
         const modalLastLoginEl = document.getElementById('modal-vault-last-login');
+
+        const pointsDisplay = formatBigIntWithCommas(stats.weiqiPoints);
+        const validWinsDisplay = formatBigIntWithCommas(stats.validWins);
+        const progressDisplay = formatBigIntWithCommas(stats.validWinProgress);
+        const thresholdMDisplay = formatBigIntWithCommas(rewardRulesConfig.M);
 
         if (codeEl) codeEl.textContent = code;
         if (statsBadgeEl) statsBadgeEl.textContent = `🏆 ${stats.wins}勝 ${stats.losses}敗 (${winRate}%)`;
+        if (pointsBadgeEl) pointsBadgeEl.textContent = `⭐ 棋弈點數 ${pointsDisplay}`;
+        if (validWinsBadgeEl) validWinsBadgeEl.textContent = `🏅 有效勝績 ${validWinsDisplay} (${progressDisplay}/${thresholdMDisplay})`;
         if (saveCodeEl) saveCodeEl.textContent = code;
         if (loadCodeEl) loadCodeEl.textContent = code;
         if (modalWinsEl) modalWinsEl.textContent = String(stats.wins);
         if (modalLossesEl) modalLossesEl.textContent = String(stats.losses);
         if (modalWinrateEl) modalWinrateEl.textContent = `${winRate}%`;
+        if (modalPointsEl) modalPointsEl.textContent = pointsDisplay;
+        if (modalValidWinsEl) modalValidWinsEl.textContent = `${validWinsDisplay} (${progressDisplay}/${thresholdMDisplay})`;
         if (modalLastLoginEl) {
           if (stats.lastLoginAt > 0) {
             const d = new Date(stats.lastLoginAt);
@@ -1966,33 +2027,60 @@
             if (!r) return;
             const patch = {};
             let cloudRoomChanged = false;
+            const prevSnapshot = {
+              title: r.title,
+              code: r.code,
+              mode: r.mode,
+              hostName: r.hostName,
+              blackName: r.blackName,
+              whiteName: r.whiteName,
+              studyControllerName: r.studyControllerName,
+              searchTokens: Array.isArray(r.searchTokens) ? [...r.searchTokens] : undefined
+            };
             if ((myVault && r.hostVaultCode === myVault) || (!r.hostVaultCode && r.hostUid === oldUid)) {
               r.hostUid = finalUid; patch.hostUid = finalUid;
               if (myVault) { r.hostVaultCode = myVault; patch.hostVaultCode = myVault; }
-              if (hasExplicitPersistedNickname) { r.hostName = finalName; patch.hostName = finalName; }
+              if (hasExplicitPersistedNickname) {
+                r.hostName = finalName; patch.hostName = finalName;
+                r.hostNameLower = finalName.toLowerCase(); patch.hostNameLower = finalName.toLowerCase();
+              }
               cloudRoomChanged = true;
             }
             if ((myVault && r.blackVaultCode === myVault) || (!r.blackVaultCode && r.blackUid === oldUid)) {
               r.blackUid = finalUid; patch.blackUid = finalUid;
               if (myVault) { r.blackVaultCode = myVault; patch.blackVaultCode = myVault; }
-              if (hasExplicitPersistedNickname) { r.blackName = finalName; patch.blackName = finalName; }
+              if (hasExplicitPersistedNickname) {
+                r.blackName = finalName; patch.blackName = finalName;
+                r.blackNameLower = finalName.toLowerCase(); patch.blackNameLower = finalName.toLowerCase();
+              }
               cloudRoomChanged = true;
             }
             if ((myVault && r.whiteVaultCode === myVault) || (!r.whiteVaultCode && r.whiteUid === oldUid)) {
               r.whiteUid = finalUid; patch.whiteUid = finalUid;
               if (myVault) { r.whiteVaultCode = myVault; patch.whiteVaultCode = myVault; }
-              if (hasExplicitPersistedNickname) { r.whiteName = finalName; patch.whiteName = finalName; }
+              if (hasExplicitPersistedNickname) {
+                r.whiteName = finalName; patch.whiteName = finalName;
+                r.whiteNameLower = finalName.toLowerCase(); patch.whiteNameLower = finalName.toLowerCase();
+              }
               cloudRoomChanged = true;
             }
             if ((myVault && r.studyControllerVaultCode === myVault) || (!r.studyControllerVaultCode && r.studyControllerUid === oldUid)) {
               r.studyControllerUid = finalUid; patch.studyControllerUid = finalUid;
               if (myVault) { r.studyControllerVaultCode = myVault; patch.studyControllerVaultCode = myVault; }
-              if (hasExplicitPersistedNickname) { r.studyControllerName = finalName; patch.studyControllerName = finalName; }
+              if (hasExplicitPersistedNickname) {
+                r.studyControllerName = finalName; patch.studyControllerName = finalName;
+                r.studyControllerNameLower = finalName.toLowerCase(); patch.studyControllerNameLower = finalName.toLowerCase();
+              }
               cloudRoomChanged = true;
             }
             if (cloudRoomChanged && useFirebase) {
+              const nextTokens = extractSearchTokensForRoom(r);
+              r.searchTokens = nextTokens;
+              r.searchIndexVersion = SEARCH_INDEX_VERSION;
+              const summaryPatch = { ...patch, searchTokens: nextTokens, searchIndexVersion: SEARCH_INDEX_VERSION };
               cloudSetDoc('rooms', r.id, patch, { merge: true }).catch(() => {});
-              cloudSetDoc('room_summaries', r.id, patch, { merge: true }).catch(() => {});
+              cloudSetDoc('room_summaries', r.id, summaryPatch, { merge: true }).catch(() => {});
+              syncRoomSearchIndexEntry(r.id, r, prevSnapshot);
             }
           });
 
@@ -2715,6 +2803,7 @@
       const appState = {
         lobbyTab: 'all',
         searchQuery: '',
+        isSearchingRooms: false,
         rooms: {},
         recentRoomSummaries: {},
         activeMatchSummaries: {},
@@ -2771,6 +2860,8 @@
       let studyCursorSyncTimer = null;
       let searchCloudDebounceTimer = null;
       let latestLobbySearchToken = 0;
+      let activeSummarySyncPromise = null;
+      const indexedInSessionRoomIds = new Set();
       const renderedRoomChatIds = new Set();
 
       function getActiveFirebaseConfig() {
@@ -2855,6 +2946,241 @@
         return () => query.off('value', handler);
       }
 
+      // ==================== 房間倒排搜尋索引（room_search_index：Unigram + Bigram 條件式子字串搜尋） ====================
+      const SEARCH_INDEX_VERSION = 2;
+      const MAX_SEARCH_INDEX_QUERY_TOKENS = 8;
+      const MAX_SEARCH_CANDIDATE_FETCH = 200;
+
+      function normalizeSearchBaseText(str) {
+        let s = String(str || '');
+        try { s = s.normalize('NFKC'); } catch (e) {}
+        return s.toLowerCase();
+      }
+
+      function isValidRtdbSearchTokenKey(key) {
+        if (!key || typeof key !== 'string' || key.length > 64) return false;
+        return !/[.#$\[\]\/\x00-\x1f\x7f]/.test(key);
+      }
+
+      function extractSearchSegments(str) {
+        const norm = normalizeSearchBaseText(str);
+        if (!norm) return [];
+        let matches = null;
+        try {
+          matches = norm.match(/[\p{L}\p{N}]+/gu);
+        } catch (e) {
+          matches = norm.match(/[a-z0-9\u4e00-\u9fff\u3400-\u4dbf\u3040-\u30ff\uac00-\ud7af]+/g);
+        }
+        return matches ? matches.filter(Boolean) : [];
+      }
+
+      function extractSearchTokensFromTexts(texts) {
+        const tokenSet = new Set();
+        (texts || []).forEach((raw) => {
+          const segments = extractSearchSegments(raw);
+          segments.forEach((seg) => {
+            const chars = Array.from(seg);
+            for (let i = 0; i < chars.length; i++) {
+              const uni = `c_${chars[i]}`;
+              if (isValidRtdbSearchTokenKey(uni)) tokenSet.add(uni);
+              if (i + 1 < chars.length) {
+                const bi = `b_${chars[i]}${chars[i + 1]}`;
+                if (isValidRtdbSearchTokenKey(bi)) tokenSet.add(bi);
+              }
+            }
+          });
+        });
+        return Array.from(tokenSet);
+      }
+
+      function extractSearchTokensForRoom(roomLike) {
+        if (!roomLike || typeof roomLike !== 'object') return [];
+        return extractSearchTokensFromTexts([
+          roomLike.title,
+          roomLike.code,
+          roomLike.hostName,
+          roomLike.blackName,
+          roomLike.whiteName,
+          roomLike.studyControllerName
+        ]);
+      }
+
+      function extractQueryTokensForSearch(rawQuery) {
+        const segments = extractSearchSegments(rawQuery);
+        if (!segments.length) return [];
+
+        const perSegmentTokens = segments.map((seg) => {
+          const chars = Array.from(seg);
+          const toks = [];
+          if (chars.length === 1) {
+            const uni = `c_${chars[0]}`;
+            if (isValidRtdbSearchTokenKey(uni)) toks.push(uni);
+          } else {
+            for (let i = 0; i < chars.length - 1; i++) {
+              const bi = `b_${chars[i]}${chars[i + 1]}`;
+              if (isValidRtdbSearchTokenKey(bi)) toks.push(bi);
+            }
+          }
+          return Array.from(new Set(toks));
+        }).filter((arr) => arr.length > 0);
+
+        if (!perSegmentTokens.length) return [];
+
+        const selected = [];
+        const seen = new Set();
+        const addTok = (t) => {
+          if (!seen.has(t) && selected.length < MAX_SEARCH_INDEX_QUERY_TOKENS) {
+            seen.add(t);
+            selected.push(t);
+          }
+        };
+
+        // 每個關鍵字區段優先保留首尾 token，確保多關鍵字與部分名稱查詢不遺漏
+        perSegmentTokens.forEach((arr) => {
+          addTok(arr[0]);
+          if (arr.length > 1) addTok(arr[arr.length - 1]);
+        });
+
+        // 剩餘名額自各區段均勻補齊中間 bigram，提高交集精準度
+        for (let step = 1; selected.length < MAX_SEARCH_INDEX_QUERY_TOKENS; step++) {
+          let addedAny = false;
+          for (const arr of perSegmentTokens) {
+            if (arr.length > 2) {
+              const midCount = arr.length - 2;
+              if (step <= midCount) {
+                const idx = Math.floor((step * (arr.length - 1)) / (midCount + 1));
+                if (idx > 0 && idx < arr.length - 1) {
+                  addTok(arr[idx]);
+                  addedAny = true;
+                }
+              }
+            }
+            if (selected.length >= MAX_SEARCH_INDEX_QUERY_TOKENS) break;
+          }
+          if (!addedAny) break;
+        }
+
+        return selected;
+      }
+
+      function doesRoomMatchSearchQuery(room, rawQ, extractedKey = '') {
+        if (!room) return false;
+        const targetRaw = normalizeSearchBaseText(rawQ).trim();
+        const targetKey = normalizeSearchBaseText(extractedKey).trim();
+        if (!targetRaw && !targetKey) return true;
+
+        if (targetKey && String(room.id || '').toLowerCase() === targetKey) {
+          return true;
+        }
+
+        const hay = normalizeSearchBaseText(
+          `${room.title || ''} ${room.code || ''} ${room.hostName || ''} ${room.blackName || ''} ${room.whiteName || ''} ${room.studyControllerName || ''}`
+        );
+
+        if (targetKey && hay.includes(targetKey)) return true;
+        if (targetRaw && hay.includes(targetRaw)) return true;
+
+        const terms = (targetKey || targetRaw).split(/\s+/).filter(Boolean);
+        if (terms.length > 1 && terms.every((t) => hay.includes(t))) {
+          return true;
+        }
+
+        return false;
+      }
+
+      async function applyRoomSearchIndexUpdates(patchMap) {
+        if (!useFirebase || !rtdb || !patchMap) return;
+        const entries = Object.entries(patchMap);
+        if (!entries.length) return;
+        const indexRef = getCloudRef('room_search_index');
+        const CHUNK_SIZE = 400;
+        for (let i = 0; i < entries.length; i += CHUNK_SIZE) {
+          const chunk = {};
+          for (let j = i; j < Math.min(i + CHUNK_SIZE, entries.length); j++) {
+            chunk[entries[j][0]] = entries[j][1];
+          }
+          await withTimeout(indexRef.update(chunk), 8000, 'WRITE_TIMEOUT');
+        }
+      }
+
+      function collectRoomSearchIndexPatch(targetPatch, roomId, nextSummary, prevSummary = null) {
+        if (!roomId || !isValidRtdbSearchTokenKey(roomId)) return;
+        const prevTokens = prevSummary
+          ? (Array.isArray(prevSummary.searchTokens) && prevSummary.searchTokens.length
+            ? prevSummary.searchTokens
+            : extractSearchTokensForRoom(prevSummary))
+          : [];
+
+        if (!nextSummary || nextSummary.deleted) {
+          prevTokens.forEach((tok) => {
+            if (isValidRtdbSearchTokenKey(tok)) {
+              targetPatch[`${tok}/${roomId}`] = null;
+            }
+          });
+          return;
+        }
+
+        const modeVal = nextSummary.mode === 'study' ? 'study' : 'match';
+        const nextTokens = Array.isArray(nextSummary.searchTokens) && nextSummary.searchTokens.length
+          ? nextSummary.searchTokens
+          : extractSearchTokensForRoom(nextSummary);
+        const nextSet = new Set(nextTokens);
+
+        prevTokens.forEach((tok) => {
+          if (!nextSet.has(tok) && isValidRtdbSearchTokenKey(tok)) {
+            targetPatch[`${tok}/${roomId}`] = null;
+          }
+        });
+        nextTokens.forEach((tok) => {
+          if (isValidRtdbSearchTokenKey(tok)) {
+            targetPatch[`${tok}/${roomId}`] = modeVal;
+          }
+        });
+      }
+
+      function hasSearchIndexChanged(prevSummary, nextSummary) {
+        if (!nextSummary) return !!prevSummary;
+        if (!prevSummary) return true;
+        if (Number(prevSummary.searchIndexVersion) !== SEARCH_INDEX_VERSION) return true;
+        if ((prevSummary.mode || 'match') !== (nextSummary.mode || 'match')) return true;
+        if (
+          (prevSummary.title || '') !== (nextSummary.title || '') ||
+          (prevSummary.code || '') !== (nextSummary.code || '') ||
+          (prevSummary.hostName || '') !== (nextSummary.hostName || '') ||
+          (prevSummary.blackName || '') !== (nextSummary.blackName || '') ||
+          (prevSummary.whiteName || '') !== (nextSummary.whiteName || '') ||
+          (prevSummary.studyControllerName || '') !== (nextSummary.studyControllerName || '')
+        ) {
+          return true;
+        }
+        return false;
+      }
+
+      function syncRoomSearchIndexEntry(roomId, nextSummary, prevSummary = null) {
+        if (!useFirebase || !rtdb || !roomId) return Promise.resolve();
+        const patch = {};
+        collectRoomSearchIndexPatch(patch, roomId, nextSummary, prevSummary);
+        if (!Object.keys(patch).length) return Promise.resolve();
+        if (nextSummary && !nextSummary.deleted) {
+          indexedInSessionRoomIds.add(roomId);
+        } else {
+          indexedInSessionRoomIds.delete(roomId);
+        }
+        return applyRoomSearchIndexUpdates(patch).catch(() => {});
+      }
+
+      function updateLobbySearchSubmitButtonUI() {
+        const submitBtn = document.getElementById('lobby-search-submit-btn');
+        if (!submitBtn) return;
+        if (appState.isSearchingRooms) {
+          submitBtn.disabled = true;
+          submitBtn.textContent = '搜尋中...';
+        } else {
+          submitBtn.disabled = false;
+          submitBtn.textContent = '搜尋';
+        }
+      }
+
       function buildRoomSummary(room) {
         if (!room || !room.id) return null;
         const isStudy = room.mode === 'study';
@@ -2874,6 +3200,14 @@
         const blackStr = room.blackName || '';
         const whiteStr = room.whiteName || '';
         const ctrlStr = room.studyControllerName || '';
+        const searchTokens = extractSearchTokensFromTexts([
+          titleStr,
+          room.code || '',
+          hostStr,
+          blackStr,
+          whiteStr,
+          ctrlStr
+        ]);
 
         return {
           id: room.id,
@@ -2918,6 +3252,8 @@
           studyControllerName: ctrlStr,
           studyControllerNameLower: ctrlStr.toLowerCase(),
           lobbyKeepAlive: isUnfinishedMatch ? 1 : null,
+          searchIndexVersion: SEARCH_INDEX_VERSION,
+          searchTokens,
           deleted: !!room.deleted
         };
       }
@@ -2931,7 +3267,9 @@
           lastChatUid: raw.lastChatUid || null,
           lastChatVaultCode: raw.lastChatVaultCode || null,
           readBy: raw.readBy && typeof raw.readBy === 'object' ? raw.readBy : {},
-          activeMembers: raw.activeMembers && typeof raw.activeMembers === 'object' ? raw.activeMembers : {}
+          activeMembers: raw.activeMembers && typeof raw.activeMembers === 'object' ? raw.activeMembers : {},
+          searchIndexVersion: Number(raw.searchIndexVersion) || 0,
+          searchTokens: normalizeArrayFromRtdb(raw.searchTokens)
         };
       }
 
@@ -3012,80 +3350,100 @@
 
       async function syncMissingOrStaleRoomSummaries() {
         if (!useFirebase || !rtdb) return;
-        try {
-          const now = Date.now();
-          const cutoff24h = now - DAY_24_MS;
+        if (activeSummarySyncPromise) return activeSummarySyncPromise;
 
-          // 條件式向 rooms 查詢進行中、等待中與 24 小時內活躍的房間，補齊或校準 room_summaries 索引
-          const [playingSnap, waitingSnap, recentSnap] = await Promise.all([
-            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('playing').once('value'), 7000, 'CONNECTION_TIMEOUT'),
-            withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('waiting').once('value'), 7000, 'CONNECTION_TIMEOUT'),
-            withTimeout(getCloudRef('rooms').orderByChild('lastActivityAt').startAt(cutoff24h).once('value'), 7000, 'CONNECTION_TIMEOUT')
-          ]);
+        activeSummarySyncPromise = (async () => {
+          try {
+            const now = Date.now();
+            const cutoff24h = now - DAY_24_MS;
 
-          const candidateMap = {};
-          [playingSnap.val(), waitingSnap.val(), recentSnap.val()].forEach((bucket) => {
-            if (!bucket || typeof bucket !== 'object') return;
-            Object.values(bucket).forEach((raw) => {
-              if (raw && raw.id && !raw.deleted && !appState.deletedRoomIds.has(raw.id)) {
-                candidateMap[raw.id] = raw;
+            // 條件式向 rooms 查詢進行中（含所有擺盤研究室）、等待中與 24 小時內活躍的房間，補齊或校準 room_summaries 與 room_search_index 索引
+            const [playingSnap, waitingSnap, recentSnap] = await Promise.all([
+              withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('playing').once('value'), 7000, 'CONNECTION_TIMEOUT'),
+              withTimeout(getCloudRef('rooms').orderByChild('status').equalTo('waiting').once('value'), 7000, 'CONNECTION_TIMEOUT'),
+              withTimeout(getCloudRef('rooms').orderByChild('lastActivityAt').startAt(cutoff24h).once('value'), 7000, 'CONNECTION_TIMEOUT')
+            ]);
+
+            const candidateMap = {};
+            [playingSnap.val(), waitingSnap.val(), recentSnap.val()].forEach((bucket) => {
+              if (!bucket || typeof bucket !== 'object') return;
+              Object.values(bucket).forEach((raw) => {
+                if (raw && raw.id && !raw.deleted && !appState.deletedRoomIds.has(raw.id)) {
+                  candidateMap[raw.id] = raw;
+                }
+              });
+            });
+
+            const updates = {};
+            const searchIndexUpdates = {};
+            const newlyIndexedIds = [];
+            let localChanged = false;
+
+            Object.values(candidateMap).forEach((rawDoc) => {
+              const fullRoom = normalizeRoomFromRemote(rawDoc);
+              if (!fullRoom || !fullRoom.id || fullRoom.deleted) return;
+              if (isRoomWaitExpired(fullRoom, now)) return;
+
+              const summary = buildRoomSummary(fullRoom);
+              if (!summary) return;
+
+              const existing =
+                appState.activeMatchSummaries[fullRoom.id] ||
+                appState.recentRoomSummaries[fullRoom.id] ||
+                appState.rooms[fullRoom.id];
+
+              if (existing && existing.readBy) {
+                summary.readBy = { ...existing.readBy, ...(summary.readBy || {}) };
+              }
+
+              const isMissingOrStale =
+                !existing ||
+                (summary.updatedAt || 0) > (existing.updatedAt || 0) ||
+                summary.turn !== existing.turn ||
+                summary.status !== existing.status ||
+                (summary.moveCount || 0) !== (existing.moveCount || 0) ||
+                (summary.lastChatAt || 0) > (existing.lastChatAt || 0) ||
+                !existing.titleLower ||
+                Number(existing.searchIndexVersion) !== SEARCH_INDEX_VERSION ||
+                (summary.blackUid || null) !== (existing.blackUid || null) ||
+                (summary.whiteUid || null) !== (existing.whiteUid || null);
+
+              if (isMissingOrStale) {
+                updates[fullRoom.id] = sanitizeForRtdb(summary);
+                if ((summary.lastActivityAt || 0) >= cutoff24h) {
+                  appState.recentRoomSummaries[fullRoom.id] = summary;
+                }
+                if (summary.lobbyKeepAlive === 1) {
+                  appState.activeMatchSummaries[fullRoom.id] = summary;
+                } else {
+                  delete appState.activeMatchSummaries[fullRoom.id];
+                }
+                localChanged = true;
+              }
+
+              if (!indexedInSessionRoomIds.has(fullRoom.id) && (isMissingOrStale || hasSearchIndexChanged(existing, summary))) {
+                collectRoomSearchIndexPatch(searchIndexUpdates, fullRoom.id, summary, existing || null);
+                newlyIndexedIds.push(fullRoom.id);
               }
             });
-          });
 
-          const updates = {};
-          let localChanged = false;
-
-          Object.values(candidateMap).forEach((rawDoc) => {
-            const fullRoom = normalizeRoomFromRemote(rawDoc);
-            if (!fullRoom || !fullRoom.id || fullRoom.deleted) return;
-            if (isRoomWaitExpired(fullRoom, now)) return;
-
-            const summary = buildRoomSummary(fullRoom);
-            if (!summary) return;
-
-            const existing =
-              appState.activeMatchSummaries[fullRoom.id] ||
-              appState.recentRoomSummaries[fullRoom.id] ||
-              appState.rooms[fullRoom.id];
-
-            if (existing && existing.readBy) {
-              summary.readBy = { ...existing.readBy, ...(summary.readBy || {}) };
+            if (Object.keys(updates).length > 0) {
+              await withTimeout(getCloudRef('room_summaries').update(updates), 8000, 'WRITE_TIMEOUT');
             }
-
-            const isMissingOrStale =
-              !existing ||
-              (summary.updatedAt || 0) > (existing.updatedAt || 0) ||
-              summary.turn !== existing.turn ||
-              summary.status !== existing.status ||
-              (summary.moveCount || 0) !== (existing.moveCount || 0) ||
-              (summary.lastChatAt || 0) > (existing.lastChatAt || 0) ||
-              !existing.titleLower ||
-              (summary.blackUid || null) !== (existing.blackUid || null) ||
-              (summary.whiteUid || null) !== (existing.whiteUid || null);
-
-            if (isMissingOrStale) {
-              updates[fullRoom.id] = sanitizeForRtdb(summary);
-              if ((summary.lastActivityAt || 0) >= cutoff24h) {
-                appState.recentRoomSummaries[fullRoom.id] = summary;
-              }
-              if (summary.lobbyKeepAlive === 1) {
-                appState.activeMatchSummaries[fullRoom.id] = summary;
-              } else {
-                delete appState.activeMatchSummaries[fullRoom.id];
-              }
-              localChanged = true;
+            if (Object.keys(searchIndexUpdates).length > 0) {
+              await applyRoomSearchIndexUpdates(searchIndexUpdates);
+              newlyIndexedIds.forEach((rid) => indexedInSessionRoomIds.add(rid));
             }
-          });
+            if (localChanged) {
+              appState.roomsLoadedFromCloud = true;
+              rebuildMergedLobbyRooms();
+            }
+          } catch (e) {}
+        })().finally(() => {
+          activeSummarySyncPromise = null;
+        });
 
-          if (Object.keys(updates).length > 0) {
-            await withTimeout(getCloudRef('room_summaries').update(updates), 8000, 'WRITE_TIMEOUT');
-          }
-          if (localChanged) {
-            appState.roomsLoadedFromCloud = true;
-            rebuildMergedLobbyRooms();
-          }
-        } catch (e) {}
+        return activeSummarySyncPromise;
       }
 
       function subscribeLobbyRoomSummaries() {
@@ -3135,26 +3493,150 @@
         activeMatchesUnsubscribe = () => activeMatchQuery.off('value', activeMatchHandler);
       }
 
-      // 純伺服端條件索引搜尋（不限 200 筆上限，由 Firebase RTDB 伺服端直接過濾符合條件的房間）
+      // 條件式倒排索引查詢（room_search_index）：依關鍵字拆詞交集，僅精準讀取符合條件的 room_summaries
+      async function queryRoomSummariesBySearchIndex(rawQuery, targetMode = 'all') {
+        if (!useFirebase || !rtdb) return [];
+        const queryTokens = extractQueryTokensForSearch(rawQuery);
+        if (!queryTokens.length) return [];
+
+        const indexRef = getCloudRef('room_search_index');
+        const tokenResults = await Promise.all(
+          queryTokens.map((tok) =>
+            withTimeout(indexRef.child(tok).once('value'), 6500, 'CONNECTION_TIMEOUT')
+              .then((snap) => ({
+                tok,
+                ok: true,
+                map: snap.exists() && typeof snap.val() === 'object' ? snap.val() : {}
+              }))
+              .catch(() => ({ tok, ok: false, map: null }))
+          )
+        );
+
+        const validResults = tokenResults.filter((r) => r.ok);
+        if (!validResults.length) return [];
+
+        // 任一條件 token 在索引中查無任何房間，交集必為空
+        for (const r of validResults) {
+          if (!r.map || Object.keys(r.map).length === 0) return [];
+        }
+
+        // 從候選數最少的 token 開始做交集，速度最快
+        validResults.sort((a, b) => Object.keys(a.map).length - Object.keys(b.map).length);
+        let candidateIds = Object.keys(validResults[0].map).filter((rid) => {
+          const modeVal = validResults[0].map[rid];
+          if (targetMode === 'match' || targetMode === 'study') {
+            return modeVal === targetMode;
+          }
+          return modeVal === 'match' || modeVal === 'study';
+        });
+
+        for (let i = 1; i < validResults.length && candidateIds.length > 0; i++) {
+          const map = validResults[i].map;
+          candidateIds = candidateIds.filter((rid) => {
+            const modeVal = map[rid];
+            if (targetMode === 'match' || targetMode === 'study') {
+              return modeVal === targetMode;
+            }
+            return modeVal === 'match' || modeVal === 'study';
+          });
+        }
+
+        if (!candidateIds.length) return [];
+
+        const summariesRef = getCloudRef('room_summaries');
+        const resolved = [];
+        const idsToFetch = [];
+        const staleCleanupPatch = {};
+
+        for (const rid of candidateIds.slice(0, MAX_SEARCH_CANDIDATE_FETCH)) {
+          if (appState.deletedRoomIds.has(rid)) {
+            queryTokens.forEach((tok) => { staleCleanupPatch[`${tok}/${rid}`] = null; });
+            continue;
+          }
+          const localCached =
+            appState.recentRoomSummaries[rid] ||
+            appState.activeMatchSummaries[rid] ||
+            appState.myMatchRoomSummaries[rid];
+          if (localCached && !localCached.deleted) {
+            resolved.push(localCached);
+          } else {
+            idsToFetch.push(rid);
+          }
+        }
+
+        const BATCH_SIZE = 25;
+        for (let i = 0; i < idsToFetch.length; i += BATCH_SIZE) {
+          const batchIds = idsToFetch.slice(i, i + BATCH_SIZE);
+          const batchDocs = await Promise.all(
+            batchIds.map((rid) =>
+              withTimeout(summariesRef.child(rid).once('value'), 6500, 'CONNECTION_TIMEOUT')
+                .then((snap) => ({ rid, val: snap.exists() ? snap.val() : null }))
+                .catch(() => ({ rid, val: undefined }))
+            )
+          );
+          batchDocs.forEach(({ rid, val }) => {
+            if (val === undefined) return;
+            if (!val || val.deleted) {
+              queryTokens.forEach((tok) => { staleCleanupPatch[`${tok}/${rid}`] = null; });
+              return;
+            }
+            resolved.push(val);
+          });
+        }
+
+        if (Object.keys(staleCleanupPatch).length > 0) {
+          applyRoomSearchIndexUpdates(staleCleanupPatch).catch(() => {});
+        }
+
+        return resolved;
+      }
+
+      // 純伺服端條件索引搜尋（結合 room_search_index 子字串倒排索引 + room_summaries 欄位索引查詢，絕不抓取全部房間）
       async function searchRoomSummariesInCloud(rawQuery) {
         const trimmed = String(rawQuery || '').trim();
         if (!trimmed) {
           appState.searchRoomSummaries = {};
+          appState.isSearchingRooms = false;
+          updateLobbySearchSubmitButtonUI();
           rebuildMergedLobbyRooms();
           return;
         }
-        if (!useFirebase || !rtdb) return;
+        if (!useFirebase || !rtdb) {
+          appState.isSearchingRooms = false;
+          updateLobbySearchSubmitButtonUI();
+          rebuildMergedLobbyRooms();
+          return;
+        }
 
         const extractedKey = extractRoomKeyFromInput(trimmed);
         const qExact = extractedKey || trimmed;
         const qLower = qExact.toLowerCase();
         const queryToken = ++latestLobbySearchToken;
+        const targetMode = appState.lobbyTab === 'match' || appState.lobbyTab === 'study' ? appState.lobbyTab : 'all';
+
+        appState.isSearchingRooms = true;
+        updateLobbySearchSubmitButtonUI();
+        rebuildMergedLobbyRooms();
 
         try {
+          // 若剛啟動時的條件式索引校準仍在執行，稍候其完成，確保既有擺盤研究室皆已寫入倒排索引
+          if (activeSummarySyncPromise) {
+            try {
+              await withTimeout(activeSummarySyncPromise, 4500, 'SYNC_WAIT_TIMEOUT');
+            } catch (e) {}
+            if (queryToken !== latestLobbySearchToken) return;
+          }
+
           const ref = getCloudRef('room_summaries');
           const tasks = [];
 
-          // 1. 完整房間 ID 精準查詢
+          // 1. 條件式倒排索引子字串查詢（支援擺盤研究室／對弈室任意部分名稱、中後段關鍵字與多關鍵字）
+          const tokenQueryInput = (/^https?:\/\//i.test(trimmed) || /^#/.test(trimmed)) ? qExact : trimmed;
+          tasks.push(
+            queryRoomSummariesBySearchIndex(tokenQueryInput, targetMode).catch(() => [])
+          );
+
+          // 2. 完整房間 ID 精準查詢
           if (/^room_/.test(qExact)) {
             tasks.push(
               withTimeout(ref.child(qExact).once('value'), 6500, 'CONNECTION_TIMEOUT')
@@ -3163,7 +3645,7 @@
             );
           }
 
-          // 2. 房號精準查詢
+          // 3. 房號精準查詢
           if (/^\d{4,6}$/.test(qExact)) {
             tasks.push(
               withTimeout(ref.orderByChild('code').equalTo(qExact).once('value'), 6500, 'CONNECTION_TIMEOUT')
@@ -3175,7 +3657,7 @@
             );
           }
 
-          // 3. 伺服端條件索引前綴比對（無 200 筆上限，直接於伺服端過濾房名、房主、黑白方與主講人）
+          // 4. 伺服端欄位索引前綴比對（輔助比對房名、房主、黑白方與主講人）
           const indexedQueries = [
             { field: 'titleLower', term: qLower },
             { field: 'title', term: qExact },
@@ -3209,18 +3691,33 @@
           if (queryToken !== latestLobbySearchToken) return;
 
           const found = {};
+          const lazyIndexPatch = {};
           batches.forEach((arr) => {
             (arr || []).forEach((raw) => {
               const item = normalizeSummaryEntry(raw);
               if (item && item.id && !item.deleted && !appState.deletedRoomIds.has(item.id)) {
                 found[item.id] = item;
+                if (Number(item.searchIndexVersion) !== SEARCH_INDEX_VERSION && !indexedInSessionRoomIds.has(item.id)) {
+                  collectRoomSearchIndexPatch(lazyIndexPatch, item.id, item, null);
+                  indexedInSessionRoomIds.add(item.id);
+                }
               }
             });
           });
 
+          if (Object.keys(lazyIndexPatch).length > 0) {
+            applyRoomSearchIndexUpdates(lazyIndexPatch).catch(() => {});
+          }
+
           appState.searchRoomSummaries = found;
-          rebuildMergedLobbyRooms();
-        } catch (e) {}
+        } catch (e) {
+        } finally {
+          if (queryToken === latestLobbySearchToken) {
+            appState.isSearchingRooms = false;
+            updateLobbySearchSubmitButtonUI();
+            rebuildMergedLobbyRooms();
+          }
+        }
       }
 
       // 條件式查詢目前角色所有未刪除的歷史與進行中對弈房間（不限時間、不混入大廳搜尋結果）
@@ -3259,15 +3756,23 @@
         try {
           const batches = await Promise.all(tasks);
           const nextMine = {};
+          const lazyIndexPatch = {};
           batches.forEach((list) => {
             (list || []).forEach((raw) => {
               const item = normalizeSummaryEntry(raw);
               if (!item || item.mode !== 'match' || item.deleted || appState.deletedRoomIds.has(item.id)) return;
               if (doesSeatMatchMe(item, 'B') || doesSeatMatchMe(item, 'W')) {
                 nextMine[item.id] = item;
+                if (Number(item.searchIndexVersion) !== SEARCH_INDEX_VERSION && !indexedInSessionRoomIds.has(item.id)) {
+                  collectRoomSearchIndexPatch(lazyIndexPatch, item.id, item, null);
+                  indexedInSessionRoomIds.add(item.id);
+                }
               }
             });
           });
+          if (Object.keys(lazyIndexPatch).length > 0) {
+            applyRoomSearchIndexUpdates(lazyIndexPatch).catch(() => {});
+          }
           appState.myMatchRoomSummaries = nextMine;
           updateMyMatchesBadgeAndModal();
         } catch (e) {}
@@ -3739,7 +4244,11 @@
           updateFirebaseStatusUI('connected');
           await syncMissingOrStaleRoomSummaries();
           await fetchMyMatchRoomsFromCloud();
-          rebuildMergedLobbyRooms();
+          if (appState.searchQuery.trim()) {
+            await searchRoomSummariesInCloud(appState.searchQuery);
+          } else {
+            rebuildMergedLobbyRooms();
+          }
 
           if (showFeedback) {
             showToast(`✅ 已從 Firebase 條件同步最新房間（共 ${Object.keys(appState.rooms).length} 間）`);
@@ -3773,6 +4282,7 @@
         if (bumpActivity) {
           state.lastActivityAt = now;
         }
+        const prevSummary = appState.rooms[state.id] || null;
         const clean = serializeRoomForStorage(state);
         const summary = buildRoomSummary(clean);
         if (summary) {
@@ -3802,6 +4312,9 @@
         });
         if (summary) {
           cloudSetDoc('room_summaries', state.id, summary).catch(() => {});
+          if (hasSearchIndexChanged(prevSummary, summary)) {
+            syncRoomSearchIndexEntry(state.id, summary, prevSummary);
+          }
         }
       }
 
@@ -3851,9 +4364,13 @@
               prevSummary.turn !== incomingSummary.turn ||
               prevSummary.status !== incomingSummary.status ||
               (prevSummary.moveCount || 0) !== (incomingSummary.moveCount || 0) ||
-              (incomingSummary.lastChatAt || 0) > (prevSummary.lastChatAt || 0))
+              (incomingSummary.lastChatAt || 0) > (prevSummary.lastChatAt || 0) ||
+              hasSearchIndexChanged(prevSummary, incomingSummary))
           ) {
             cloudSetDoc('room_summaries', state.id, incomingSummary).catch(() => {});
+            if (hasSearchIndexChanged(prevSummary, incomingSummary)) {
+              syncRoomSearchIndexEntry(state.id, incomingSummary, prevSummary);
+            }
           }
         }
 
@@ -4137,6 +4654,7 @@
             if (summary) {
               appState.rooms[matchedRoom.id] = summary;
               cloudSetDoc('room_summaries', matchedRoom.id, summary).catch(() => {});
+              syncRoomSearchIndexEntry(matchedRoom.id, summary);
             }
             appState.pendingAutoJoinRoom = '';
             await enterRoom(matchedRoom.id, matchedRoom);
@@ -4438,9 +4956,8 @@
           if (!q) {
             return !isStale;
           }
-          // 僅比對房名、房號與相關棋友暱稱（不對隨機 room_ ID 做子字串誤判）
-          const hay = `${r.title || ''} ${r.code || ''} ${r.hostName || ''} ${r.blackName || ''} ${r.whiteName || ''} ${r.studyControllerName || ''}`.toLowerCase();
-          return hay.includes(q) || (extractedKey && String(r.id || '').toLowerCase() === extractedKey.toLowerCase());
+          // 僅比對房名、房號與相關棋友暱稱（支援部分名稱、全形／大小寫正規化與空白多關鍵字）
+          return doesRoomMatchSearchQuery(r, rawQ, extractedKey);
         });
 
         // 等待對局的房間優先置頂排列
@@ -4463,6 +4980,8 @@
 
         if (!appState.roomsLoadedFromCloud && useFirebase) {
           label.textContent = '正在從 Firebase 載入房間...';
+        } else if (q && appState.isSearchingRooms) {
+          label.textContent = `🔍 正在條件搜尋「${rawQ}」...`;
         } else {
           label.textContent = q
             ? `條件搜尋結果：共 ${list.length} 間雲端房間`
@@ -4472,7 +4991,11 @@
         if (!list.length) {
           grid.innerHTML = `
             <div class="col-span-full p-8 text-center rounded-2xl bg-white border border-dashed border-stone-300 text-stone-500 text-xs sm:text-sm">
-              ${q ? '找不到符合條件的雲端房間，若是房號或房間連結可點擊右側「立即進房 →」嘗試連線！' : 'Firebase 雲端目前尚無活躍房間，點擊右上角「＋ 建立房間」立即在雲端開局！'}
+              ${q
+                ? (appState.isSearchingRooms
+                  ? '🔍 正在透過條件索引查詢符合的雲端房間...'
+                  : '找不到符合條件的雲端房間，若是房號或房間連結可點擊右側「立即進房 →」嘗試連線！')
+                : 'Firebase 雲端目前尚無活躍房間，點擊右上角「＋ 建立房間」立即在雲端開局！'}
             </div>`;
           return;
         }
@@ -4755,6 +5278,7 @@
             pendingRequest: null,
             result: null,
             statsRecorded: false,
+            matchRound: 1,
             studyControllerUid: isStudy ? myUid : null,
             studyControllerVaultCode: isStudy ? myVault : null,
             studyControllerName: isStudy ? myName : '',
@@ -4775,7 +5299,8 @@
           const summary = buildRoomSummary(newRoom);
           await Promise.all([
             cloudSetDoc('rooms', roomId, cloudDoc),
-            summary ? cloudSetDoc('room_summaries', roomId, summary) : Promise.resolve()
+            summary ? cloudSetDoc('room_summaries', roomId, summary) : Promise.resolve(),
+            summary ? syncRoomSearchIndexEntry(roomId, summary) : Promise.resolve()
           ]);
 
           if (summary) {
@@ -4831,6 +5356,7 @@
           try {
             const remoteDoc = await cloudGetDoc('rooms', roomId);
             if (!remoteDoc || remoteDoc.deleted) {
+              const prevSummary = appState.rooms[roomId] || appState.searchRoomSummaries[roomId] || appState.myMatchRoomSummaries[roomId] || null;
               appState.deletedRoomIds.add(roomId);
               delete appState.rooms[roomId];
               delete appState.recentRoomSummaries[roomId];
@@ -4838,6 +5364,7 @@
               delete appState.searchRoomSummaries[roomId];
               delete appState.myMatchRoomSummaries[roomId];
               cloudDeleteDoc('room_summaries', roomId).catch(() => {});
+              syncRoomSearchIndexEntry(roomId, null, prevSummary);
               renderLobbyRooms();
               showToast('找不到該房間或房間已被刪除');
               return;
@@ -5038,7 +5565,8 @@
           await Promise.all([
             cloudDeleteDoc('rooms', roomId),
             cloudDeleteDoc('room_summaries', roomId),
-            cloudDeleteDoc('room_messages', roomId).catch(() => {})
+            cloudDeleteDoc('room_messages', roomId).catch(() => {}),
+            syncRoomSearchIndexEntry(roomId, null, target)
           ]);
 
           appState.deletedRoomIds.add(roomId);
@@ -5075,6 +5603,7 @@
           cloudDeleteDoc('rooms', roomId).catch(() => {});
           cloudDeleteDoc('room_summaries', roomId).catch(() => {});
           cloudDeleteDoc('room_messages', roomId).catch(() => {});
+          syncRoomSearchIndexEntry(roomId, null, room);
         }
 
         if (state && state.id === roomId) {
@@ -5802,9 +6331,11 @@
             }
             const updated = normalizeRoomFromRemote(res.snapshot.val());
             if (!updated) return;
+            const prevSummary = appState.rooms[updated.id] || null;
             const summary = buildRoomSummary(updated);
             if (summary) {
               cloudSetDoc('room_summaries', updated.id, summary).catch(() => {});
+              syncRoomSearchIndexEntry(updated.id, summary, prevSummary);
             }
             appState.spectatorLocalMatch = null;
             syncVaultProfileToCloud(vault, uid, name);
@@ -6173,6 +6704,7 @@
         state.turn = 'B';
         state.result = null;
         state.statsRecorded = false;
+        state.matchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1)) + 1;
         state.pendingRequest = null;
         state.status = state.blackUid && state.whiteUid ? 'playing' : 'waiting';
         if (state.status === 'waiting' && (Number(state.waitTimeoutSeconds) || 0) > 0) {
@@ -7644,7 +8176,8 @@
           const summary = buildRoomSummary(studyRoom);
           await Promise.all([
             cloudSetDoc('rooms', roomId, serializeRoomForFirestore(studyRoom)),
-            summary ? cloudSetDoc('room_summaries', roomId, summary) : Promise.resolve()
+            summary ? cloudSetDoc('room_summaries', roomId, summary) : Promise.resolve(),
+            summary ? syncRoomSearchIndexEntry(roomId, summary) : Promise.resolve()
           ]);
           if (summary) {
             appState.rooms[roomId] = summary;
@@ -8867,43 +9400,71 @@
               loadVaultRecordsForCode(getMyVaultCode());
             } else {
               renderLobbyRooms();
+              if (appState.searchQuery.trim()) {
+                searchRoomSummariesInCloud(appState.searchQuery);
+              }
             }
           });
         });
 
+        const searchForm = document.getElementById('lobby-search-form');
         const searchInp = document.getElementById('lobby-search-input');
         const clearSearchBtn = document.getElementById('clear-search-btn');
         const quickEnterBtn = document.getElementById('quick-enter-by-query-btn');
-        searchInp?.addEventListener('input', () => {
-          appState.searchQuery = searchInp.value;
-          const hasVal = !!searchInp.value.trim();
-          clearSearchBtn?.classList.toggle('hidden', !hasVal);
-          const extracted = extractRoomKeyFromInput(searchInp.value);
-          const looksLikeRoomTarget = /^https?:\/\//i.test(searchInp.value.trim()) || /^#?\d{6}$/.test(searchInp.value.trim()) || /^room_/.test(extracted);
+
+        const clearLobbySearchState = () => {
+          appState.searchQuery = '';
+          appState.searchRoomSummaries = {};
+          appState.isSearchingRooms = false;
+          latestLobbySearchToken++;
+          if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
+          updateLobbySearchSubmitButtonUI();
+          clearSearchBtn?.classList.add('hidden');
+          quickEnterBtn?.classList.add('hidden');
+          if (appState.lobbyTab === 'records') renderLobbyRecords();
+          else rebuildMergedLobbyRooms();
+        };
+
+        const submitLobbySearch = async () => {
+          if (!searchInp) return;
+          const rawVal = searchInp.value.trim();
+          if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
+          if (!rawVal) {
+            clearLobbySearchState();
+            return;
+          }
+          clearSearchBtn?.classList.remove('hidden');
+          const extracted = extractRoomKeyFromInput(rawVal);
+          const looksLikeRoomTarget = /^https?:\/\//i.test(rawVal) || /^#?\d{6}$/.test(rawVal) || /^room_/.test(extracted);
           quickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
+
+          appState.searchQuery = rawVal;
           if (appState.lobbyTab === 'records') {
             renderLobbyRecords();
-          } else {
-            rebuildMergedLobbyRooms();
-            if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
-            if (hasVal) {
-              searchCloudDebounceTimer = setTimeout(() => {
-                searchRoomSummariesInCloud(searchInp.value);
-              }, 300);
-            } else {
-              appState.searchRoomSummaries = {};
-            }
+            return;
+          }
+          await searchRoomSummariesInCloud(rawVal);
+        };
+
+        searchInp?.addEventListener('input', () => {
+          const rawVal = searchInp.value;
+          const hasVal = !!rawVal.trim();
+          clearSearchBtn?.classList.toggle('hidden', !hasVal);
+          const extracted = extractRoomKeyFromInput(rawVal);
+          const looksLikeRoomTarget = /^https?:\/\//i.test(rawVal.trim()) || /^#?\d{6}$/.test(rawVal.trim()) || /^room_/.test(extracted);
+          quickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
+          if (!hasVal) {
+            clearLobbySearchState();
+            return;
+          }
+          if (appState.lobbyTab === 'records') {
+            appState.searchQuery = rawVal;
+            renderLobbyRecords();
           }
         });
-        searchInp?.addEventListener('keydown', async (e) => {
-          if (e.key === 'Enter') {
-            const key = extractRoomKeyFromInput(searchInp.value);
-            if (/^https?:\/\//i.test(searchInp.value.trim()) || /^#?\d{6}$/.test(searchInp.value.trim()) || /^room_/.test(key)) {
-              e.preventDefault();
-              const joined = await fetchAndJoinRemoteRoomByParam(searchInp.value);
-              if (!joined) showToast(`找不到房間 #${key}，請確認房號或連結是否正確`);
-            }
-          }
+        searchForm?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await submitLobbySearch();
         });
         quickEnterBtn?.addEventListener('click', async () => {
           if (!searchInp) return;
@@ -8913,14 +9474,7 @@
         });
         clearSearchBtn?.addEventListener('click', () => {
           if (searchInp) searchInp.value = '';
-          appState.searchQuery = '';
-          appState.searchRoomSummaries = {};
-          latestLobbySearchToken++;
-          if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
-          clearSearchBtn.classList.add('hidden');
-          quickEnterBtn?.classList.add('hidden');
-          if (appState.lobbyTab === 'records') renderLobbyRecords();
-          else rebuildMergedLobbyRooms();
+          clearLobbySearchState();
         });
 
         document.getElementById('lobby-rooms-grid')?.addEventListener('click', async (e) => {
