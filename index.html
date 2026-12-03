@@ -3929,12 +3929,7 @@
 
         if (copy.studyBranches && typeof copy.studyBranches === 'object') {
           Object.values(copy.studyBranches).forEach((br) => {
-            if (br && typeof br === 'object') {
-              br.moves = normalizeArrayFromRtdb(br.moves);
-              br.setupStones = normalizeArrayFromRtdb(br.setupStones);
-              br.cursor = Number(br.cursor) || 0;
-              br.rezeroOffset = Number(br.rezeroOffset) || 0;
-            }
+            normalizeStudyBranch(br);
           });
         }
         return copy;
@@ -6100,28 +6095,28 @@
             updateAllRoomUI();
             showBoardFloatingBubble(`${actionTag}：已同步切換至「${br.name} · 第 ${br.cursor} 手」`);
           } else if (msg.snapshotBranch) {
-            const snap = JSON.parse(JSON.stringify(msg.snapshotBranch));
+            const snap = normalizeStudyBranch(JSON.parse(JSON.stringify(msg.snapshotBranch)));
             snap.cursor = Math.max(0, Math.min(snap.moves.length, targetCursor));
             state.studyBranches[snap.id] = snap;
             state.activeBranchId = snap.id;
             rebuildStudyBoardAtCursor(snap);
             persistCurrentRoomAndSync(true);
             updateAllRoomUI();
-            showBoardFloatingBubble(`${actionTag}：已還原「${snap.name} · 第 ${snap.cursor} 手」`);
+            showBoardFloatingBubble(`${actionTag}：已還原「${snap.name} · 第 ${countPlayMoves(snap.moves, snap.cursor)} 手」`);
           }
           return;
         }
 
         if (targetBranchId && state.studyBranches && state.studyBranches[targetBranchId]) {
-          const base = JSON.parse(JSON.stringify(state.studyBranches[targetBranchId]));
+          const base = normalizeStudyBranch(JSON.parse(JSON.stringify(state.studyBranches[targetBranchId])));
           base.cursor = Math.max(0, Math.min(base.moves.length, targetCursor));
           activateSpectatorLocalStudy(base.id, base.cursor);
-          showBoardFloatingBubble(`${actionTag}：本端已跳轉至「${base.name} · 第 ${base.cursor} 手」`);
+          showBoardFloatingBubble(`${actionTag}：本端已跳轉至「${base.name} · 第 ${countPlayMoves(base.moves, base.cursor)} 手」`);
         } else if (msg.snapshotBranch) {
-          const snap = JSON.parse(JSON.stringify(msg.snapshotBranch));
+          const snap = normalizeStudyBranch(JSON.parse(JSON.stringify(msg.snapshotBranch)));
           snap.cursor = Math.max(0, Math.min(snap.moves.length, targetCursor));
           activateSpectatorLocalStudy(snap.id, snap.cursor, snap);
-          showBoardFloatingBubble(`${actionTag}：本端已還原「${snap.name} · 第 ${snap.cursor} 手」`);
+          showBoardFloatingBubble(`${actionTag}：本端已還原「${snap.name} · 第 ${countPlayMoves(snap.moves, snap.cursor)} 手」`);
         }
       }
 
@@ -7250,6 +7245,85 @@
       }
 
       // ==================== 9. 擺盤研究室（單人主講權離開不自動放棄＋多線程變化圖＋觀眾本端推演） ====================
+      // 判斷步驟是否為無手數的「中盤擺子節點」（對應 SGF AB/AW/AE/PL）
+      function isSetupStep(step) {
+        return !!(step && step.type === 'setup');
+      }
+
+      // 正規化單一變化圖物件（修補 Firebase RTDB 省略空陣列的特性，向下相容舊資料）
+      function normalizeStudyBranch(br) {
+        if (!br || typeof br !== 'object') return br;
+        br.moves = normalizeArrayFromRtdb(br.moves).map((step) => {
+          if (isSetupStep(step)) {
+            const normalized = {
+              type: 'setup',
+              addB: normalizeArrayFromRtdb(step.addB),
+              addW: normalizeArrayFromRtdb(step.addW),
+              addE: normalizeArrayFromRtdb(step.addE)
+            };
+            if (step.nextTurn === 'B' || step.nextTurn === 'W') {
+              normalized.nextTurn = step.nextTurn;
+            }
+            return normalized;
+          }
+          return step;
+        });
+        br.setupStones = normalizeArrayFromRtdb(br.setupStones);
+        br.cursor = Math.max(0, Math.min(br.moves.length, Number(br.cursor) || 0));
+        br.rezeroOffset = Number(br.rezeroOffset) || 0;
+        if (br.initialTurn !== 'B' && br.initialTurn !== 'W') {
+          br.initialTurn = 'B';
+        }
+        return br;
+      }
+
+      // 統計步驟序列中的實際落子數（排除無手數的擺子節點）
+      function countPlayMoves(moves, limit = null) {
+        if (!Array.isArray(moves)) return 0;
+        const end = limit === null || limit === undefined ? moves.length : Math.max(0, Math.min(limit, moves.length));
+        let count = 0;
+        for (let i = 0; i < end; i++) {
+          if (moves[i] && !isSetupStep(moves[i])) count++;
+        }
+        return count;
+      }
+
+      // 依步驟序列計算各座標的顯示手數（擺子節點不計手數，且覆寫／移除座標時清除舊手數）
+      function computeMoveNumberMap(movesList, rezeroOffset = 0) {
+        const moveNumMap = new Map();
+        const offset = Math.max(0, Number(rezeroOffset) || 0);
+        let moveSeq = 0;
+        (movesList || []).forEach((step, idx) => {
+          if (!step) return;
+          if (isSetupStep(step)) {
+            for (const p of step.addE || []) moveNumMap.delete(`${p.x},${p.y}`);
+            for (const p of step.addB || []) moveNumMap.delete(`${p.x},${p.y}`);
+            for (const p of step.addW || []) moveNumMap.delete(`${p.x},${p.y}`);
+            return;
+          }
+          if (idx < offset) {
+            if (!step.pass && step.x >= 0 && step.y >= 0) {
+              moveNumMap.delete(`${step.x},${step.y}`);
+            }
+            return;
+          }
+          if (Number.isInteger(step.setMoveNum) && step.setMoveNum >= 1) {
+            moveSeq = step.setMoveNum;
+          } else {
+            moveSeq += 1;
+          }
+          if (!step.pass && step.x >= 0 && step.y >= 0) {
+            moveNumMap.set(`${step.x},${step.y}`, moveSeq);
+          }
+        });
+        return moveNumMap;
+      }
+
+      // 深拷貝指定前綴的步驟序列，避免新分支與舊分支共用擺子物件參考
+      function cloneBranchStepsPrefix(moves, endIndex) {
+        return JSON.parse(JSON.stringify((moves || []).slice(0, endIndex)));
+      }
+
       function ensureStudyBranchesInitialized(shouldPersist = false) {
         if (!state || state.mode !== 'study') return;
         if (!state.studyBranches || typeof state.studyBranches !== 'object' || !Object.keys(state.studyBranches).length) {
@@ -7262,7 +7336,8 @@
               moves: Array.isArray(state.moves) ? state.moves.slice() : [],
               cursor: Array.isArray(state.moves) ? state.moves.length : 0,
               rezeroOffset: 0,
-              setupStones: []
+              setupStones: [],
+              initialTurn: 'B'
             }
           };
           if (shouldPersist) persistCurrentRoomAndSync(false);
@@ -7365,19 +7440,43 @@
       }
 
       // 根據指定分支與路數計算盤面快照（支援大廳尚未進入房間時傳入 boardSizeOverride）
-      function computeStudyBoardSnapshot(branch, boardSizeOverride = null) {
+      function computeStudyBoardSnapshot(branch, boardSizeOverride = null, limitOverride = null) {
         const size = boardSizeOverride || (state && state.boardSize) || 19;
         let board = createEmptyBoard(size);
         for (const s of branch.setupStones || []) {
-          if (s.x >= 0 && s.y >= 0 && s.x < size && s.y < size) {
+          if (s && s.x >= 0 && s.y >= 0 && s.x < size && s.y < size) {
             board[s.y][s.x] = s.color === 'B' ? 1 : 2;
           }
         }
-        const limit = Math.min(branch.cursor ?? branch.moves.length, branch.moves.length);
+        const totalMoves = Array.isArray(branch.moves) ? branch.moves.length : 0;
+        const rawLimit = limitOverride !== null && limitOverride !== undefined
+          ? limitOverride
+          : (branch.cursor ?? totalMoves);
+        const limit = Math.max(0, Math.min(rawLimit, totalMoves));
         let prevHash = '';
+        let turn = branch.initialTurn === 'W' ? 'W' : 'B';
+
         for (let i = 0; i < limit; i++) {
           const m = branch.moves[i];
-          if (!m || m.pass || m.x < 0) continue;
+          if (!m) continue;
+          if (isSetupStep(m)) {
+            for (const p of m.addE || []) {
+              if (p.x >= 0 && p.y >= 0 && p.x < size && p.y < size) board[p.y][p.x] = 0;
+            }
+            for (const p of m.addB || []) {
+              if (p.x >= 0 && p.y >= 0 && p.x < size && p.y < size) board[p.y][p.x] = 1;
+            }
+            for (const p of m.addW || []) {
+              if (p.x >= 0 && p.y >= 0 && p.x < size && p.y < size) board[p.y][p.x] = 2;
+            }
+            if (m.nextTurn === 'B' || m.nextTurn === 'W') {
+              turn = m.nextTurn;
+            }
+            prevHash = '';
+            continue;
+          }
+          turn = m.color === 'B' ? 'W' : 'B';
+          if (m.pass || m.x < 0) continue;
           const cNum = m.color === 'B' ? 1 : 2;
           const res = tryApplyMoveOnBoard(board, m.x, m.y, cNum, '');
           if (res.ok) {
@@ -7387,9 +7486,7 @@
             board[m.y][m.x] = cNum;
           }
         }
-        const slicedMoves = branch.moves.slice(0, limit);
-        const lastMove = slicedMoves[slicedMoves.length - 1];
-        const turn = lastMove ? (lastMove.color === 'B' ? 'W' : 'B') : 'B';
+        const slicedMoves = (branch.moves || []).slice(0, limit);
         return { board, previousBoardHash: prevHash, moves: slicedMoves, turn };
       }
 
@@ -7446,34 +7543,73 @@
           return;
         }
 
-        const branch = getActiveStudyBranch();
+        let branch = getActiveStudyBranch();
         if (appState.studyToolMode === 'setup') {
           const targetColor = appState.studySetupColor;
-          const activeMoves = (branch.moves || []).slice(0, branch.cursor);
-          const hasMoveAtPt = activeMoves.some((m) => !m.pass && m.x === x && m.y === y);
-          if (hasMoveAtPt) {
-            const snap = computeStudyBoardSnapshot(branch);
-            const nextSetup = [];
-            for (let sy = 0; sy < snap.board.length; sy++) {
-              for (let sx = 0; sx < snap.board.length; sx++) {
-                const v = snap.board[sy][sx];
-                if (v === 1 || v === 2) {
-                  nextSetup.push({ x: sx, y: sy, color: v === 1 ? 'B' : 'W' });
-                }
-              }
+          // 若游標停在歷史中段，自動建立新變化圖以避免覆蓋原分支後續棋譜
+          if (branch.cursor < branch.moves.length) {
+            const baseStep = branch.cursor;
+            const playStepNum = countPlayMoves(branch.moves, baseStep);
+            const newId = generateId('branch');
+            const count = Object.keys(state.studyBranches).length + 1;
+            const newBranch = {
+              id: newId,
+              name: `變化圖 ${count} (第${playStepNum}手)`,
+              moves: cloneBranchStepsPrefix(branch.moves, baseStep),
+              cursor: baseStep,
+              rezeroOffset: Math.min(branch.rezeroOffset || 0, baseStep),
+              setupStones: JSON.parse(JSON.stringify(branch.setupStones || [])),
+              initialTurn: branch.initialTurn || 'B'
+            };
+            state.studyBranches[newId] = newBranch;
+            state.activeBranchId = newId;
+            branch = newBranch;
+            showToast(`已從第 ${playStepNum} 手建立「${newBranch.name}」進行擺子`);
+          }
+
+          if (branch.cursor === 0) {
+            // 開局擺子直接存入 setupStones（對應 SGF 根節點 AB/AW）
+            branch.setupStones = (branch.setupStones || []).filter((s) => !(s.x === x && s.y === y));
+            if (targetColor === 'B' || targetColor === 'W') {
+              branch.setupStones.push({ x, y, color: targetColor });
+              playStoneSound();
             }
-            branch.setupStones = nextSetup;
-            branch.moves = [];
-            branch.cursor = 0;
-            branch.rezeroOffset = 0;
           } else {
-            branch.moves = activeMoves;
+            // 中盤擺子：以無手數的 setup 節點附加（連續擺子會自動合併進同一個節點），不破壞先前手數
+            const lastIdx = branch.moves.length - 1;
+            const reuseLastSetup = lastIdx >= 0 && isSetupStep(branch.moves[lastIdx]);
+            const setupNode = reuseLastSetup
+              ? branch.moves[lastIdx]
+              : { type: 'setup', addB: [], addW: [], addE: [] };
+            if (!reuseLastSetup) {
+              branch.moves.push(setupNode);
+              branch.cursor = branch.moves.length;
+            }
+            const baseLimit = branch.moves.length - 1;
+            const baseSnap = computeStudyBoardSnapshot(branch, null, baseLimit);
+            const baseVal = baseSnap.board[y] ? baseSnap.board[y][x] : 0;
+            const targetVal = targetColor === 'B' ? 1 : targetColor === 'W' ? 2 : 0;
+
+            setupNode.addB = (setupNode.addB || []).filter((p) => !(p.x === x && p.y === y));
+            setupNode.addW = (setupNode.addW || []).filter((p) => !(p.x === x && p.y === y));
+            setupNode.addE = (setupNode.addE || []).filter((p) => !(p.x === x && p.y === y));
+
+            if (targetVal !== baseVal) {
+              if (targetVal === 1) setupNode.addB.push({ x, y });
+              else if (targetVal === 2) setupNode.addW.push({ x, y });
+              else setupNode.addE.push({ x, y });
+            }
+            if (targetColor === 'B' || targetColor === 'W') {
+              playStoneSound();
+            }
+
+            // 若合併後擺子節點已無任何變動（例如誤擺後立刻擦除），自動收合移除
+            if (!setupNode.addB.length && !setupNode.addW.length && !setupNode.addE.length && !setupNode.nextTurn) {
+              branch.moves.pop();
+              branch.cursor = branch.moves.length;
+            }
           }
-          branch.setupStones = (branch.setupStones || []).filter((s) => !(s.x === x && s.y === y));
-          if (targetColor === 'B' || targetColor === 'W') {
-            branch.setupStones.push({ x, y, color: targetColor });
-            playStoneSound();
-          }
+
           rebuildStudyBoardAtCursor(branch);
           persistCurrentRoomAndSync(true);
           updateAllRoomUI();
@@ -7491,15 +7627,17 @@
 
         if (branch.cursor < branch.moves.length) {
           const baseStep = branch.cursor;
+          const playStepNum = countPlayMoves(branch.moves, baseStep);
           const newId = generateId('branch');
           const count = Object.keys(state.studyBranches).length + 1;
           const newBranch = {
             id: newId,
-            name: `變化圖 ${count} (第${baseStep}手)`,
-            moves: branch.moves.slice(0, baseStep),
+            name: `變化圖 ${count} (第${playStepNum}手)`,
+            moves: cloneBranchStepsPrefix(branch.moves, baseStep),
             cursor: baseStep,
-            rezeroOffset: branch.rezeroOffset || 0,
-            setupStones: JSON.parse(JSON.stringify(branch.setupStones || []))
+            rezeroOffset: Math.min(branch.rezeroOffset || 0, baseStep),
+            setupStones: JSON.parse(JSON.stringify(branch.setupStones || [])),
+            initialTurn: branch.initialTurn || 'B'
           };
           newBranch.moves.push({
             color: nextColor,
@@ -7511,7 +7649,7 @@
           state.studyBranches[newId] = newBranch;
           state.activeBranchId = newId;
           rebuildStudyBoardAtCursor(newBranch);
-          showToast(`已從第 ${baseStep} 手建立「${newBranch.name}」`);
+          showToast(`已從第 ${playStepNum} 手建立「${newBranch.name}」`);
         } else {
           branch.moves.push({
             color: nextColor,
@@ -7544,16 +7682,18 @@
 
         if (!br.isLocalOnly || br.cursor < br.moves.length) {
           const baseStep = br.cursor;
+          const playStepNum = countPlayMoves(br.moves, baseStep);
           const newId = generateId('spec_branch');
           const localCount = Object.values(loc.branches).filter((b) => b.isLocalOnly).length + 1;
           const newLocalBr = {
             id: newId,
-            name: `👁️ 本端變化 ${localCount} (第${baseStep}手)`,
+            name: `👁️ 本端變化 ${localCount} (第${playStepNum}手)`,
             isLocalOnly: true,
-            moves: br.moves.slice(0, baseStep),
+            moves: cloneBranchStepsPrefix(br.moves, baseStep),
             cursor: baseStep,
-            rezeroOffset: br.rezeroOffset || 0,
-            setupStones: JSON.parse(JSON.stringify(br.setupStones || []))
+            rezeroOffset: Math.min(br.rezeroOffset || 0, baseStep),
+            setupStones: JSON.parse(JSON.stringify(br.setupStones || [])),
+            initialTurn: br.initialTurn || 'B'
           };
           loc.branches[newId] = newLocalBr;
           loc.activeBranchId = newId;
@@ -7584,10 +7724,11 @@
           id: newId,
           name: `👁️ 本端變化 ${localCount}`,
           isLocalOnly: true,
-          moves: cur.moves.slice(0, cur.cursor),
+          moves: cloneBranchStepsPrefix(cur.moves, cur.cursor),
           cursor: cur.cursor,
-          rezeroOffset: cur.rezeroOffset || 0,
-          setupStones: JSON.parse(JSON.stringify(cur.setupStones || []))
+          rezeroOffset: Math.min(cur.rezeroOffset || 0, cur.cursor),
+          setupStones: JSON.parse(JSON.stringify(cur.setupStones || [])),
+          initialTurn: cur.initialTurn || 'B'
         };
         loc.activeBranchId = newId;
         updateAllRoomUI();
@@ -7668,9 +7809,15 @@
         }
         const branch = getActiveStudyBranch();
         branch.rezeroOffset = branch.cursor;
+        // 清除當前游標之後既有的 MN 標記，確保從下一手落子穩定由 1 重新編號
+        for (let i = branch.cursor; i < (branch.moves || []).length; i++) {
+          if (branch.moves[i] && branch.moves[i].setMoveNum !== undefined) {
+            delete branch.moves[i].setMoveNum;
+          }
+        }
         persistCurrentRoomAndSync(true);
         updateAllRoomUI();
-        showToast(`已將第 ${branch.cursor} 手設為起始點，後續落子將從第 1 手重新編號`);
+        showToast(`已將第 ${countPlayMoves(branch.moves, branch.cursor)} 手設為起始點，後續落子將從第 1 手重新編號`);
       }
 
       function createNewStudyBranch() {
@@ -7685,10 +7832,11 @@
         const newBranch = {
           id: newId,
           name: `變化圖 ${idx}`,
-          moves: cur.moves.slice(0, cur.cursor),
+          moves: cloneBranchStepsPrefix(cur.moves, cur.cursor),
           cursor: cur.cursor,
-          rezeroOffset: cur.rezeroOffset || 0,
-          setupStones: JSON.parse(JSON.stringify(cur.setupStones || []))
+          rezeroOffset: Math.min(cur.rezeroOffset || 0, cur.cursor),
+          setupStones: JSON.parse(JSON.stringify(cur.setupStones || [])),
+          initialTurn: cur.initialTurn || 'B'
         };
         state.studyBranches[newId] = newBranch;
         state.activeBranchId = newId;
@@ -7785,6 +7933,7 @@
           branch.cursor = 0;
           branch.rezeroOffset = 0;
           branch.setupStones = [];
+          branch.initialTurn = 'B';
           rebuildStudyBoardAtCursor(branch);
           persistCurrentRoomAndSync(true);
           updateAllRoomUI();
@@ -7797,139 +7946,559 @@
         return String.fromCharCode(97 + x) + String.fromCharCode(97 + y);
       }
 
-      function fromSgfCoord(str) {
+      function fromSgfCoord(str, boardSize = 19) {
         if (!str || str.length < 2) return { x: -1, y: -1 };
         const x = str.charCodeAt(0) - 97;
         const y = str.charCodeAt(1) - 97;
-        if (x < 0 || y < 0 || x >= 19 || y >= 19) return { x: -1, y: -1 };
+        const maxSize = Math.min(19, Math.max(9, Number(boardSize) || 19));
+        if (x < 0 || y < 0 || x >= maxSize || y >= maxSize) return { x: -1, y: -1 };
         return { x, y };
       }
 
-      function buildSgfFromCurrentRoom() {
-        if (!state) return '(;GM[1]FF[4]SZ[19])';
-        const size = state.boardSize || 19;
-        const dateStr = new Date().toISOString().slice(0, 10);
-        const pb = state.blackName || state.studyControllerName || '黑方';
-        const pw = state.whiteName || '白方';
-        const re = state.result ? (state.result.winner === 'B' ? 'B+R' : 'W+R') : '';
-        let header = `(;GM[1]FF[4]CA[UTF-8]SZ[${size}]DT[${dateStr}]PB[${pb}]PW[${pw}]`;
-        if (re) header += `RE[${re}]`;
-
-        if (state.mode === 'study') {
-          const renderInfo = getStudyRenderState();
-          const branches = Object.values(renderInfo.branchesMap);
-          const active = renderInfo.branch;
-          const ordered = [active, ...branches.filter((b) => b.id !== active.id)];
-          if (ordered.length === 1) {
-            return header + serializeBranchNodes(ordered[0]) + ')';
-          }
-          const subTrees = ordered.map((b) => `(${serializeBranchNodes(b)})`).join('');
-          return header + subTrees + ')';
-        } else {
-          if (appState.spectatorLocalMatch) {
-            const loc = appState.spectatorLocalMatch;
-            const active = loc.branches[loc.activeBranchId] || loc.branches.live_main;
-            const all = Object.values(loc.branches);
-            const ordered = [active, ...all.filter((b) => b.id !== active.id)];
-            if (ordered.length > 1) {
-              const subTrees = ordered.map((b) => `(${serializeBranchNodes(b)})`).join('');
-              return header + subTrees + ')';
-            }
-            return header + serializeBranchNodes(active) + ')';
-          }
-          const movesStr = (state.moves || []).map((m) => `;${m.color}[${toSgfCoord(m.x, m.y)}]`).join('');
-          return header + movesStr + ')';
-        }
+      // 依 SGF FF[4] 規範跳脫文字屬性中的反斜線與右中括號
+      function escapeSgfText(str) {
+        return String(str || '').replace(/\\/g, '\\\\').replace(/\]/g, '\\]');
       }
 
-      function serializeBranchNodes(branch) {
+      // 依 SGF FF[4] 規範還原跳脫字元與軟換行
+      function unescapeSgfText(str) {
+        return String(str || '')
+          .replace(/\\\r\n/g, '')
+          .replace(/\\\n/g, '')
+          .replace(/\\(.)/g, '$1');
+      }
+
+      // 將點位清單去重並依 SGF 座標排序，確保相同擺子集合能正確合併為共用前綴
+      function dedupeSortedSgfCoords(points, boardSize = 19) {
+        const set = new Set();
+        for (const p of points || []) {
+          if (!p) continue;
+          if (p.x >= 0 && p.y >= 0 && p.x < boardSize && p.y < boardSize) {
+            const c = toSgfCoord(p.x, p.y);
+            if (c) set.add(c);
+          }
+        }
+        return Array.from(set).sort();
+      }
+
+      // 展開 SGF 點位屬性（支援單點 pd 與標準壓縮矩形範圍 aa:cc）
+      function expandSgfPointList(values, boardSize = 19) {
+        const pts = [];
+        for (const rawVal of values || []) {
+          const v = String(rawVal || '').trim().toLowerCase();
+          if (!v) continue;
+          if (v.length === 5 && v[2] === ':') {
+            const p1 = fromSgfCoord(v.slice(0, 2), boardSize);
+            const p2 = fromSgfCoord(v.slice(3, 5), boardSize);
+            if (p1.x >= 0 && p2.x >= 0) {
+              const minX = Math.min(p1.x, p2.x);
+              const maxX = Math.max(p1.x, p2.x);
+              const minY = Math.min(p1.y, p2.y);
+              const maxY = Math.max(p1.y, p2.y);
+              for (let x = minX; x <= maxX; x++) {
+                for (let y = minY; y <= maxY; y++) {
+                  pts.push({ x, y });
+                }
+              }
+            }
+          } else if (v.length >= 2) {
+            const pt = fromSgfCoord(v.slice(0, 2), boardSize);
+            if (pt.x >= 0) pts.push(pt);
+          }
+        }
+        return pts;
+      }
+
+      // 將單一變化圖轉換為標準 SGF 節點序列（匯出完整手數，不因游標位置截斷）
+      function branchToSgfNodeSequence(branch, boardSize = 19) {
+        const setupStones = Array.isArray(branch.setupStones) ? branch.setupStones : [];
+        const rootSetup = {
+          kind: 'setup',
+          addB: dedupeSortedSgfCoords(setupStones.filter((s) => s && s.color === 'B'), boardSize),
+          addW: dedupeSortedSgfCoords(setupStones.filter((s) => s && s.color === 'W'), boardSize),
+          addE: [],
+          nextTurn: branch.initialTurn === 'W' ? 'W' : ''
+        };
+
+        const steps = [];
+        const rezeroOffset = Number(branch.rezeroOffset) || 0;
+        let emittedRezeroMn = false;
+        const rawMoves = Array.isArray(branch.moves) ? branch.moves : [];
+
+        for (let i = 0; i < rawMoves.length; i++) {
+          const m = rawMoves[i];
+          if (!m) continue;
+          if (isSetupStep(m)) {
+            const addB = dedupeSortedSgfCoords(m.addB, boardSize);
+            const addW = dedupeSortedSgfCoords(m.addW, boardSize);
+            const addE = dedupeSortedSgfCoords(m.addE, boardSize);
+            const nextTurn = m.nextTurn === 'B' || m.nextTurn === 'W' ? m.nextTurn : '';
+            if (addB.length || addW.length || addE.length || nextTurn) {
+              steps.push({ kind: 'setup', addB, addW, addE, nextTurn });
+            }
+            continue;
+          }
+          const color = m.color === 'W' ? 'W' : 'B';
+          const coord = m.pass || m.x < 0 || m.y < 0 ? '' : toSgfCoord(m.x, m.y);
+          let moveNum = null;
+          if (rezeroOffset > 0 && i >= rezeroOffset && !emittedRezeroMn) {
+            moveNum = 1;
+            emittedRezeroMn = true;
+          } else if (Number.isInteger(m.setMoveNum) && m.setMoveNum >= 1) {
+            moveNum = m.setMoveNum;
+          }
+          steps.push({ kind: 'move', color, coord, moveNum });
+        }
+
+        return {
+          name: String(branch.name || '').trim(),
+          rootSetup,
+          steps
+        };
+      }
+
+      function sgfNodeKey(node) {
+        if (!node) return '';
+        if (node.kind === 'move') {
+          return `M:${node.color}:${node.coord}:${node.moveNum || ''}`;
+        }
+        return `S:B=${(node.addB || []).join(',')}|W=${(node.addW || []).join(',')}|E=${(node.addE || []).join(',')}|PL=${node.nextTurn || ''}`;
+      }
+
+      function formatSgfNodeProps(node, nodeName = '') {
         let out = '';
-        const ab = (branch.setupStones || []).filter((s) => s.color === 'B').map((s) => `[${toSgfCoord(s.x, s.y)}]`).join('');
-        const aw = (branch.setupStones || []).filter((s) => s.color === 'W').map((s) => `[${toSgfCoord(s.x, s.y)}]`).join('');
-        if (ab) out += `AB${ab}`;
-        if (aw) out += `AW${aw}`;
-        if (branch.name) out += `N[${branch.name.replace(/[\[\]]/g, '')}]`;
-        const limit = Math.min(branch.cursor ?? branch.moves.length, branch.moves.length);
-        for (let i = 0; i < limit; i++) {
-          const m = branch.moves[i];
-          out += `;${m.color}[${toSgfCoord(m.x, m.y)}]`;
+        if (node) {
+          if (node.kind === 'move') {
+            out += `${node.color}[${node.coord}]`;
+            if (Number.isInteger(node.moveNum) && node.moveNum >= 1) {
+              out += `MN[${node.moveNum}]`;
+            }
+          } else if (node.kind === 'setup') {
+            if (node.addB && node.addB.length) out += `AB${node.addB.map((c) => `[${c}]`).join('')}`;
+            if (node.addW && node.addW.length) out += `AW${node.addW.map((c) => `[${c}]`).join('')}`;
+            if (node.addE && node.addE.length) out += `AE${node.addE.map((c) => `[${c}]`).join('')}`;
+            if (node.nextTurn === 'B' || node.nextTurn === 'W') out += `PL[${node.nextTurn}]`;
+          }
+        }
+        if (nodeName) {
+          out += `N[${escapeSgfText(nodeName)}]`;
         }
         return out;
       }
 
-      function parseSgfData(raw, fallbackBoardSize = 19) {
-        const text = String(raw || '').trim();
-        const sizeMatch = text.match(/SZ\[(\d+)\]/i);
-        const defaultSize = Math.min(19, Math.max(9, Number(fallbackBoardSize) || 19));
-        const boardSize = sizeMatch ? Math.min(19, Math.max(9, Number(sizeMatch[1]) || defaultSize)) : defaultSize;
-        const setupStones = [];
-
-        const abMatch = text.match(/AB((?:\[[a-s]{2}\])+)/i);
-        if (abMatch) {
-          const coords = abMatch[1].match(/\[([a-s]{2})\]/gi) || [];
-          coords.forEach((c) => {
-            const pt = fromSgfCoord(c.slice(1, 3).toLowerCase());
-            if (pt.x >= 0) setupStones.push({ x: pt.x, y: pt.y, color: 'B' });
-          });
+      function orderBranchesForSgf(branches) {
+        const list = (branches || []).filter(Boolean);
+        const mainIdx = list.findIndex((b) => b.id === 'branch_main' || b.id === 'live_main');
+        if (mainIdx > 0) {
+          return [list[mainIdx], ...list.slice(0, mainIdx), ...list.slice(mainIdx + 1)];
         }
-        const awMatch = text.match(/AW((?:\[[a-s]{2}\])+)/i);
-        if (awMatch) {
-          const coords = awMatch[1].match(/\[([a-s]{2})\]/gi) || [];
-          coords.forEach((c) => {
-            const pt = fromSgfCoord(c.slice(1, 3).toLowerCase());
-            if (pt.x >= 0) setupStones.push({ x: pt.x, y: pt.y, color: 'W' });
-          });
-        }
-
-        const subBranchMatches = [...text.matchAll(/\(\s*(?:N\[([^\]]*)\])?((?:\s*;[BW]\[[a-s]{0,2}\])+)\s*\)/gi)];
-        const branches = {};
-
-        if (subBranchMatches.length > 1) {
-          subBranchMatches.forEach((m, idx) => {
-            const id = idx === 0 ? 'branch_main' : generateId('branch');
-            const name = (m[1] && m[1].trim()) || (idx === 0 ? '主線' : `變化圖 ${idx + 1}`);
-            const moves = extractMovesFromSgfSegment(m[2], boardSize);
-            branches[id] = {
-              id,
-              name,
-              moves,
-              cursor: moves.length,
-              rezeroOffset: 0,
-              setupStones: idx === 0 ? setupStones : JSON.parse(JSON.stringify(setupStones))
-            };
-          });
-        } else {
-          const moves = extractMovesFromSgfSegment(text, boardSize);
-          branches.branch_main = {
-            id: 'branch_main',
-            name: '主線',
-            moves,
-            cursor: moves.length,
-            rezeroOffset: 0,
-            setupStones
-          };
-        }
-
-        return { boardSize, branches };
+        return list;
       }
 
-      function extractMovesFromSgfSegment(seg, boardSize) {
-        const moves = [];
-        const regex = /;([BW])\[([a-s]{0,2})\]/gi;
-        let match;
-        while ((match = regex.exec(seg)) !== null) {
-          const color = match[1].toUpperCase();
-          const coordStr = (match[2] || '').toLowerCase();
-          if (!coordStr) {
-            moves.push({ color, x: -1, y: -1, pass: true, coord: '虛手' });
-          } else {
-            const { x, y } = fromSgfCoord(coordStr);
-            if (x >= 0 && y >= 0 && x < boardSize && y < boardSize) {
-              moves.push({ color, x, y, coord: getCoordLabel(x, y, boardSize) });
+      // 將多條變化圖以前綴樹合併為標準樹狀 SGF（共同前綴只輸出一次，僅於分岔節點展開子樹）
+      function buildSgfFromBranches(branches, meta = {}) {
+        const size = Math.min(19, Math.max(9, Number(meta.boardSize) || 19));
+        const dateStr = meta.dateStr || new Date().toISOString().slice(0, 10);
+        const pb = escapeSgfText(meta.pb || '黑方');
+        const pw = escapeSgfText(meta.pw || '白方');
+        const re = meta.re ? escapeSgfText(meta.re) : '';
+        let rootHeader = `GM[1]FF[4]CA[UTF-8]SZ[${size}]DT[${dateStr}]PB[${pb}]PW[${pw}]`;
+        if (re) rootHeader += `RE[${re}]`;
+
+        const ordered = orderBranchesForSgf(branches);
+        if (!ordered.length) return `(;${rootHeader})`;
+
+        const converted = ordered.map((b) => branchToSgfNodeSequence(b, size));
+        const firstRootKey = sgfNodeKey(converted[0].rootSetup);
+        const shareRootSetup = converted.every((c) => sgfNodeKey(c.rootSetup) === firstRootKey);
+
+        if (shareRootSetup) {
+          rootHeader += formatSgfNodeProps(converted[0].rootSetup, '');
+        }
+
+        const trieRoot = { key: '__ROOT__', node: null, children: [], childrenByKey: new Map(), nodeName: '' };
+        const branchRecords = [];
+
+        for (const item of converted) {
+          const seq = shareRootSetup ? item.steps : [item.rootSetup, ...item.steps];
+          let cur = trieRoot;
+          const path = [trieRoot];
+          for (const node of seq) {
+            const key = sgfNodeKey(node);
+            let child = cur.childrenByKey.get(key);
+            if (!child) {
+              child = { key, node, children: [], childrenByKey: new Map(), nodeName: '' };
+              cur.childrenByKey.set(key, child);
+              cur.children.push(child);
+            }
+            cur = child;
+            path.push(cur);
+          }
+          branchRecords.push({ name: item.name, path });
+        }
+
+        // 為每條變化圖在其最後一個分岔點後的首個專屬節點標記 N[變化圖名稱]
+        if (branchRecords.length === 1) {
+          const singleName = branchRecords[0].name;
+          if (singleName && singleName !== '主線') {
+            rootHeader += `N[${escapeSgfText(singleName)}]`;
+          }
+        } else {
+          for (const rec of branchRecords) {
+            if (!rec.name) continue;
+            let forkTarget = null;
+            for (let i = rec.path.length - 1; i >= 1; i--) {
+              if (rec.path[i - 1].children.length > 1) {
+                forkTarget = rec.path[i];
+                break;
+              }
+            }
+            if (forkTarget && !forkTarget.nodeName) {
+              forkTarget.nodeName = rec.name;
             }
           }
         }
-        return moves;
+
+        function emitChildren(trieNode) {
+          if (!trieNode.children.length) return '';
+          if (trieNode.children.length === 1) {
+            const ch = trieNode.children[0];
+            return `;${formatSgfNodeProps(ch.node, ch.nodeName)}${emitChildren(ch)}`;
+          }
+          return trieNode.children
+            .map((ch) => `(;${formatSgfNodeProps(ch.node, ch.nodeName)}${emitChildren(ch)})`)
+            .join('');
+        }
+
+        return `(;${rootHeader}${emitChildren(trieRoot)})`;
+      }
+
+      function buildSgfFromCurrentRoom() {
+        if (!state) return '(;GM[1]FF[4]SZ[19])';
+        const meta = {
+          boardSize: state.boardSize || 19,
+          dateStr: new Date().toISOString().slice(0, 10),
+          pb: state.blackName || state.studyControllerName || '黑方',
+          pw: state.whiteName || '白方',
+          re: state.result ? (state.result.winner === 'B' ? 'B+R' : 'W+R') : ''
+        };
+
+        if (state.mode === 'study') {
+          const renderInfo = getStudyRenderState();
+          const branches = Object.values(renderInfo.branchesMap);
+          return buildSgfFromBranches(branches, meta);
+        }
+
+        if (appState.spectatorLocalMatch) {
+          const branches = Object.values(appState.spectatorLocalMatch.branches);
+          return buildSgfFromBranches(branches, meta);
+        }
+
+        return buildSgfFromBranches([{
+          id: 'branch_main',
+          name: '主線',
+          moves: Array.isArray(state.moves) ? state.moves : [],
+          setupStones: [],
+          rezeroOffset: 0,
+          initialTurn: 'B'
+        }], meta);
+      }
+
+      // 標準 SGF FF[4] 遞迴下降語法解析器（支援任意深度巢狀分岔、跳脫字元，並向下相容舊版缺分號寫法）
+      function parseSgfCollection(raw) {
+        const src = String(raw || '');
+        const len = src.length;
+        let pos = 0;
+
+        function skipWs() {
+          while (pos < len && /\s/.test(src[pos])) pos++;
+        }
+
+        function parsePropValue() {
+          if (src[pos] !== '[') return null;
+          pos++;
+          let buf = '';
+          while (pos < len) {
+            const ch = src[pos];
+            if (ch === '\\') {
+              if (pos + 1 < len) {
+                buf += '\\' + src[pos + 1];
+                pos += 2;
+              } else {
+                pos++;
+              }
+              continue;
+            }
+            if (ch === ']') {
+              pos++;
+              return unescapeSgfText(buf);
+            }
+            buf += ch;
+            pos++;
+          }
+          return unescapeSgfText(buf);
+        }
+
+        function parseNode() {
+          const props = {};
+          while (pos < len) {
+            skipWs();
+            const start = pos;
+            while (pos < len && /[A-Za-z]/.test(src[pos])) pos++;
+            if (pos === start) break;
+            const ident = src.slice(start, pos).toUpperCase();
+            skipWs();
+            const vals = [];
+            while (pos < len && src[pos] === '[') {
+              const v = parsePropValue();
+              if (v !== null) vals.push(v);
+              skipWs();
+            }
+            if (vals.length) {
+              if (!props[ident]) props[ident] = [];
+              props[ident].push(...vals);
+            }
+          }
+          return { props };
+        }
+
+        function parseGameTree() {
+          skipWs();
+          if (src[pos] !== '(') return null;
+          pos++;
+          const nodes = [];
+          const children = [];
+
+          skipWs();
+          // 向下相容舊版匯出在 "(" 後直接接屬性而缺 ";" 的非標準子樹
+          if (pos < len && /[A-Za-z]/.test(src[pos])) {
+            nodes.push(parseNode());
+          }
+
+          while (pos < len) {
+            skipWs();
+            const ch = src[pos];
+            if (ch === ';') {
+              pos++;
+              nodes.push(parseNode());
+            } else if (ch === '(') {
+              const sub = parseGameTree();
+              if (sub) children.push(sub);
+            } else if (ch === ')') {
+              pos++;
+              break;
+            } else {
+              pos++;
+            }
+          }
+          return { nodes, children };
+        }
+
+        const trees = [];
+        while (pos < len) {
+          skipWs();
+          if (pos >= len) break;
+          if (src[pos] === '(') {
+            const tree = parseGameTree();
+            if (tree) trees.push(tree);
+          } else {
+            pos++;
+          }
+        }
+        return trees;
+      }
+
+      function parseSgfData(raw, fallbackBoardSize = 19) {
+        const text = String(raw || '').trim();
+        const defaultSize = Math.min(19, Math.max(9, Number(fallbackBoardSize) || 19));
+        const trees = parseSgfCollection(text);
+
+        if (!trees.length) {
+          return {
+            boardSize: defaultSize,
+            branches: {
+              branch_main: {
+                id: 'branch_main',
+                name: '主線',
+                moves: [],
+                cursor: 0,
+                rezeroOffset: 0,
+                setupStones: [],
+                initialTurn: 'B'
+              }
+            }
+          };
+        }
+
+        const rootTree = trees[0];
+        const rootProps = (rootTree.nodes[0] && rootTree.nodes[0].props) || {};
+        let boardSize = defaultSize;
+        if (rootProps.SZ && rootProps.SZ[0]) {
+          const parsedSz = parseInt(String(rootProps.SZ[0]).split(':')[0], 10);
+          if (Number.isFinite(parsedSz)) {
+            boardSize = Math.min(19, Math.max(9, parsedSz));
+          }
+        }
+
+        const MAX_EXPANDED_BRANCHES = 200;
+        const collected = [];
+
+        function cloneWalkContext(ctx) {
+          return {
+            setupMap: new Map(ctx.setupMap),
+            initialTurn: ctx.initialTurn,
+            moves: JSON.parse(JSON.stringify(ctx.moves)),
+            rezeroOffset: ctx.rezeroOffset,
+            branchName: ctx.branchName,
+            forkPlayMoveNum: ctx.forkPlayMoveNum
+          };
+        }
+
+        function applySgfNodeToContext(node, ctx) {
+          const props = (node && node.props) || {};
+          if (props.N && props.N[0]) {
+            const cleanName = String(props.N[0]).trim();
+            if (cleanName && !ctx.branchName) {
+              ctx.branchName = cleanName;
+            }
+          }
+
+          const addBPts = expandSgfPointList(props.AB, boardSize);
+          const addWPts = expandSgfPointList(props.AW, boardSize);
+          const addEPts = expandSgfPointList(props.AE, boardSize);
+          const plRaw = props.PL && props.PL[0] ? String(props.PL[0]).trim().toUpperCase() : '';
+          const nextTurn = plRaw === 'B' || plRaw === 'W' ? plRaw : '';
+          const hasSetupProps = addBPts.length || addWPts.length || addEPts.length || !!nextTurn;
+
+          if (hasSetupProps) {
+            if (ctx.moves.length === 0) {
+              // 尚未出現任何落子：歸入開局初始擺子（無手數）
+              for (const p of addEPts) ctx.setupMap.delete(`${p.x},${p.y}`);
+              for (const p of addBPts) ctx.setupMap.set(`${p.x},${p.y}`, 'B');
+              for (const p of addWPts) ctx.setupMap.set(`${p.x},${p.y}`, 'W');
+              if (nextTurn) ctx.initialTurn = nextTurn;
+            } else {
+              // 中盤擺子：建立獨立的無手數 setup 節點（對應 SGF AB/AW/AE/PL）
+              const step = {
+                type: 'setup',
+                addB: addBPts,
+                addW: addWPts,
+                addE: addEPts
+              };
+              if (nextTurn) step.nextTurn = nextTurn;
+              ctx.moves.push(step);
+            }
+          }
+
+          const moveColor = props.B ? 'B' : props.W ? 'W' : '';
+          if (moveColor) {
+            const coordRaw = String((props[moveColor][0] ?? '')).trim().toLowerCase();
+            const isPass = !coordRaw || (boardSize <= 19 && coordRaw === 'tt');
+            let moveObj = null;
+            if (isPass) {
+              moveObj = { color: moveColor, x: -1, y: -1, pass: true, coord: '虛手' };
+            } else {
+              const { x, y } = fromSgfCoord(coordRaw, boardSize);
+              if (x >= 0 && y >= 0 && x < boardSize && y < boardSize) {
+                moveObj = { color: moveColor, x, y, coord: getCoordLabel(x, y, boardSize) };
+              }
+            }
+            if (moveObj) {
+              if (props.MN && props.MN[0]) {
+                const mn = parseInt(props.MN[0], 10);
+                if (Number.isInteger(mn) && mn >= 1) {
+                  moveObj.setMoveNum = mn;
+                  if (mn === 1) {
+                    ctx.rezeroOffset = ctx.moves.length;
+                  }
+                }
+              }
+              ctx.moves.push(moveObj);
+            }
+          }
+        }
+
+        function walkTree(tree, ctx) {
+          if (collected.length >= MAX_EXPANDED_BRANCHES) return;
+          for (const node of tree.nodes || []) {
+            applySgfNodeToContext(node, ctx);
+          }
+
+          const children = tree.children || [];
+          if (!children.length) {
+            const setupStones = [];
+            ctx.setupMap.forEach((color, key) => {
+              const [x, y] = key.split(',').map(Number);
+              setupStones.push({ x, y, color });
+            });
+            collected.push({
+              name: ctx.branchName,
+              forkPlayMoveNum: ctx.forkPlayMoveNum,
+              moves: ctx.moves,
+              rezeroOffset: ctx.rezeroOffset,
+              setupStones,
+              initialTurn: ctx.initialTurn
+            });
+            return;
+          }
+
+          if (children.length === 1) {
+            walkTree(children[0], ctx);
+            return;
+          }
+
+          const forkPlayNum = countPlayMoves(ctx.moves);
+          for (const child of children) {
+            if (collected.length >= MAX_EXPANDED_BRANCHES) break;
+            const childCtx = cloneWalkContext(ctx);
+            childCtx.branchName = '';
+            childCtx.forkPlayMoveNum = forkPlayNum;
+            walkTree(child, childCtx);
+          }
+        }
+
+        walkTree(rootTree, {
+          setupMap: new Map(),
+          initialTurn: 'B',
+          moves: [],
+          rezeroOffset: 0,
+          branchName: '',
+          forkPlayMoveNum: 0
+        });
+
+        const branches = {};
+        if (!collected.length) {
+          branches.branch_main = {
+            id: 'branch_main',
+            name: '主線',
+            moves: [],
+            cursor: 0,
+            rezeroOffset: 0,
+            setupStones: [],
+            initialTurn: 'B'
+          };
+        } else {
+          collected.forEach((item, idx) => {
+            const id = idx === 0 ? 'branch_main' : generateId('branch');
+            const defaultName = idx === 0
+              ? '主線'
+              : item.forkPlayMoveNum > 0
+                ? `變化圖 ${idx + 1} (第${item.forkPlayMoveNum}手)`
+                : `變化圖 ${idx + 1}`;
+            const name = (item.name || defaultName).slice(0, 24);
+            branches[id] = {
+              id,
+              name,
+              moves: item.moves,
+              cursor: item.moves.length,
+              rezeroOffset: item.rezeroOffset || 0,
+              setupStones: item.setupStones,
+              initialTurn: item.initialTurn || 'B'
+            };
+          });
+        }
+
+        return { boardSize, branches };
       }
 
       function openSaveSgfModal(snapshotOverride = null) {
@@ -7958,7 +8527,7 @@
         const cleanTitle = String(title || '').trim() || `圍棋棋譜_${new Date().toLocaleDateString()}`;
         const parsed = parseSgfData(sgf);
         const firstBranch = Object.values(parsed.branches)[0];
-        const moveCount = firstBranch ? firstBranch.moves.length : 0;
+        const moveCount = firstBranch ? countPlayMoves(firstBranch.moves) : 0;
         const vaultCode = getMyVaultCode();
 
         const rec = {
@@ -8368,7 +8937,6 @@
             : (state.board || createEmptyBoard(size));
         const stoneR = cellSize * 0.47;
 
-        const moveNumMap = new Map();
         const branch = isStudy ? studyRender.branch : null;
         const offset = isStudy && branch ? (branch.rezeroOffset || 0) : 0;
         const movesList = isStudy
@@ -8376,11 +8944,7 @@
           : isMatchLocal
             ? matchSpecRender.moves
             : (state.moves || []);
-        movesList.forEach((m, idx) => {
-          if (!m.pass && m.x >= 0 && m.y >= 0 && idx >= offset) {
-            moveNumMap.set(`${m.x},${m.y}`, idx - offset + 1);
-          }
-        });
+        const moveNumMap = computeMoveNumberMap(movesList, offset);
 
         const showNum = isStudy ? true : appState.showMoveNumbers;
 
@@ -8438,8 +9002,11 @@
           }
         }
 
-        // 8. 最後一手標記（不遮擋手數）
-        const lastMove = [...movesList].reverse().find((m) => !m.pass && m.x >= 0 && m.y >= 0);
+        // 8. 最後一手標記（不遮擋手數；若當前最後步驟為中盤擺子則不畫落子紅圈）
+        const tailStep = movesList[movesList.length - 1];
+        const lastMove = tailStep && !isSetupStep(tailStep) && !tailStep.pass && tailStep.x >= 0 && tailStep.y >= 0
+          ? tailStep
+          : (!isStudy ? [...movesList].reverse().find((m) => m && !isSetupStep(m) && !m.pass && m.x >= 0 && m.y >= 0) : null);
         if (lastMove && board[lastMove.y] && board[lastMove.y][lastMove.x] !== 0) {
           const lx = padding + lastMove.x * cellSize;
           const ly = padding + lastMove.y * cellSize;
@@ -9072,17 +9639,24 @@
         document.getElementById('study-presenter-quick-controls')?.classList.toggle('hidden', !isPresenter);
         document.getElementById('study-spectator-quick-controls')?.classList.toggle('hidden', isPresenter);
 
+        const curPlayCount = countPlayMoves(branch.moves, branch.cursor);
+        const totalPlayCount = countPlayMoves(branch.moves);
+        const hasMidSetup = (branch.moves || []).some((m) => isSetupStep(m));
+        const counterText = hasMidSetup
+          ? `${curPlayCount} / ${totalPlayCount} 手 · 步 ${branch.cursor}/${branch.moves.length}`
+          : `${curPlayCount} / ${totalPlayCount} 手`;
+
         const counterEl = document.getElementById('study-move-counter');
-        if (counterEl) counterEl.textContent = `${branch.cursor} / ${branch.moves.length} 手`;
+        if (counterEl) counterEl.textContent = counterText;
 
         const bindHintEl = document.getElementById('study-voice-bind-hint');
         if (bindHintEl) {
-          bindHintEl.textContent = `${branch.name} · 第${branch.cursor}手`;
+          bindHintEl.textContent = `${branch.name} · 第${curPlayCount}手`;
         }
 
         const specCounterEl = document.getElementById('spec-move-counter');
         if (specCounterEl) {
-          specCounterEl.textContent = `${branch.cursor} / ${branch.moves.length} 手`;
+          specCounterEl.textContent = counterText;
         }
         const specModeBadge = document.getElementById('study-spectator-mode-badge');
         const specLocalHint = document.getElementById('spec-local-hint');
@@ -9161,7 +9735,7 @@
         if (branchesList) {
           branchesList.innerHTML = Object.values(renderInfo.branchesMap).map((b) => {
             const active = b.id === renderInfo.activeBranchId;
-            return `<button type="button" data-branch-id="${escapeHtml(b.id)}" class="study-branch-chip px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition ${active ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100 text-stone-700 border border-stone-300'}">${escapeHtml(b.name)} (${b.moves.length})</button>`;
+            return `<button type="button" data-branch-id="${escapeHtml(b.id)}" class="study-branch-chip px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition ${active ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100 text-stone-700 border border-stone-300'}">${escapeHtml(b.name)} (${countPlayMoves(b.moves)})</button>`;
           }).join('');
         }
 
