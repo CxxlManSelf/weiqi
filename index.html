@@ -552,6 +552,71 @@
               <button id="score-estimate-btn" type="button" class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition">📊 局勢評估</button>
               <button id="match-save-sgf-btn" type="button" class="py-2 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs transition">💾 儲存棋譜</button>
             </div>
+
+            <!-- 觀棋者競猜下注面板 -->
+            <div id="match-betting-panel" class="p-3 rounded-xl border border-amber-300/80 bg-gradient-to-br from-amber-50/80 via-white to-stone-50 space-y-2.5">
+              <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-xs font-black text-stone-900 shrink-0">🎰 觀棋競猜下注</span>
+                  <span id="betting-status-badge" class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10px] font-bold shrink-0">檢查中</span>
+                </div>
+                <div class="text-[11px] font-bold text-amber-800 shrink-0">
+                  <span id="betting-total-pool-label">彩池 0 點</span>
+                  <span id="betting-bonus-pct-label" class="text-[10px] font-semibold text-stone-500 ml-1">（棋手獎金 5%）</span>
+                </div>
+              </div>
+
+              <!-- 雙方下注比例橫條 -->
+              <div class="space-y-1">
+                <div class="flex items-center justify-between text-[11px] font-bold gap-2">
+                  <span id="bet-black-summary" class="text-stone-900 truncate">● 黑方 0 點 (50%)</span>
+                  <span id="bet-white-summary" class="text-stone-600 truncate text-right">(50%) 0 點 ○ 白方</span>
+                </div>
+                <div class="w-full h-3 rounded-full overflow-hidden bg-stone-200 border border-stone-300 flex shadow-inner">
+                  <div id="bet-ratio-bar-b" class="h-full bg-stone-900 transition-all duration-300" style="width: 50%"></div>
+                  <div id="bet-ratio-bar-w" class="h-full bg-amber-300 transition-all duration-300" style="width: 50%"></div>
+                </div>
+              </div>
+
+              <!-- 狀態提示／結算結果 -->
+              <div id="betting-notice-banner" class="hidden px-2.5 py-2 rounded-lg bg-stone-100 border border-stone-200 text-[11px] text-stone-700 leading-relaxed"></div>
+
+              <!-- 下注操作區（自由輸入正整數，不加快捷按鈕） -->
+              <div id="betting-action-box" class="hidden space-y-2 pt-0.5">
+                <div class="flex items-center justify-between text-[11px] text-stone-600">
+                  <span>我的點數：<strong id="bet-my-points-label" class="text-amber-700 font-black">0</strong> 點</span>
+                  <span id="bet-cutoff-label" class="font-semibold text-stone-500">第 0 / 60 手封盤</span>
+                </div>
+                <div class="flex items-center gap-1.5">
+                  <input id="bet-amount-input" type="number" min="1" step="1" inputmode="numeric" placeholder="輸入下注點數" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500" />
+                  <button id="bet-black-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shrink-0 transition">● 押黑方</button>
+                  <button id="bet-white-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-stone-950 text-xs font-bold shrink-0 transition">○ 押白方</button>
+                </div>
+                <div id="betting-rule-hint" class="text-[10px] text-stone-500 leading-snug">60 手內（不含虛手）可多次雙邊下注，送出後立即扣點且不可撤回；未滿 60 手結束全額退點。</div>
+              </div>
+
+              <!-- 雙方下注者清單（黑白分區，同人合併累計總點數） -->
+              <div id="betting-lists-wrap" class="grid grid-cols-2 gap-2 pt-1 border-t border-amber-200/70">
+                <div class="space-y-1 min-w-0">
+                  <div class="text-[10px] font-bold text-stone-700 flex items-center justify-between">
+                    <span>● 押黑名單</span>
+                    <span id="bet-bettors-b-count" class="text-stone-400">0人</span>
+                  </div>
+                  <div id="bet-bettors-b-list" class="max-h-28 overflow-y-auto thin-scroll space-y-1 text-[11px]">
+                    <div class="text-[10px] text-stone-400 py-1">尚無人下注</div>
+                  </div>
+                </div>
+                <div class="space-y-1 min-w-0 border-l border-stone-200 pl-2">
+                  <div class="text-[10px] font-bold text-stone-700 flex items-center justify-between">
+                    <span>○ 押白名單</span>
+                    <span id="bet-bettors-w-count" class="text-stone-400">0人</span>
+                  </div>
+                  <div id="bet-bettors-w-list" class="max-h-28 overflow-y-auto thin-scroll space-y-1 text-[11px]">
+                    <div class="text-[10px] text-stone-400 py-1">尚無人下注</div>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <!-- 【擺盤研究室控制區】 -->
@@ -970,6 +1035,7 @@
         IDENTITY: 'weiqi_identity_bundle_v2',
         VAULT_CODE: 'weiqi_vault_code_v1',
         VAULT_STATS: 'weiqi_vault_stats_v1',
+        VAULT_PIN_HASHES: 'weiqi_vault_pin_hashes_v1',
         LOCAL_VAULT_RECORDS: 'weiqi_local_vault_records_v1',
         PUBLIC_BASE_URL: 'weiqi_public_base_url_v1'
       };
@@ -1284,6 +1350,7 @@
       // ==================== 識別碼戰績、有效勝績與棋弈點數（BigInt 大數顯示；數值由後端 Cloud Functions 結算） ====================
       let vaultProfileUnsubscribe = null;
       let rewardRulesUnsubscribe = null;
+      let bettingRulesUnsubscribe = null;
       const rewardRulesConfig = {
         M: '5',
         N: '10',
@@ -1293,6 +1360,67 @@
         minMoves13: 40,
         minMoves19: 60
       };
+      const bettingRulesConfig = {
+        enabled: true,
+        winnerBonusPercent: 5,
+        minPlayerGames: 50,
+        cutoffMoves: 60
+      };
+
+      function getCachedPinHashMap() {
+        try {
+          const raw = safeGetStorage(STORAGE_KEYS.VAULT_PIN_HASHES);
+          const parsed = raw ? JSON.parse(raw) : {};
+          return parsed && typeof parsed === 'object' ? parsed : {};
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function getCachedPinHashForVault(vaultCode) {
+        const code = normalizeVaultCode(vaultCode);
+        if (!code) return '';
+        const map = getCachedPinHashMap();
+        return typeof map[code] === 'string' ? map[code] : '';
+      }
+
+      function saveCachedPinHashForVault(vaultCode, pinHash) {
+        const code = normalizeVaultCode(vaultCode);
+        if (!code) return;
+        const map = getCachedPinHashMap();
+        if (pinHash) {
+          map[code] = String(pinHash);
+        } else {
+          delete map[code];
+        }
+        try {
+          safeSetStorage(STORAGE_KEYS.VAULT_PIN_HASHES, JSON.stringify(map), false);
+        } catch (e) {}
+      }
+
+      function subscribeBettingRulesConfig() {
+        if (bettingRulesUnsubscribe || !useFirebase || !rtdb) return;
+        const ref = getCloudRef('system_config/betting_rules');
+        const handler = (snap) => {
+          const cfg = snap.exists() && typeof snap.val() === 'object' ? snap.val() : null;
+          if (cfg) {
+            bettingRulesConfig.enabled = cfg.enabled === undefined ? true : Boolean(cfg.enabled);
+            const rawPct = Number(cfg.winnerBonusPercent);
+            bettingRulesConfig.winnerBonusPercent = Number.isFinite(rawPct) ? Math.max(0, Math.min(100, rawPct)) : 5;
+            const rawMinGames = Number(cfg.minPlayerGames);
+            bettingRulesConfig.minPlayerGames = Number.isFinite(rawMinGames) ? Math.max(0, Math.floor(rawMinGames)) : 50;
+            const rawCutoff = Number(cfg.cutoffMoves);
+            bettingRulesConfig.cutoffMoves = Number.isFinite(rawCutoff) ? Math.max(0, Math.floor(rawCutoff)) : 60;
+            if (state && state.mode === 'match') {
+              updateMatchBettingPanelUI();
+            } else {
+              renderLobbyRooms();
+            }
+          }
+        };
+        ref.on('value', handler, () => {});
+        bettingRulesUnsubscribe = () => ref.off('value', handler);
+      }
 
       function parseNonNegativeBigIntString(val, fallback = '0') {
         if (typeof val === 'bigint') return val >= 0n ? val.toString() : fallback;
@@ -1401,8 +1529,9 @@
         updateVaultAndCloudStatusUI();
         if (!useFirebase || !code) return;
 
-        // 同步訂閱後臺可變參數（system_config/reward_rules），不更動 RTDB 連線核心
+        // 同步訂閱後臺可變參數（reward_rules 與 betting_rules），不更動 RTDB 連線核心
         subscribeRewardRulesConfig();
+        subscribeBettingRulesConfig();
 
         vaultProfileUnsubscribe = cloudSubscribeDoc(
           'vault_profiles',
@@ -1431,6 +1560,9 @@
               weiqiPoints
             });
             updateVaultAndCloudStatusUI();
+            if (state && state.mode === 'match') {
+              updateMatchBettingPanelUI();
+            }
             if (state && state.mode === 'match') {
               updateMatchPanelUI();
             }
@@ -1693,7 +1825,9 @@
           updateVaultAndCloudStatusUI();
 
           reclaimMatchingRolesAcrossRooms(targetUid, targetNick, norm);
-          syncVaultProfileToCloud(norm, targetUid, targetNick, cloudProf?.pinHash || enteredPinHash || '');
+          const resolvedPinHash = cloudProf?.pinHash || enteredPinHash || '';
+          if (resolvedPinHash) saveCachedPinHashForVault(norm, resolvedPinHash);
+          syncVaultProfileToCloud(norm, targetUid, targetNick, resolvedPinHash);
           cloudSetDoc(
             'user_profiles',
             encodeRtdbKey(targetUid),
@@ -1728,6 +1862,7 @@
           setMyNickname(freshNick, true);
           updateVaultAndCloudStatusUI();
 
+          if (enteredPinHash) saveCachedPinHashForVault(norm, enteredPinHash);
           syncVaultProfileToCloud(norm, newUid, freshNick, enteredPinHash);
           cloudSetDoc(
             'user_profiles',
@@ -1793,7 +1928,9 @@
         reclaimMatchingRolesAcrossRooms(getMyUid(), effectiveNick, norm);
 
         if (useFirebase) {
-          syncVaultProfileToCloud(norm, getMyUid(), effectiveNick, cloudProf?.pinHash || enteredPinHash || '');
+          const resolvedPinHash = cloudProf?.pinHash || enteredPinHash || '';
+          if (resolvedPinHash) saveCachedPinHashForVault(norm, resolvedPinHash);
+          syncVaultProfileToCloud(norm, getMyUid(), effectiveNick, resolvedPinHash);
         }
 
         if (shouldLoadRecords) {
@@ -2836,6 +2973,9 @@
         spectatorLocalStudy: null,
         spectatorLocalMatch: null,
         roomMembers: {},
+        currentMatchBetPool: null,
+        currentMatchBetPoolKey: '',
+        betSubmitting: false,
         deletedRoomIds: new Set(),
         pendingAutoJoinRoom: ''
       };
@@ -2855,6 +2995,8 @@
       let lobbyChatUnsubscribe = null;
       let roomUnsubscribe = null;
       let roomChatUnsubscribe = null;
+      let matchBetPoolUnsubscribe = null;
+      const fetchedLobbyProfileCodes = new Set();
       let myRoomJoinedAt = 0;
       let currentPresenceRef = null;
       let studyCursorSyncTimer = null;
@@ -3209,6 +3351,19 @@
           ctrlStr
         ]);
 
+        const prevSummary = appState.rooms[room.id] || appState.activeMatchSummaries[room.id] || appState.recentRoomSummaries[room.id] || null;
+        const curRound = Math.max(1, Math.floor(Number(room.matchRound) || 1));
+        const sameRoundPrev = prevSummary && Math.max(1, Math.floor(Number(prevSummary.matchRound) || 1)) === curRound;
+        const actualMoveCount = !isStudy
+          ? countActualMatchMoves(room.moves, room.boardSize || 19)
+          : moveCount;
+        const bCode = normalizeVaultCode(room.blackVaultCode);
+        const wCode = normalizeVaultCode(room.whiteVaultCode);
+        const bProf = bCode && appState.vaultProfiles ? appState.vaultProfiles[bCode] : null;
+        const wProf = wCode && appState.vaultProfiles ? appState.vaultProfiles[wCode] : null;
+        const blackGames = bProf ? ((Number(bProf.wins) || 0) + (Number(bProf.losses) || 0)) : (prevSummary && prevSummary.blackVaultCode === room.blackVaultCode && Number.isFinite(Number(prevSummary.blackGames)) ? Number(prevSummary.blackGames) : null);
+        const whiteGames = wProf ? ((Number(wProf.wins) || 0) + (Number(wProf.losses) || 0)) : (prevSummary && prevSummary.whiteVaultCode === room.whiteVaultCode && Number.isFinite(Number(prevSummary.whiteGames)) ? Number(prevSummary.whiteGames) : null);
+
         return {
           id: room.id,
           code: room.code || '',
@@ -3216,6 +3371,7 @@
           titleLower: titleStr.toLowerCase(),
           mode: room.mode || 'match',
           boardSize: room.boardSize || 19,
+          matchRound: curRound,
           hostUid: room.hostUid || null,
           hostVaultCode: room.hostVaultCode || null,
           hostName: hostStr,
@@ -3235,18 +3391,27 @@
           blackVaultCode: room.blackVaultCode || null,
           blackName: blackStr,
           blackNameLower: blackStr.toLowerCase(),
+          blackGames,
           whiteUid: room.whiteUid || null,
           whiteVaultCode: room.whiteVaultCode || null,
           whiteName: whiteStr,
           whiteNameLower: whiteStr.toLowerCase(),
+          whiteGames,
           turn: room.turn || 'B',
           moveCount,
+          actualMoveCount,
           mainTime: Number(room.mainTime) || 0,
           byoyomiSeconds: Number(room.byoyomiSeconds) || 0,
           byoyomiPeriods: Number(room.byoyomiPeriods) || 0,
           clocks: room.clocks || null,
           lastTickAt: room.lastTickAt || Date.now(),
           result: room.result || null,
+          betEligible: sameRoundPrev && prevSummary.betEligible ? true : null,
+          betStatus: sameRoundPrev && prevSummary.betStatus ? prevSummary.betStatus : null,
+          betTotalB: sameRoundPrev && prevSummary.betTotalB ? String(prevSummary.betTotalB) : '0',
+          betTotalW: sameRoundPrev && prevSummary.betTotalW ? String(prevSummary.betTotalW) : '0',
+          betTotalPool: sameRoundPrev && prevSummary.betTotalPool ? String(prevSummary.betTotalPool) : '0',
+          betBettorCount: sameRoundPrev ? (Number(prevSummary.betBettorCount) || 0) : 0,
           studyControllerUid: room.studyControllerUid || null,
           studyControllerVaultCode: room.studyControllerVaultCode || null,
           studyControllerName: ctrlStr,
@@ -4995,6 +5160,9 @@
           return;
         }
 
+        // 背景補抓 19 路限時對弈室棋手戰績，確保大廳能即時顯示「滿 50 盤可下注」醒目標示
+        prefetchLobbyPlayerProfiles(list);
+
         grid.innerHTML = list.map((r) => {
           const isStudy = r.mode === 'study';
           const isWaitingMatch = isWaitingMatchRoom(r);
@@ -5006,6 +5174,32 @@
           const moveCount = isStudy
             ? ((r.studyBranches && r.studyBranches[r.activeBranchId]?.moves?.length) || (Array.isArray(r.moves) ? r.moves.length : 0) || Number(r.moveCount) || 0)
             : (Array.isArray(r.moves) ? r.moves.length : (Number(r.moveCount) || 0));
+
+          const betInfo = !isStudy ? getRoomBettingDisplayState(r) : null;
+          const isBetOpenLobby = betInfo && betInfo.state === 'open';
+          const isBetCandidateLobby = betInfo && betInfo.state === 'waiting_candidate';
+          const isBetClosedWithPool = betInfo && betInfo.state === 'closed' && BigInt(parseNonNegativeBigIntString(r.betTotalPool, '0')) > 0n;
+          const lobbyBetPoolStr = parseNonNegativeBigIntString(r.betTotalPool, '0');
+          const hasLobbyBetPool = BigInt(lobbyBetPoolStr) > 0n;
+
+          let betBadge = '';
+          if (isBetOpenLobby) {
+            betBadge = `
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-[10px] font-black shadow-xs shrink-0">
+                <span>🎰 開放下注中</span>
+                ${hasLobbyBetPool ? `<span class="px-1 py-0 rounded bg-white/20">彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span>` : ''}
+              </span>`;
+          } else if (isBetCandidateLobby) {
+            betBadge = `
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-violet-600 to-amber-500 text-white text-[10px] font-black shadow-xs shrink-0">
+                <span>🎰 可開下注盤（滿${bettingRulesConfig.minPlayerGames}盤）</span>
+              </span>`;
+          } else if (isBetClosedWithPool) {
+            betBadge = `
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 border border-violet-300 text-violet-800 text-[10px] font-bold shrink-0">
+                <span>🔒 已封盤 · 彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span>
+              </span>`;
+          }
 
           const deadline = Number(r.waitDeadlineAt) || 0;
           const waitRemBadge = isWaitingMatch && deadline > now
@@ -5032,11 +5226,13 @@
             statusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">⚔️ 對弈中</span>`;
           }
 
-          const cardClasses = isWaitingMatch
-            ? 'room-card cursor-pointer rounded-2xl border-2 border-amber-400 bg-gradient-to-br from-amber-50/95 via-white to-amber-50/60 ring-2 ring-amber-400/25 shadow-md hover:border-amber-500 hover:shadow-lg p-3.5 transition flex flex-col justify-between gap-2.5'
-            : hasUnreadChat
-              ? 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border-2 border-rose-300 ring-1 ring-rose-300/40 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5'
-              : 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border border-stone-200 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5';
+          const cardClasses = (isBetOpenLobby || isBetCandidateLobby)
+            ? 'room-card cursor-pointer rounded-2xl border-2 border-violet-500 bg-gradient-to-br from-violet-50/90 via-white to-amber-50/80 ring-2 ring-violet-400/30 shadow-md hover:border-violet-600 hover:shadow-lg p-3.5 transition flex flex-col justify-between gap-2.5'
+            : isWaitingMatch
+              ? 'room-card cursor-pointer rounded-2xl border-2 border-amber-400 bg-gradient-to-br from-amber-50/95 via-white to-amber-50/60 ring-2 ring-amber-400/25 shadow-md hover:border-amber-500 hover:shadow-lg p-3.5 transition flex flex-col justify-between gap-2.5'
+              : hasUnreadChat
+                ? 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border-2 border-rose-300 ring-1 ring-rose-300/40 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5'
+                : 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border border-stone-200 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5';
 
           const clockTag = !isStudy
             ? `<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 text-[10px] font-semibold">${r.mainTime > 0 ? formatSeconds(r.mainTime) : '不限時'}</span>`
@@ -5066,6 +5262,7 @@
                 <div class="flex items-center justify-between gap-1.5">
                   <div class="flex items-center gap-1.5 flex-wrap">
                     ${statusBadge}
+                    ${betBadge}
                     ${unreadChatBadge}
                     <span class="text-[11px] font-bold text-stone-600">${r.boardSize || 19}路 · #${escapeHtml(r.code || '')}</span>
                     ${clockTag}
@@ -5472,6 +5669,11 @@
 
         subscribeToRoomRealtime(roomId);
         startRoomPresenceHeartbeat(roomId);
+        if (state.mode === 'match') {
+          subscribeMatchBetPool(roomId, Math.max(1, Math.floor(Number(state.matchRound) || 1)));
+        } else {
+          unsubscribeMatchBetPool();
+        }
         updateAllRoomUI();
         setTimeout(resizeAndDrawBoard, 30);
       }
@@ -5496,6 +5698,7 @@
           roomChatUnsubscribe();
           roomChatUnsubscribe = null;
         }
+        unsubscribeMatchBetPool();
         renderedRoomChatIds.clear();
         state = null;
         appState.pendingMove = null;
@@ -9627,6 +9830,538 @@
         }
 
         updateClockDisplayOnly();
+        updateMatchBettingPanelUI();
+      }
+
+      // ==================== 觀棋者競猜下注模組（即時彩池訂閱、大廳醒目標示與後端防作弊送單） ====================
+      function countActualMatchMoves(rawMoves, boardSize = 19) {
+        const size = Number(boardSize) || 19;
+        const list = normalizeArrayFromRtdb(rawMoves);
+        let cnt = 0;
+        for (const m of list) {
+          if (!m || typeof m !== 'object' || m.pass) continue;
+          if (m.color !== 'B' && m.color !== 'W') continue;
+          const x = Number(m.x);
+          const y = Number(m.y);
+          if (Number.isInteger(x) && Number.isInteger(y) && x >= 0 && x < size && y >= 0 && y < size) {
+            cnt++;
+          }
+        }
+        return cnt;
+      }
+
+      function buildBetPoolKeyFrontend(roomId, matchRound) {
+        const r = Math.max(1, Math.floor(Number(matchRound) || 1));
+        return encodeRtdbKey(`${String(roomId || '')}_r${r}`);
+      }
+
+      function getPlayerTotalGamesForBetting(vaultCode, summaryFallbackGames = null) {
+        const code = normalizeVaultCode(vaultCode);
+        if (!code) return null;
+        const prof = appState.vaultProfiles && appState.vaultProfiles[code];
+        if (prof && typeof prof === 'object') {
+          return (Number(prof.wins) || 0) + (Number(prof.losses) || 0);
+        }
+        if (summaryFallbackGames !== null && summaryFallbackGames !== undefined && Number.isFinite(Number(summaryFallbackGames))) {
+          return Math.max(0, Math.floor(Number(summaryFallbackGames)));
+        }
+        return null;
+      }
+
+      function prefetchLobbyPlayerProfiles(roomsList) {
+        if (!useFirebase || !Array.isArray(roomsList) || !roomsList.length) return;
+        const codesToFetch = [];
+        for (const r of roomsList) {
+          if (!r || r.mode !== 'match' || r.status === 'finished') continue;
+          if (Number(r.boardSize) !== 19 || !(Number(r.mainTime) > 0)) continue;
+          const bCode = normalizeVaultCode(r.blackVaultCode);
+          const wCode = normalizeVaultCode(r.whiteVaultCode);
+          if (bCode && !appState.vaultProfiles[bCode] && !fetchedLobbyProfileCodes.has(bCode)) {
+            fetchedLobbyProfileCodes.add(bCode);
+            codesToFetch.push(bCode);
+          }
+          if (wCode && !appState.vaultProfiles[wCode] && !fetchedLobbyProfileCodes.has(wCode)) {
+            fetchedLobbyProfileCodes.add(wCode);
+            codesToFetch.push(wCode);
+          }
+        }
+        if (!codesToFetch.length) return;
+        Promise.all(
+          codesToFetch.slice(0, 20).map((code) =>
+            cloudGetDoc('vault_profiles', encodeRtdbKey(code))
+              .then((d) => {
+                appState.vaultProfiles[code] = d || { vaultCode: code, wins: 0, losses: 0, weiqiPoints: '0' };
+              })
+              .catch(() => {})
+          )
+        ).then(() => {
+          if (!state) renderLobbyRooms();
+        });
+      }
+
+      function getRoomBettingDisplayState(room) {
+        const rules = bettingRulesConfig;
+        if (!rules.enabled) {
+          return { state: 'disabled', reason: '下注功能目前暫停開放' };
+        }
+        if (!room || room.mode !== 'match') {
+          return { state: 'ineligible', reason: '僅雙人對弈室支援下注' };
+        }
+        if (Number(room.boardSize) !== 19) {
+          return { state: 'ineligible', reason: '僅限 19 路對局開放下注' };
+        }
+        if (!(Number(room.mainTime) > 0)) {
+          return { state: 'ineligible', reason: '基本時限為無限制的對局不開放下注' };
+        }
+
+        const blackVault = normalizeVaultCode(room.blackVaultCode);
+        const whiteVault = normalizeVaultCode(room.whiteVaultCode);
+        const minGames = Math.max(0, Math.floor(Number(rules.minPlayerGames) || 50));
+        const cutoffMoves = Math.max(0, Math.floor(Number(rules.cutoffMoves) || 60));
+
+        if (blackVault && whiteVault && blackVault === whiteVault) {
+          return { state: 'ineligible', reason: '同識別碼自弈不開放下注' };
+        }
+
+        const blackGames = getPlayerTotalGamesForBetting(blackVault, room.blackGames);
+        const whiteGames = getPlayerTotalGamesForBetting(whiteVault, room.whiteGames);
+        const actualMoves = Array.isArray(room.moves)
+          ? countActualMatchMoves(room.moves, room.boardSize || 19)
+          : (Number.isFinite(Number(room.actualMoveCount)) ? Number(room.actualMoveCount) : (Number(room.moveCount) || 0));
+
+        if (room.status === 'finished') {
+          return { state: 'finished', actualMoves, blackGames, whiteGames, minGames, cutoffMoves };
+        }
+
+        // 等待入席階段：只要已入席那方已滿 50 盤，即標記為 waiting_candidate
+        if (!blackVault || !whiteVault || room.status === 'waiting') {
+          const seatedVault = blackVault || whiteVault;
+          const seatedGames = blackVault ? blackGames : whiteGames;
+          if (seatedVault && seatedGames !== null && seatedGames >= minGames) {
+            return {
+              state: 'waiting_candidate',
+              actualMoves,
+              blackGames,
+              whiteGames,
+              minGames,
+              cutoffMoves,
+              reason: `目前入席棋手已滿 ${minGames} 盤，等待同樣滿 ${minGames} 盤的對手入座即開盤`
+            };
+          }
+          if (seatedVault && seatedGames === null) {
+            return { state: 'loading', actualMoves, blackGames, whiteGames, minGames, cutoffMoves, reason: '正在確認棋手對局數...' };
+          }
+          return {
+            state: 'ineligible',
+            actualMoves,
+            blackGames,
+            whiteGames,
+            minGames,
+            cutoffMoves,
+            reason: `雙方棋手皆須滿 ${minGames} 盤才可開放下注`
+          };
+        }
+
+        // 雙方皆已入席並開局
+        if (blackGames === null || whiteGames === null) {
+          return { state: 'loading', actualMoves, blackGames, whiteGames, minGames, cutoffMoves, reason: '正在載入雙方戰績...' };
+        }
+        if (blackGames < minGames || whiteGames < minGames) {
+          return {
+            state: 'ineligible',
+            actualMoves,
+            blackGames,
+            whiteGames,
+            minGames,
+            cutoffMoves,
+            reason: `雙方皆須滿 ${minGames} 盤才開放下注（黑方 ${blackGames} 盤／白方 ${whiteGames} 盤）`
+          };
+        }
+
+        if (actualMoves > cutoffMoves) {
+          return {
+            state: 'closed',
+            actualMoves,
+            blackGames,
+            whiteGames,
+            minGames,
+            cutoffMoves,
+            reason: `已超過 ${cutoffMoves} 手（目前第 ${actualMoves} 手），本局已封盤停止下注`
+          };
+        }
+
+        return {
+          state: 'open',
+          actualMoves,
+          blackGames,
+          whiteGames,
+          minGames,
+          cutoffMoves,
+          reason: ''
+        };
+      }
+
+      function unsubscribeMatchBetPool() {
+        if (matchBetPoolUnsubscribe) {
+          matchBetPoolUnsubscribe();
+          matchBetPoolUnsubscribe = null;
+        }
+        appState.currentMatchBetPool = null;
+        appState.currentMatchBetPoolKey = '';
+        appState.betSubmitting = false;
+      }
+
+      function subscribeMatchBetPool(roomId, matchRound) {
+        const poolKey = buildBetPoolKeyFrontend(roomId, matchRound);
+        if (appState.currentMatchBetPoolKey === poolKey && matchBetPoolUnsubscribe) {
+          return;
+        }
+        unsubscribeMatchBetPool();
+        appState.currentMatchBetPoolKey = poolKey;
+        if (!useFirebase || !rtdb || !roomId) return;
+
+        subscribeBettingRulesConfig();
+        const ref = getCloudRef(`match_bets/${poolKey}`);
+        const handler = (snap) => {
+          appState.currentMatchBetPool = snap.exists() ? snap.val() : null;
+          if (state && state.mode === 'match') {
+            updateMatchBettingPanelUI();
+          }
+        };
+        ref.on('value', handler, () => {});
+        matchBetPoolUnsubscribe = () => ref.off('value', handler);
+      }
+
+      function renderBettorListHtml(rawSideMap, myVaultKey) {
+        if (!rawSideMap || typeof rawSideMap !== 'object') {
+          return { count: 0, html: '<div class="text-[10px] text-stone-400 py-1">尚無人下注</div>' };
+        }
+        const rows = Object.entries(rawSideMap)
+          .map(([vaultKey, info]) => {
+            if (!info || typeof info !== 'object') return null;
+            const amtStr = parseNonNegativeBigIntString(info.amount, '0');
+            const amtBi = BigInt(amtStr);
+            if (amtBi <= 0n) return null;
+            return {
+              vaultKey,
+              nickname: String(info.nickname || info.vaultCode || '觀棋者'),
+              amountBi: amtBi,
+              amountStr: amtStr
+            };
+          })
+          .filter(Boolean)
+          .sort((a, b) => (b.amountBi > a.amountBi ? 1 : b.amountBi < a.amountBi ? -1 : 0));
+
+        if (!rows.length) {
+          return { count: 0, html: '<div class="text-[10px] text-stone-400 py-1">尚無人下注</div>' };
+        }
+
+        const html = rows.map((row) => {
+          const isMe = row.vaultKey === myVaultKey;
+          return `
+            <div class="flex items-center justify-between gap-1 px-1.5 py-1 rounded-md ${isMe ? 'bg-amber-100/90 border border-amber-300' : 'bg-white border border-stone-200/80'}">
+              <span class="truncate font-semibold text-stone-800">${escapeHtml(row.nickname)}${isMe ? '<span class="ml-1 px-1 rounded bg-amber-600 text-white text-[9px] font-bold">我</span>' : ''}</span>
+              <span class="font-mono font-black text-amber-800 shrink-0">${formatBigIntWithCommas(row.amountStr)}</span>
+            </div>`;
+        }).join('');
+        return { count: rows.length, html };
+      }
+
+      function updateMatchBettingPanelUI() {
+        const panel = document.getElementById('match-betting-panel');
+        if (!panel || !state || state.mode !== 'match') return;
+
+        // 若房間進入新一局（再戰一局），自動切換彩池監聽鍵
+        const curRound = Math.max(1, Math.floor(Number(state.matchRound) || 1));
+        const expectedPoolKey = buildBetPoolKeyFrontend(state.id, curRound);
+        if (appState.currentMatchBetPoolKey !== expectedPoolKey) {
+          subscribeMatchBetPool(state.id, curRound);
+        }
+
+        const betInfo = getRoomBettingDisplayState(state);
+        const pool = appState.currentMatchBetPool;
+        const totalBStr = parseNonNegativeBigIntString(pool && pool.totalB, '0');
+        const totalWStr = parseNonNegativeBigIntString(pool && pool.totalW, '0');
+        const totalBBi = BigInt(totalBStr);
+        const totalWBi = BigInt(totalWStr);
+        const totalPoolBi = totalBBi + totalWBi;
+
+        const badgeEl = document.getElementById('betting-status-badge');
+        const totalLabelEl = document.getElementById('betting-total-pool-label');
+        const bonusPctEl = document.getElementById('betting-bonus-pct-label');
+        const blackSumEl = document.getElementById('bet-black-summary');
+        const whiteSumEl = document.getElementById('bet-white-summary');
+        const barBEl = document.getElementById('bet-ratio-bar-b');
+        const barWEl = document.getElementById('bet-ratio-bar-w');
+        const noticeEl = document.getElementById('betting-notice-banner');
+        const actionBox = document.getElementById('betting-action-box');
+        const myPointsEl = document.getElementById('bet-my-points-label');
+        const cutoffEl = document.getElementById('bet-cutoff-label');
+        const ruleHintEl = document.getElementById('betting-rule-hint');
+        const betBtnB = document.getElementById('bet-black-btn');
+        const betBtnW = document.getElementById('bet-white-btn');
+        const betInput = document.getElementById('bet-amount-input');
+
+        const bonusPct = bettingRulesConfig.winnerBonusPercent;
+        const cutoffMoves = bettingRulesConfig.cutoffMoves;
+        const minGames = bettingRulesConfig.minPlayerGames;
+
+        if (totalLabelEl) totalLabelEl.textContent = `彩池 ${formatBigIntWithCommas(totalPoolBi.toString())} 點`;
+        if (bonusPctEl) bonusPctEl.textContent = `（勝方棋手獎金 ${bonusPct}%）`;
+
+        // 計算雙方比例橫條百分比（全 BigInt 避免大數溢位）
+        let pctB = 50;
+        let pctW = 50;
+        if (totalPoolBi > 0n) {
+          pctB = Number((totalBBi * 1000n) / totalPoolBi) / 10;
+          pctW = Math.max(0, Math.round((100 - pctB) * 10) / 10);
+          pctB = Math.round(pctB * 10) / 10;
+        }
+        if (blackSumEl) blackSumEl.textContent = `● 黑方 ${formatBigIntWithCommas(totalBStr)} 點 (${pctB}%)`;
+        if (whiteSumEl) whiteSumEl.textContent = `(${pctW}%) ${formatBigIntWithCommas(totalWStr)} 點 ○ 白方`;
+        if (barBEl) barBEl.style.width = `${totalPoolBi > 0n ? Math.max(pctB > 0 ? 4 : 0, Math.min(100, pctB)) : 50}%`;
+        if (barWEl) barWEl.style.width = `${totalPoolBi > 0n ? Math.max(pctW > 0 ? 4 : 0, Math.min(100, pctW)) : 50}%`;
+
+        // 渲染黑白分區下注者名單
+        const myVault = getMyVaultCode();
+        const myVaultKey = myVault ? encodeRtdbKey(myVault) : '';
+        const listB = renderBettorListHtml(pool && pool.bettorsB, myVaultKey);
+        const listW = renderBettorListHtml(pool && pool.bettorsW, myVaultKey);
+        const listBEl = document.getElementById('bet-bettors-b-list');
+        const listWEl = document.getElementById('bet-bettors-w-list');
+        const countBEl = document.getElementById('bet-bettors-b-count');
+        const countWEl = document.getElementById('bet-bettors-w-count');
+        if (listBEl) listBEl.innerHTML = listB.html;
+        if (listWEl) listWEl.innerHTML = listW.html;
+        if (countBEl) countBEl.textContent = `${listB.count}人`;
+        if (countWEl) countWEl.textContent = `${listW.count}人`;
+
+        const myRole = getMyRole();
+        const isSeatedPlayer = myRole === 'B' || myRole === 'W' ||
+          (myVault && (myVault === normalizeVaultCode(state.blackVaultCode) || myVault === normalizeVaultCode(state.whiteVaultCode)));
+        const myStats = getVaultStats(myVault);
+        if (myPointsEl) myPointsEl.textContent = formatBigIntWithCommas(myStats.weiqiPoints || '0');
+        if (cutoffEl) cutoffEl.textContent = `第 ${betInfo.actualMoves || 0} / ${cutoffMoves} 手封盤`;
+        if (ruleHintEl) {
+          ruleHintEl.textContent = `${cutoffMoves} 手內（不含虛手）可多次雙邊下注，送出後立即扣點且不可撤回；未滿 ${cutoffMoves} 手結束全額退點。`;
+        }
+
+        // 判定狀態徽章、操作區與提示條
+        const poolStatus = pool && pool.status ? pool.status : '';
+        const settlement = pool && pool.settlement ? pool.settlement : null;
+        let showAction = false;
+        let noticeHtml = '';
+        let noticeClass = 'px-2.5 py-2 rounded-lg bg-stone-100 border border-stone-200 text-[11px] text-stone-700 leading-relaxed';
+
+        if (poolStatus === 'settled' && settlement) {
+          if (badgeEl) {
+            badgeEl.textContent = '✅ 已派彩結算';
+            badgeEl.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0';
+          }
+          const winLabel = settlement.winnerColor === 'B' ? '黑方' : '白方';
+          const myPayoutRec = settlement.payoutsByVaultKey && myVaultKey ? settlement.payoutsByVaultKey[myVaultKey] : null;
+          const myPayoutLine = myPayoutRec
+            ? `<div class="mt-1 font-bold text-emerald-800">🎉 您本局共領回 ${formatBigIntWithCommas(myPayoutRec.payout)} 點（含紅利 ${formatBigIntWithCommas(myPayoutRec.profit || '0')} 點）</div>`
+            : '';
+          noticeClass = 'px-2.5 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed';
+          noticeHtml = `<div><strong>${winLabel}獲勝</strong> · 勝方棋手獲得獎金 <strong>${formatBigIntWithCommas(settlement.winnerBonus || '0')}</strong> 點（總彩池 ${formatBigIntWithCommas(settlement.totalPool || '0')} 點）。</div>${myPayoutLine}`;
+        } else if (poolStatus === 'refunded' && settlement) {
+          if (badgeEl) {
+            badgeEl.textContent = '↩️ 已全額退點';
+            badgeEl.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0';
+          }
+          const myRefundRec = settlement.payoutsByVaultKey && myVaultKey ? settlement.payoutsByVaultKey[myVaultKey] : null;
+          const myRefundLine = myRefundRec
+            ? `<div class="mt-1 font-bold text-amber-900">💰 已退還您本局下注 ${formatBigIntWithCommas(myRefundRec.refund || myRefundRec.payout || '0')} 點。</div>`
+            : '';
+          noticeClass = 'px-2.5 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed';
+          noticeHtml = `<div>本局未滿 ${cutoffMoves} 手結束或異常中斷，不算數，已將總彩池 <strong>${formatBigIntWithCommas(settlement.totalPool || '0')}</strong> 點全額歸還原下注者。</div>${myRefundLine}`;
+        } else if (betInfo.state === 'open') {
+          if (badgeEl) {
+            badgeEl.textContent = `🎰 開放下注中 · ${betInfo.actualMoves}/${cutoffMoves}手`;
+            badgeEl.className = 'px-2 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-black shrink-0';
+          }
+          if (isSeatedPlayer) {
+            noticeHtml = '您為本局對弈棋手，依規則棋手本人不可參與下注；若獲勝且滿 ' + cutoffMoves + ' 手將可分得敗方彩池獎金。';
+          } else {
+            showAction = true;
+          }
+        } else if (betInfo.state === 'waiting_candidate') {
+          if (badgeEl) {
+            badgeEl.textContent = `🎰 待滿${minGames}盤對手開盤`;
+            badgeEl.className = 'px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-bold shrink-0';
+          }
+          noticeHtml = betInfo.reason;
+        } else if (betInfo.state === 'closed') {
+          if (badgeEl) {
+            badgeEl.textContent = '🔒 已封盤';
+            badgeEl.className = 'px-2 py-0.5 rounded-full bg-stone-800 text-amber-300 text-[10px] font-bold shrink-0';
+          }
+          noticeHtml = betInfo.reason;
+        } else if (betInfo.state === 'finished') {
+          if (badgeEl) {
+            badgeEl.textContent = totalPoolBi > 0n ? '⏳ 結算中...' : '已終局';
+            badgeEl.className = 'px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10px] font-bold shrink-0';
+          }
+          if (totalPoolBi > 0n) {
+            noticeHtml = '對局已結束，雲端伺服器正在進行彩池自動派彩／退點結算...';
+          } else {
+            noticeHtml = '本局已結束（無下注紀錄）。';
+          }
+        } else if (betInfo.state === 'loading') {
+          if (badgeEl) {
+            badgeEl.textContent = '讀取中...';
+            badgeEl.className = 'px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-[10px] font-bold shrink-0';
+          }
+          noticeHtml = betInfo.reason;
+        } else {
+          if (badgeEl) {
+            badgeEl.textContent = '未開盤';
+            badgeEl.className = 'px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-[10px] font-bold shrink-0';
+          }
+          noticeHtml = betInfo.reason || `需為 19 路、非無限制基本時限且雙方皆滿 ${minGames} 盤之對局才開放下注。`;
+        }
+
+        if (actionBox) actionBox.classList.toggle('hidden', !showAction);
+        if (noticeEl) {
+          noticeEl.className = noticeClass;
+          noticeEl.innerHTML = noticeHtml;
+          noticeEl.classList.toggle('hidden', !noticeHtml);
+        }
+
+        const disableBtns = appState.betSubmitting || !useFirebase;
+        if (betBtnB) betBtnB.disabled = disableBtns;
+        if (betBtnW) betBtnW.disabled = disableBtns;
+        if (betInput) betInput.disabled = disableBtns;
+      }
+
+      async function submitViewerBet(side) {
+        if (!state || state.mode !== 'match') return;
+        if (side !== 'B' && side !== 'W') return;
+        if (appState.betSubmitting) return;
+
+        if (!useFirebase || !rtdb) {
+          showToast('⚠️ 尚未連線至雲端伺服器，無法下注');
+          return;
+        }
+
+        const betInfo = getRoomBettingDisplayState(state);
+        if (betInfo.state !== 'open') {
+          showToast(betInfo.reason || '目前無法下注');
+          return;
+        }
+
+        const myVault = getMyVaultCode();
+        const myUid = getMyUid();
+        const myRole = getMyRole();
+        if (
+          myRole === 'B' || myRole === 'W' ||
+          myVault === normalizeVaultCode(state.blackVaultCode) ||
+          myVault === normalizeVaultCode(state.whiteVaultCode)
+        ) {
+          showToast('對弈棋手本人不能參與下注');
+          return;
+        }
+
+        const inputEl = document.getElementById('bet-amount-input');
+        const rawVal = inputEl ? String(inputEl.value || '').trim() : '';
+        if (!/^\d+$/.test(rawVal)) {
+          showToast('請輸入正整數下注點數（至少 1 點）');
+          return;
+        }
+        const amountBi = BigInt(rawVal);
+        if (amountBi < 1n) {
+          showToast('下注點數至少需為 1 點');
+          return;
+        }
+
+        const myStats = getVaultStats(myVault);
+        const myPointsBi = BigInt(parseNonNegativeBigIntString(myStats.weiqiPoints, '0'));
+        if (myPointsBi < amountBi) {
+          showToast(`棋弈點數不足（目前剩餘 ${formatBigIntWithCommas(myPointsBi.toString())} 點）`);
+          return;
+        }
+
+        // 若此識別碼已設定 PIN 碼，確認本機已快取驗證過的 pinHash；尚未快取時引導驗證一次
+        const myCloudProf = appState.vaultProfiles && appState.vaultProfiles[myVault];
+        let pinHashToSubmit = getCachedPinHashForVault(myVault);
+        if (myCloudProf && myCloudProf.pinHash && pinHashToSubmit !== myCloudProf.pinHash) {
+          openCustomPrompt(
+            `識別碼「${myVault}」設有安全 PIN 碼，下注前請先驗證您的 PIN 碼：`,
+            '',
+            (enteredPin) => {
+              const cleanPin = String(enteredPin || '').trim();
+              if (!cleanPin) return;
+              const hashed = simpleStableHash(`${myVault}#${cleanPin}`);
+              if (hashed !== myCloudProf.pinHash) {
+                showToast('🔒 PIN 碼不正確，無法下注', 3200);
+                return;
+              }
+              saveCachedPinHashForVault(myVault, hashed);
+              submitViewerBet(side);
+            },
+            '安全 PIN 碼驗證'
+          );
+          return;
+        }
+
+        const reqId = generateId('betreq');
+        const matchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1));
+        const payload = {
+          id: reqId,
+          roomId: state.id,
+          matchRound,
+          side,
+          amount: amountBi.toString(),
+          vaultCode: myVault,
+          uid: myUid,
+          nickname: getMyNickname(),
+          pinHash: pinHashToSubmit || '',
+          status: 'pending',
+          createdAt: Date.now()
+        };
+
+        appState.betSubmitting = true;
+        updateMatchBettingPanelUI();
+
+        try {
+          const reqRef = getCloudRef(`bet_requests/${reqId}`);
+          await reqRef.set(payload);
+
+          await new Promise((resolve) => {
+            let done = false;
+            const finish = (msg, isOk) => {
+              if (done) return;
+              done = true;
+              clearTimeout(timer);
+              reqRef.off('value', onVal);
+              if (isOk && inputEl) inputEl.value = '';
+              if (msg) showToast(msg, isOk ? 2800 : 3800);
+              resolve();
+            };
+
+            const onVal = (snap) => {
+              const d = snap.val();
+              if (!d) return;
+              if (d.status === 'accepted') {
+                finish(d.message || `✅ 已成功押注${side === 'B' ? '黑方' : '白方'} ${formatBigIntWithCommas(amountBi.toString())} 點！`, true);
+              } else if (d.status === 'rejected') {
+                finish(`❌ ${d.message || '下注未通過驗證'}`, false);
+              }
+            };
+
+            const timer = setTimeout(() => {
+              finish('⏳ 下注請求已送出，伺服器處理較慢，請稍候查看點數與彩池變化', false);
+            }, 15000);
+
+            reqRef.on('value', onVal, () => finish('❌ 監聽下注結果失敗', false));
+          });
+        } catch (err) {
+          showToast(`❌ 下注送出失敗：${formatFirebaseError(err)}`, 3600);
+        } finally {
+          appState.betSubmitting = false;
+          updateMatchBettingPanelUI();
+        }
       }
 
       function updateStudyPanelUI() {
@@ -10235,6 +10970,8 @@
         document.getElementById('resign-btn')?.addEventListener('click', handleResign);
         document.getElementById('score-estimate-btn')?.addEventListener('click', handleScoreEstimate);
         document.getElementById('match-save-sgf-btn')?.addEventListener('click', () => openSaveSgfModal());
+        document.getElementById('bet-black-btn')?.addEventListener('click', () => submitViewerBet('B'));
+        document.getElementById('bet-white-btn')?.addEventListener('click', () => submitViewerBet('W'));
         document.getElementById('accept-request-btn')?.addEventListener('click', () => respondToMatchRequest(true));
         document.getElementById('decline-request-btn')?.addEventListener('click', () => respondToMatchRequest(false));
 
@@ -10391,6 +11128,7 @@
         state.lastTickAt = Date.now();
         persistCurrentRoomAndSync(true);
         updateClockDisplayOnly();
+        updateMatchBettingPanelUI();
       }
 
       function downloadTextFile(filename, content) {
