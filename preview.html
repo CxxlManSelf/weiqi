@@ -38,7 +38,7 @@
     }
     @media (min-width: 1024px) {
       .board-responsive-frame {
-        width: min(100%, 700px, calc(100dvh - 145px));
+        width: min(100%, 700px, calc(100dvh - 172px));
         max-width: 700px;
       }
     }
@@ -292,13 +292,13 @@
   </main>
 
   <!-- ==================== 房間視圖（雙人對弈 / 擺盤研究室 · 極簡 3 色分頁佈局） ==================== -->
-  <main id="room-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-2.5 sm:py-4">
+  <main id="room-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-start">
 
       <!-- 左側主區：狀態／計時列 ＋ 棋盤 ＋ 棋盤正下方極簡操作列 -->
       <div class="lg:col-span-7 flex flex-col items-center">
         <!-- 擺盤研究室棋盤上方極簡狀態列（對弈室改由下方雙人計時列整合呈現，不重複） -->
-        <div id="classic-top-status-bar" class="hidden w-full max-w-[700px] mx-auto mb-2 px-3 py-1.5 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 text-xs">
+        <div id="classic-top-status-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span id="turn-stone-indicator" class="w-3 h-3 rounded-full bg-[#1C1917] border border-stone-400 shrink-0"></span>
             <span id="turn-status-text" class="font-bold text-stone-900 truncate">主線 · 第 0 / 0 手</span>
@@ -306,26 +306,26 @@
           <span id="turn-sub-hint" class="text-[11px] text-stone-500 shrink-0">點擊交叉點研究</span>
         </div>
 
-        <!-- 雙人對弈室單排整合計時列（桌機與手機共用，取代重複的上方狀態條與厚重選手卡） -->
-        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-2 px-2 sm:px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-2xs items-center justify-between gap-1.5 text-xs">
+        <!-- 雙人對弈室單排整合計時列（緊湊低高度，確保桌機版完整露出棋盤下方操作按鈕） -->
+        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-2 sm:px-2.5 py-0.5 rounded-xl bg-white border border-stone-200 shadow-2xs items-center justify-between gap-1.5 text-xs">
           <!-- 黑方計時區 -->
-          <div id="hud-black-pill" class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-transparent text-stone-800 min-w-0 transition-colors">
+          <div id="hud-black-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-transparent text-stone-800 min-w-0 transition-colors">
             <span class="w-2.5 h-2.5 rounded-full bg-[#1C1917] border border-stone-500 shrink-0"></span>
             <span id="hud-black-name" class="font-semibold text-[11px] sm:text-xs text-stone-800 max-w-[58px] sm:max-w-[110px] truncate">待入座</span>
-            <span id="hud-black-clock" class="font-mono font-bold text-xs sm:text-sm shrink-0">無限</span>
+            <span id="hud-black-clock" class="font-mono font-bold text-xs shrink-0">無限</span>
             <span id="hud-black-byo" class="hidden sm:inline text-[10px] text-stone-500 truncate"></span>
           </div>
 
-          <!-- 中央手數指示 -->
-          <div id="hud-center-info" class="flex items-center justify-center gap-1 min-w-0 px-1 text-[11px] font-medium text-stone-500 shrink-0">
+          <!-- 中央手數／勝負指示 -->
+          <div id="hud-center-info" class="flex items-center justify-center gap-1 min-w-0 px-1 text-[11px] font-semibold text-stone-600 shrink-0">
             <span id="hud-turn-dot" class="w-2 h-2 rounded-full bg-[#1C1917] border border-stone-400 shrink-0"></span>
             <span id="hud-center-text" class="truncate">第 1 手</span>
           </div>
 
           <!-- 白方計時區 -->
-          <div id="hud-white-pill" class="flex items-center gap-1.5 px-2 py-1 rounded-lg bg-transparent text-stone-800 min-w-0 transition-colors">
+          <div id="hud-white-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-transparent text-stone-800 min-w-0 transition-colors">
             <span id="hud-white-byo" class="hidden sm:inline text-[10px] text-stone-500 truncate"></span>
-            <span id="hud-white-clock" class="font-mono font-bold text-xs sm:text-sm shrink-0">無限</span>
+            <span id="hud-white-clock" class="font-mono font-bold text-xs shrink-0">無限</span>
             <span id="hud-white-name" class="font-semibold text-[11px] sm:text-xs text-stone-800 max-w-[58px] sm:max-w-[110px] truncate">待入座</span>
             <span class="w-2.5 h-2.5 rounded-full bg-white border border-stone-400 shrink-0"></span>
           </div>
@@ -339,27 +339,27 @@
         </div>
 
         <!-- 【雙人對弈室】棋盤正下方極簡操作列 -->
-        <div id="match-primary-action-bar" class="w-full max-w-[700px] mx-auto mt-3.5 space-y-2">
+        <div id="match-primary-action-bar" class="w-full max-w-[700px] mx-auto mt-2.5 space-y-2">
           <!-- 狀態 1：極簡 3 鍵（虛手 / 試下 / ⋯ 更多） -->
           <div id="match-pass-bar" class="grid grid-cols-3 gap-2">
-            <button id="board-pass-btn" type="button" class="py-2.5 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
+            <button id="board-pass-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
               <span>虛手</span>
               <span class="hidden sm:inline text-stone-400 font-normal ml-1">(Pass)</span>
             </button>
-            <button id="player-open-local-var-btn" type="button" class="py-2.5 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
+            <button id="player-open-local-var-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
               <span>試下</span>
             </button>
-            <button id="match-more-btn" type="button" class="py-2.5 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center gap-1">
+            <button id="match-more-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center gap-1">
               <span>⋯ 更多</span>
             </button>
           </div>
 
           <!-- 狀態 2：確認落子與取消（單一實心茶金主按鈕） -->
           <div id="match-confirm-bar" class="hidden grid grid-cols-3 gap-2">
-            <button id="confirm-move-btn" type="button" class="col-span-2 py-2.5 px-4 rounded-xl bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5">
+            <button id="confirm-move-btn" type="button" class="col-span-2 py-2 px-4 rounded-xl bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5">
               <span id="confirm-move-label">確認落子</span>
             </button>
-            <button id="cancel-move-btn" type="button" class="col-span-1 py-2.5 px-3 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 font-semibold text-xs sm:text-sm transition flex items-center justify-center">
+            <button id="cancel-move-btn" type="button" class="col-span-1 py-2 px-3 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 font-semibold text-xs sm:text-sm transition flex items-center justify-center">
               <span>取消</span>
             </button>
           </div>
@@ -5343,7 +5343,8 @@
           } else if (isStudy) {
             topLeftStatus = `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-500 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0"></span><span>擺盤研究</span></span>`;
           } else if (r.status === 'finished') {
-            topLeftStatus = `<span class="text-[11px] font-medium text-stone-400 shrink-0">已終局</span>`;
+            const winLbl = getMatchFinishedLabel(r);
+            topLeftStatus = `<span class="text-[11px] font-semibold text-stone-500 shrink-0">${winLbl}</span>`;
           } else if (isBetClosedWithPool) {
             topLeftStatus = `<span class="text-[11px] font-semibold text-amber-800 shrink-0">已封盤 · 彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span>`;
           } else {
@@ -7246,11 +7247,11 @@
           if (hudByo) hudByo.textContent = hudByoShort;
           if (hudPill) {
             if (isUrgent) {
-              hudPill.className = 'flex items-center gap-1.5 px-2 py-1 rounded-lg bg-rose-50 text-rose-700 ring-1 ring-rose-500 animate-pulse min-w-0 transition-colors';
+              hudPill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 ring-1 ring-rose-500 animate-pulse min-w-0 transition-colors';
             } else if (isActiveTurn) {
-              hudPill.className = 'flex items-center gap-1.5 px-2 py-1 rounded-lg bg-amber-50/90 text-stone-900 ring-1 ring-amber-700/70 min-w-0 transition-colors';
+              hudPill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-50/90 text-stone-900 ring-1 ring-amber-700/70 min-w-0 transition-colors';
             } else {
-              hudPill.className = 'flex items-center gap-1.5 px-2 py-1 rounded-lg bg-transparent text-stone-600 min-w-0 transition-colors';
+              hudPill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-transparent text-stone-600 min-w-0 transition-colors';
             }
           }
 
@@ -9540,13 +9541,13 @@
         const matchHudBar = document.getElementById('match-top-hud-bar');
         if (classicStatusBar) {
           classicStatusBar.className = isStudy
-            ? 'w-full max-w-[700px] mx-auto mb-2 px-3 py-1.5 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 text-xs'
+            ? 'w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 text-xs'
             : 'hidden';
         }
         if (matchHudBar) {
           matchHudBar.className = isStudy
             ? 'hidden'
-            : 'w-full max-w-[700px] mx-auto mb-2 px-2 sm:px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-2xs flex items-center justify-between gap-1.5 text-xs';
+            : 'w-full max-w-[700px] mx-auto mb-1.5 px-2 sm:px-2.5 py-0.5 rounded-xl bg-white border border-stone-200 shadow-2xs flex items-center justify-between gap-1.5 text-xs';
         }
         updateMobileRoomTabUI();
 
@@ -9583,7 +9584,7 @@
               if (specRender.isLocal) {
                 turnText.textContent = `🌿 ${specRender.branchName} · 第 ${specRender.cursor} / ${specRender.totalMoves} 手`;
               } else if (state.status === 'finished') {
-                turnText.textContent = `已終局 · 共 ${moveCount} 手`;
+                turnText.textContent = `${getMatchFinishedLabel(state)} · 共 ${moveCount} 手`;
               } else if (!state.blackUid || !state.whiteUid) {
                 turnText.textContent = '等待雙方入座開局';
               } else {
@@ -9607,7 +9608,7 @@
             if (turnDot) turnDot.className = `w-3.5 h-3.5 rounded-full border border-stone-400 shrink-0 ${t === 'B' ? 'bg-stone-900' : 'bg-white'}`;
             if (turnText) {
               if (state.status === 'finished') {
-                turnText.textContent = `已終局 · 共 ${moveCount} 手`;
+                turnText.textContent = `${getMatchFinishedLabel(state)} · 共 ${moveCount} 手`;
               } else if (!state.blackUid || !state.whiteUid) {
                 turnText.textContent = '等待雙方入座開局';
               } else {
@@ -9664,37 +9665,48 @@
         updateMyMatchesBadgeAndModal();
       }
 
+      function getMatchFinishedLabel(room) {
+        const w = room && room.result && room.result.winner;
+        if (w === 'B') return '黑方勝';
+        if (w === 'W') return '白方勝';
+        return '已終局';
+      }
+
       function updateMatchHudCenterInfo() {
         if (!state || state.mode !== 'match') return;
         const turnDotEl = document.getElementById('hud-turn-dot');
         const centerTextEl = document.getElementById('hud-center-text');
         const r = getMyRole();
         const moveCount = (state.moves || []).length;
+        const isFinished = state.status === 'finished';
+        const winColor = state.result && state.result.winner;
 
         if (r === 'S' || appState.spectatorLocalMatch) {
           const specRender = getMatchSpectatorRenderState();
-          const t = specRender.turn || 'B';
+          const dotColor = (!specRender.isLocal && isFinished && (winColor === 'B' || winColor === 'W'))
+            ? winColor
+            : (specRender.turn || 'B');
           if (turnDotEl) {
-            turnDotEl.className = `w-2 h-2 rounded-full border border-stone-400 shrink-0 ${t === 'B' ? 'bg-stone-900' : 'bg-white'}`;
+            turnDotEl.className = `w-2 h-2 rounded-full border border-stone-400 shrink-0 ${dotColor === 'B' ? 'bg-stone-900' : 'bg-white'}`;
           }
           if (centerTextEl) {
             const isMyTurnNow = r !== 'S' && state.status === 'playing' && state.blackUid && state.whiteUid && state.turn === r;
             centerTextEl.textContent = specRender.isLocal
               ? (isMyTurnNow ? `🔔輪到您 · 推演${specRender.cursor}/${specRender.totalMoves}` : `推演 ${specRender.cursor}/${specRender.totalMoves}`)
-              : state.status === 'finished'
-                ? '已終局'
+              : isFinished
+                ? getMatchFinishedLabel(state)
                 : (!state.blackUid || !state.whiteUid)
                   ? '等待入座'
                   : `第 ${moveCount + 1} 手`;
           }
         } else {
-          const t = state.turn || 'B';
+          const dotColor = (isFinished && (winColor === 'B' || winColor === 'W')) ? winColor : (state.turn || 'B');
           if (turnDotEl) {
-            turnDotEl.className = `w-2 h-2 rounded-full border border-stone-400 shrink-0 ${t === 'B' ? 'bg-stone-900' : 'bg-white'}`;
+            turnDotEl.className = `w-2 h-2 rounded-full border border-stone-400 shrink-0 ${dotColor === 'B' ? 'bg-stone-900' : 'bg-white'}`;
           }
           if (centerTextEl) {
-            centerTextEl.textContent = state.status === 'finished'
-              ? '已終局'
+            centerTextEl.textContent = isFinished
+              ? getMatchFinishedLabel(state)
               : (!state.blackUid || !state.whiteUid)
                 ? '等待入座'
                 : `第 ${moveCount + 1} 手`;
@@ -10333,8 +10345,8 @@
           noticeHtml = betInfo.reason;
         } else if (betInfo.state === 'finished') {
           if (badgeEl) {
-            badgeEl.textContent = totalPoolBi > 0n ? '結算中...' : '已終局';
-            badgeEl.className = 'text-[11px] font-medium text-stone-500 shrink-0';
+            badgeEl.textContent = totalPoolBi > 0n ? '結算中...' : getMatchFinishedLabel(state);
+            badgeEl.className = 'text-[11px] font-semibold text-stone-600 shrink-0';
           }
           if (totalPoolBi > 0n) {
             noticeHtml = '對局已結束，雲端伺服器正在進行彩池自動派彩／退點結算...';
