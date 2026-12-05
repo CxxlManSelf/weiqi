@@ -18,8 +18,8 @@
     html, body {
       margin: 0;
       padding: 0;
-      background-color: #f5f3ef;
-      color: #1f2937;
+      background-color: #faf8f4;
+      color: #1c1917;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
@@ -38,7 +38,7 @@
     }
     @media (min-width: 1024px) {
       .board-responsive-frame {
-        width: min(100%, 700px, calc(100dvh - 145px));
+        width: min(100%, 700px, calc(100dvh - 172px));
         max-width: 700px;
       }
     }
@@ -65,220 +65,268 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- ==================== 極簡單排頂部導覽列 ==================== -->
-  <header class="sticky top-0 z-30 bg-stone-900 text-stone-100 border-b border-stone-800 shadow-sm">
+  <!-- ==================== 極簡單排頂部導覽列（3 色圍棋設計系統） ==================== -->
+  <header class="sticky top-0 z-30 bg-[#1C1917] text-[#F5F5F4] border-b border-stone-800">
     <!-- 大廳模式頂部列 -->
     <div id="header-lobby-bar" class="max-w-6xl mx-auto px-3 sm:px-5 h-12 flex items-center justify-between gap-2">
-      <div class="flex items-center gap-2 min-w-0">
-        <span class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-amber-500 text-stone-950 font-black text-sm shrink-0">棋</span>
-        <span class="font-bold text-sm sm:text-base tracking-wide truncate">棋弈點</span>
-        <span id="firebase-status-badge" class="hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-800 border border-stone-700 text-[11px] font-semibold text-amber-300 shrink-0">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <!-- 極簡黑白圍棋子標誌 -->
+        <span class="relative inline-flex items-center justify-center w-7 h-7 shrink-0" aria-hidden="true">
+          <span class="w-4 h-4 rounded-full bg-stone-950 border border-stone-500 absolute left-0 top-0.5"></span>
+          <span class="w-4 h-4 rounded-full bg-[#FAF8F4] border border-stone-400 absolute right-0 bottom-0.5 shadow-xs"></span>
+        </span>
+        <span class="font-bold text-sm sm:text-base tracking-wide truncate text-[#FAF8F4]">棋弈點</span>
+        <span id="firebase-status-badge" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-400 shrink-0 ml-1">
           <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
-          <span>連線 RTDB 中...</span>
+          <span>連線中</span>
         </span>
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="my-matches-btn-lobby" type="button" title="我的對戰房間" aria-label="我的對戰房間" class="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-stone-800 hover:bg-stone-700 active:bg-stone-600 border border-stone-700 text-sm transition shrink-0">
-          <span>⚔️</span>
-          <span id="my-matches-badge-lobby" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-stone-950 font-black text-[10px] leading-none flex items-center justify-center shadow-xs">0</span>
+        <button id="my-matches-btn-lobby" type="button" title="我的對戰房間" aria-label="我的對戰房間" class="relative inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/15 active:bg-white/20 border border-white/10 text-xs font-medium text-[#F5F5F4] transition shrink-0">
+          <!-- 單色線條雙刀對峙圖示 -->
+          <svg class="w-3.5 h-3.5 text-[#F5F5F4] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
+            <path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>
+            <path d="M9.5 17.5L21 6V3h-3L6.5 14.5"/>
+            <path d="M11 19l-6-6"/><path d="M8 16l-4 4"/><path d="M5 21l-2-2"/>
+          </svg>
+          <span>我的對戰</span>
+          <span id="my-matches-badge-lobby" class="hidden min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-stone-950 font-black text-[10px] leading-none flex items-center justify-center">0</span>
         </button>
-        <button id="edit-nickname-btn-lobby" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-800 hover:bg-stone-700 border border-stone-700 text-xs sm:text-sm font-medium transition shrink-0">
-          <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
-          <span class="header-nickname-text max-w-[110px] sm:max-w-[160px] truncate">棋友</span>
-          <span class="text-stone-400 text-xs">✎</span>
+        <button id="edit-nickname-btn-lobby" type="button" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-medium text-[#F5F5F4] transition shrink-0">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <span class="header-nickname-text max-w-[84px] sm:max-w-[150px] truncate">棋友</span>
         </button>
       </div>
     </div>
 
-    <!-- 房間模式極簡單排頂部列 -->
+    <!-- 房間模式極簡單排頂部列（手機收斂「我的對戰」為雙刀圓鈕省空間，桌機顯示文字） -->
     <div id="header-room-bar" class="hidden max-w-7xl mx-auto px-2.5 sm:px-5 h-11 flex items-center justify-between gap-1.5">
-      <button id="back-to-lobby-btn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-800 hover:bg-stone-700 active:bg-stone-600 border border-stone-700 text-xs font-semibold text-stone-100 shrink-0 transition">
-        <span>←</span>
+      <button id="back-to-lobby-btn" type="button" class="inline-flex items-center gap-1 h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/15 active:bg-white/20 text-xs font-medium text-[#F5F5F4] shrink-0 transition">
+        <svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
         <span>大廳</span>
       </button>
 
       <div class="flex items-center gap-1 min-w-0">
-        <button id="copy-room-code-btn" type="button" title="點擊複製房號" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-stone-800/90 hover:bg-stone-700 border border-stone-700/90 text-xs font-medium text-amber-300 min-w-0 truncate transition">
+        <button id="copy-room-code-btn" type="button" title="點擊複製房號" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-medium text-stone-200 min-w-0 truncate transition">
           <span id="header-room-meta" class="truncate">19路 · #000000</span>
-          <span class="text-[11px] opacity-80 shrink-0">📋</span>
+          <svg class="w-3.5 h-3.5 text-stone-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
         </button>
-        <button id="copy-room-link-btn" type="button" title="複製房間超連結" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-600/90 hover:bg-amber-500 text-white text-xs font-bold shrink-0 transition">
-          <span>🔗</span>
-          <span class="hidden sm:inline">分享連結</span>
+        <button id="copy-room-link-btn" type="button" title="複製房間分享連結" aria-label="複製房間分享連結" class="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-white/15 text-stone-200 shrink-0 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.59 13.51l6.83 3.98M15.41 6.51l-6.82 3.98"/></svg>
         </button>
       </div>
 
       <div class="flex items-center gap-1.5 shrink-0">
-        <button id="my-matches-btn-room" type="button" title="我的對戰房間" aria-label="我的對戰房間" class="relative inline-flex items-center justify-center w-8 h-8 rounded-full bg-stone-800 hover:bg-stone-700 active:bg-stone-600 border border-stone-700 text-sm transition shrink-0">
-          <span>⚔️</span>
-          <span id="my-matches-badge-room" class="hidden absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-stone-950 font-black text-[10px] leading-none flex items-center justify-center shadow-xs">0</span>
+        <button id="my-matches-btn-room" type="button" title="我的對戰房間" aria-label="我的對戰房間" class="relative inline-flex items-center justify-center gap-1.5 w-8 sm:w-auto sm:px-2.5 h-8 rounded-full bg-white/10 hover:bg-white/15 active:bg-white/20 border border-white/10 text-xs font-medium text-[#F5F5F4] transition shrink-0">
+          <!-- 單色線條雙刀對峙圖示 -->
+          <svg class="w-3.5 h-3.5 text-[#F5F5F4] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/>
+            <path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>
+            <path d="M9.5 17.5L21 6V3h-3L6.5 14.5"/>
+            <path d="M11 19l-6-6"/><path d="M8 16l-4 4"/><path d="M5 21l-2-2"/>
+          </svg>
+          <span class="hidden sm:inline">我的對戰</span>
+          <span id="my-matches-badge-room" class="hidden absolute -top-1 -right-1 sm:static min-w-[16px] h-4 px-1 rounded-full bg-emerald-500 text-stone-950 font-black text-[10px] leading-none flex items-center justify-center">0</span>
         </button>
-        <button id="edit-nickname-btn-room" type="button" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-stone-800 hover:bg-stone-700 border border-stone-700 text-xs font-medium shrink-0 transition">
-          <span id="header-role-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
-          <span id="header-role-badge" class="text-[11px] font-bold text-emerald-300 shrink-0">旁觀</span>
-          <span class="text-stone-600 text-[10px]">|</span>
-          <span class="header-nickname-text max-w-[68px] sm:max-w-[130px] truncate">棋友</span>
-          <span class="text-stone-400 text-[11px] shrink-0">✎</span>
+        <button id="edit-nickname-btn-room" type="button" class="inline-flex items-center gap-1.5 h-8 px-2.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/10 text-xs font-medium text-[#F5F5F4] shrink-0 transition">
+          <span id="header-role-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <span id="header-role-badge" class="hidden sm:inline text-[11px] font-semibold text-stone-300 shrink-0">旁觀</span>
+          <span class="hidden sm:inline text-stone-600 text-[10px]">·</span>
+          <span class="header-nickname-text max-w-[56px] sm:max-w-[120px] truncate">棋友</span>
         </button>
       </div>
     </div>
   </header>
 
-  <!-- ==================== 遊戲大廳視圖 ==================== -->
+  <!-- ==================== 遊戲大廳視圖（暖宣紙極簡 3 色排版） ==================== -->
   <main id="lobby-view" class="flex-1 max-w-6xl w-full mx-auto px-3 sm:px-5 py-4">
     <!-- Firebase 連線異常提示橫幅（僅在連線失敗時顯示） -->
-    <div id="firebase-error-banner" class="hidden mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-300 text-rose-900 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
+    <div id="firebase-error-banner" class="hidden mb-3 p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-900 text-xs sm:text-sm flex flex-wrap items-center justify-between gap-2">
       <div class="space-y-0.5">
-        <div class="font-bold">⚠️ Firebase Realtime Database 連線異常</div>
-        <div id="firebase-error-detail" class="text-xs text-rose-700">請確認已在 Firebase Console 啟用 Realtime Database，且安全規則與 App Check 設定正確。</div>
+        <div class="font-bold">Firebase 連線異常</div>
+        <div id="firebase-error-detail" class="text-xs text-rose-700">請確認網路連線，或點擊右側重新連線。</div>
       </div>
-      <button id="retry-firebase-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shrink-0 transition">🔄 重新連線</button>
+      <button id="retry-firebase-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shrink-0 transition">重新連線</button>
     </div>
 
-    <!-- 頂部操作與篩選列 -->
-    <div class="flex flex-wrap items-center justify-between gap-2.5 mb-4">
-      <div class="flex items-center gap-1.5 bg-stone-200/80 p-1 rounded-xl overflow-x-auto max-w-full">
-        <button type="button" data-lobby-tab="all" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-white text-stone-900 shadow-sm whitespace-nowrap transition">全部房間</button>
-        <button type="button" data-lobby-tab="match" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-900 whitespace-nowrap transition">⚔️ 雙人對弈</button>
-        <button type="button" data-lobby-tab="study" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-900 whitespace-nowrap transition">🔬 擺盤研究</button>
-        <button type="button" data-lobby-tab="records" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-semibold text-stone-600 hover:text-stone-900 whitespace-nowrap transition">☁️ 我的棋譜</button>
+    <!-- 搜尋列 ＋ 主操作按鈕（手機併排省高度，桌機寬裕呈現） -->
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
+      <!-- 4 分頁切換（極簡去 Emoji） -->
+      <div class="order-2 sm:order-1 grid grid-cols-4 sm:inline-flex items-center gap-1 bg-stone-200/75 p-1 rounded-xl">
+        <button type="button" data-lobby-tab="all" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-white text-stone-900 shadow-2xs whitespace-nowrap transition"><span class="sm:hidden">全部</span><span class="hidden sm:inline">全部房間</span></button>
+        <button type="button" data-lobby-tab="match" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 whitespace-nowrap transition"><span class="sm:hidden">對弈</span><span class="hidden sm:inline">雙人對弈</span></button>
+        <button type="button" data-lobby-tab="study" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 whitespace-nowrap transition"><span class="sm:hidden">擺盤</span><span class="hidden sm:inline">擺盤研究</span></button>
+        <button type="button" data-lobby-tab="records" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 whitespace-nowrap transition"><span class="sm:hidden">棋譜</span><span class="hidden sm:inline">我的棋譜</span></button>
       </div>
 
-      <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
-        <a href="#lobby-chat-section" class="lg:hidden inline-flex items-center gap-1 px-3 py-2 rounded-xl bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold transition">
-          <span>💬 大廳聊天</span>
-        </a>
-        <button id="open-create-modal-btn" type="button" class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs sm:text-sm font-bold shadow-sm transition">
-          <span>＋ 建立房間</span>
+      <!-- 單一實心茶金主按鈕 -->
+      <div class="order-1 sm:order-2 flex items-center gap-2">
+        <form id="lobby-search-form" class="flex-1 sm:hidden flex items-center gap-1.5">
+          <div class="relative flex-1">
+            <svg class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+            <input id="lobby-search-input-mobile-proxy" type="text" placeholder="搜尋房名、房號或暱稱..." class="w-full pl-9 pr-7 py-2 rounded-xl bg-white border border-stone-200 focus:border-amber-700 focus:outline-none text-xs" />
+          </div>
+        </form>
+        <button id="open-create-modal-btn" type="button" class="inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white text-xs sm:text-sm font-bold shadow-xs shrink-0 transition">
+          <span>＋</span>
+          <span class="sm:hidden">開房</span>
+          <span class="hidden sm:inline">建立房間</span>
         </button>
       </div>
     </div>
 
-    <!-- 搜尋與房號/連結快速進房列 -->
-    <form id="lobby-search-form" class="mb-4 flex items-center gap-2">
+    <!-- 桌機與完整搜尋列（含快速進房） -->
+    <form id="lobby-search-form-main" class="hidden sm:flex mb-4 items-center gap-2">
       <div class="relative flex-1">
-        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-stone-400 text-sm">🔍</span>
-        <input id="lobby-search-input" type="text" placeholder="搜尋房名、房號、貼上房間連結或棋友暱稱..." class="w-full pl-9 pr-8 py-2 rounded-xl bg-white border border-stone-300 focus:border-amber-500 focus:outline-none text-xs sm:text-sm" />
+        <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+        <input id="lobby-search-input" type="text" placeholder="搜尋房名、房號、貼上房間連結或棋友暱稱..." class="w-full pl-10 pr-8 py-2 rounded-xl bg-white border border-stone-200 focus:border-amber-700 focus:outline-none text-xs sm:text-sm" />
         <button id="clear-search-btn" type="button" title="清除搜尋" aria-label="清除搜尋" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs font-bold">✕</button>
       </div>
-      <button id="lobby-search-submit-btn" type="submit" class="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 disabled:opacity-60 text-white text-xs sm:text-sm font-bold shrink-0 shadow-xs transition">搜尋</button>
-      <button id="quick-enter-by-query-btn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shrink-0 shadow-xs transition">立即進房 →</button>
+      <button id="lobby-search-submit-btn" type="submit" class="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 disabled:opacity-60 text-stone-800 text-xs sm:text-sm font-semibold shrink-0 transition">搜尋</button>
+      <button id="quick-enter-by-query-btn" type="button" class="hidden px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-bold shrink-0 transition">立即進房 →</button>
     </form>
+
+    <!-- 手機版快速進房提示鈕（輸入房號／連結時出現） -->
+    <div id="mobile-quick-enter-row" class="sm:hidden hidden mb-3 flex items-center gap-2">
+      <button id="mobile-search-submit-btn" type="button" class="flex-1 py-1.5 rounded-xl bg-white border border-stone-300 text-stone-800 text-xs font-semibold">搜尋雲端</button>
+      <button id="mobile-quick-enter-btn" type="button" class="hidden flex-1 py-1.5 rounded-xl bg-stone-900 text-white text-xs font-bold">立即進房 →</button>
+    </div>
 
     <!-- 大廳雙欄主體 -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <!-- 左側：房間列表與我的棋譜 -->
       <div class="lg:col-span-7 space-y-3">
         <div id="lobby-rooms-container">
-          <div class="flex items-center justify-between gap-2 mb-2 px-1">
+          <div class="flex items-center justify-between gap-2 mb-2.5 px-0.5">
             <div class="flex items-center gap-2 min-w-0 flex-wrap">
-              <span id="lobby-rooms-count-label" class="text-xs font-semibold text-stone-500">正在從 Firebase 載入房間...</span>
-              <span id="lobby-waiting-count-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-black">🔥 0 間等待對局</span>
+              <span id="lobby-rooms-count-label" class="text-xs font-semibold text-stone-500">載入房間中...</span>
+              <span id="lobby-waiting-count-badge" class="hidden text-xs font-semibold text-amber-700">· 0 間等待應戰</span>
             </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <span class="hidden sm:inline text-[11px] text-stone-400">條件索引即時同步</span>
-              <button id="refresh-rooms-btn" type="button" class="px-2 py-0.5 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-bold transition">🔄 刷新雲端</button>
+            <div class="flex items-center gap-3 shrink-0">
+              <a href="#lobby-chat-section" class="lg:hidden inline-flex items-center gap-1 text-xs font-medium text-stone-600 hover:text-stone-900 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                <span>聊天室</span>
+              </a>
+              <button id="refresh-rooms-btn" type="button" class="inline-flex items-center gap-1 text-xs font-medium text-stone-500 hover:text-stone-900 transition">
+                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+                <span>刷新</span>
+              </button>
             </div>
           </div>
           <div id="lobby-rooms-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
         </div>
 
-        <div id="lobby-records-container" class="hidden space-y-2.5">
-          <!-- 獨一雲端棋譜識別碼管理卡片 -->
-          <div class="p-3 rounded-2xl bg-amber-50/90 border border-amber-200 space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
-                <span class="text-xs font-bold text-amber-950 shrink-0">🔑 雲端棋譜識別碼：</span>
-                <span id="vault-code-display" class="px-2 py-0.5 rounded-lg bg-white border border-amber-300 font-mono font-black text-xs text-amber-900 select-all">WQ-0000-KAYA</span>
-                <span id="vault-stats-badge" class="px-2 py-0.5 rounded-lg bg-emerald-100 border border-emerald-300 text-emerald-900 font-bold text-[11px] shrink-0">🏆 0勝 0敗</span>
-                <span id="vault-points-badge" class="px-2 py-0.5 rounded-lg bg-amber-100 border border-amber-300 text-amber-950 font-bold text-[11px] shrink-0">⭐ 棋弈點數 0</span>
-                <span id="vault-valid-wins-badge" class="px-2 py-0.5 rounded-lg bg-indigo-100 border border-indigo-300 text-indigo-900 font-bold text-[11px] shrink-0">🏅 有效勝績 0 (0/5)</span>
+        <div id="lobby-records-container" class="hidden space-y-3">
+          <!-- 獨一雲端識別碼與 3 欄數字統計卡片（去彩色藥丸化） -->
+          <div class="p-4 rounded-2xl bg-white border border-stone-200 shadow-2xs space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-stone-100">
+              <div class="min-w-0">
+                <div class="text-[11px] text-stone-500">雲端棋譜識別碼</div>
+                <div id="vault-code-display" class="font-mono font-bold text-sm text-stone-900 select-all mt-0.5 truncate">WQ-0000-KAYA</div>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button id="copy-vault-code-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold transition">📋 複製</button>
-                <button id="switch-vault-code-btn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold transition">🔄 切換／自訂</button>
+                <button id="copy-vault-code-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 text-xs font-semibold transition">複製</button>
+                <button id="switch-vault-code-btn" type="button" class="px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-semibold transition">切換／自訂</button>
               </div>
             </div>
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-amber-200/70 text-[11px] text-amber-900/90">
-              <span>免登入跨手機／電腦與所有升級版本永久同步</span>
-              <div class="flex items-center gap-1.5">
-                <button id="export-vault-backup-btn" type="button" class="px-2 py-0.5 rounded bg-white hover:bg-amber-100 border border-amber-300 font-bold text-amber-900 transition">📦 匯出備份</button>
-                <button id="import-vault-backup-btn" type="button" class="px-2 py-0.5 rounded bg-white hover:bg-amber-100 border border-amber-300 font-bold text-amber-900 transition">📥 還原備份</button>
+
+            <!-- 3 欄清爽 KPI 統計（純資訊無按鈕外框） -->
+            <div class="grid grid-cols-3 divide-x divide-stone-100 text-center py-0.5">
+              <div class="px-1">
+                <div class="text-[11px] text-stone-500">對局戰績</div>
+                <div id="vault-stats-badge" class="font-bold text-xs sm:text-sm text-stone-900 mt-0.5">0勝 0敗</div>
+              </div>
+              <div class="px-1">
+                <div class="text-[11px] text-stone-500">棋弈點數</div>
+                <div id="vault-points-badge" class="font-mono font-black text-sm sm:text-base text-amber-700 mt-0.5">0</div>
+              </div>
+              <div class="px-1">
+                <div class="text-[11px] text-stone-500">有效勝績</div>
+                <div id="vault-valid-wins-badge" class="font-bold text-xs sm:text-sm text-stone-900 mt-0.5">0 (0/5)</div>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-stone-100 text-xs">
+              <span class="text-[11px] text-stone-400">跨裝置自動同步棋譜與點數</span>
+              <div class="flex items-center gap-3">
+                <button id="export-vault-backup-btn" type="button" class="text-stone-600 hover:text-stone-900 font-medium transition">匯出備份</button>
+                <span class="text-stone-300">·</span>
+                <button id="import-vault-backup-btn" type="button" class="text-stone-600 hover:text-stone-900 font-medium transition">還原備份</button>
                 <input id="vault-backup-file-input" type="file" accept=".json,application/json" class="hidden" />
               </div>
             </div>
           </div>
 
           <div class="flex items-center justify-between px-1">
-            <span id="lobby-records-count-label" class="text-xs font-semibold text-stone-500">☁️ 獨立雲端棋譜庫</span>
-            <button id="lobby-import-sgf-btn" type="button" class="text-xs font-bold text-amber-700 hover:text-amber-800 underline">＋ 匯入 SGF 至雲端</button>
+            <span id="lobby-records-count-label" class="text-xs font-semibold text-stone-500">雲端棋譜庫</span>
+            <button id="lobby-import-sgf-btn" type="button" class="text-xs font-semibold text-amber-700 hover:text-amber-800 transition">＋ 匯入 SGF</button>
           </div>
           <div id="lobby-records-grid" class="space-y-2.5"></div>
         </div>
       </div>
 
-      <!-- 右側：大廳線上聊天室（最多保存 300 則留言） -->
-      <aside id="lobby-chat-section" class="lg:col-span-5 lg:sticky lg:top-16 bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden flex flex-col">
-        <div class="px-3.5 py-2.5 bg-stone-100 border-b border-stone-200 flex items-center justify-between">
-          <div class="flex items-center gap-1.5">
-            <span class="text-sm">💬</span>
-            <h2 class="font-bold text-xs sm:text-sm text-stone-800">大廳線上聊天室</h2>
-          </div>
-          <span id="lobby-chat-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-stone-200 text-stone-600">0 / 300 則</span>
+      <!-- 右側：大廳線上聊天室（極簡白卡） -->
+      <aside id="lobby-chat-section" class="lg:col-span-5 lg:sticky lg:top-16 bg-white rounded-2xl border border-stone-200 shadow-2xs overflow-hidden flex flex-col">
+        <div class="px-4 py-2.5 bg-white border-b border-stone-100 flex items-center justify-between">
+          <h2 class="font-bold text-xs sm:text-sm text-stone-900">大廳聊天室</h2>
+          <span id="lobby-chat-count" class="text-[11px] font-medium text-stone-400">0 / 300</span>
         </div>
 
-        <div class="px-3 py-2 bg-stone-50 border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
-          <button type="button" data-lobby-quick="大家好！" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">大家好！</button>
-          <button type="button" data-lobby-quick="19路求對手！" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">19路求對手！</button>
-          <button type="button" data-lobby-quick="13路來一局" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">13路來一局</button>
-          <button type="button" data-lobby-quick="9路快棋！" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">9路快棋！</button>
-          <button type="button" data-lobby-quick="歡迎進房研究" class="lobby-quick-btn px-2 py-1 rounded-lg bg-white hover:bg-amber-50 border border-stone-200 text-[11px] font-medium text-stone-700 whitespace-nowrap">歡迎進房研究</button>
+        <div class="px-3 py-2 bg-[#FAF8F4]/70 border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
+          <button type="button" data-lobby-quick="大家好！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">大家好！</button>
+          <button type="button" data-lobby-quick="19路求對手！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">19路求對手！</button>
+          <button type="button" data-lobby-quick="13路來一局" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">13路來一局</button>
+          <button type="button" data-lobby-quick="9路快棋！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">9路快棋！</button>
+          <button type="button" data-lobby-quick="歡迎進房研究" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">歡迎進房研究</button>
         </div>
 
-        <div id="lobby-chat-messages" class="p-3 h-64 sm:h-80 overflow-y-auto thin-scroll space-y-2 text-xs sm:text-sm bg-stone-50/40"></div>
+        <div id="lobby-chat-messages" class="p-3.5 h-64 sm:h-80 overflow-y-auto thin-scroll space-y-2.5 text-xs sm:text-sm bg-white"></div>
 
-        <form id="lobby-chat-form" class="p-2.5 bg-white border-t border-stone-200 flex items-center gap-2">
-          <input id="lobby-chat-input" type="text" maxlength="200" placeholder="在大廳約戰或打聲招呼..." class="flex-1 px-3 py-1.5 rounded-xl bg-stone-100 focus:bg-white border border-stone-200 focus:border-amber-500 focus:outline-none text-xs sm:text-sm" />
-          <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-white text-xs font-bold shrink-0 transition">發送</button>
+        <form id="lobby-chat-form" class="p-2.5 bg-white border-t border-stone-100 flex items-center gap-2">
+          <input id="lobby-chat-input" type="text" maxlength="200" placeholder="輸入聊天訊息..." class="flex-1 px-3 py-1.5 rounded-xl bg-[#FAF8F4] focus:bg-white border border-stone-200 focus:border-amber-700 focus:outline-none text-xs sm:text-sm" />
+          <button type="submit" class="px-4 py-1.5 rounded-xl bg-[#1C1917] hover:bg-stone-800 text-white text-xs font-bold shrink-0 transition">發送</button>
         </form>
       </aside>
     </div>
   </main>
 
-  <!-- ==================== 房間視圖（雙人對弈 / 擺盤研究室） ==================== -->
-  <main id="room-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-2 sm:py-3">
+  <!-- ==================== 房間視圖（雙人對弈 / 擺盤研究室 · 極簡 3 色分頁佈局） ==================== -->
+  <main id="room-view" class="hidden flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-1.5 sm:py-2.5">
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-5 items-start">
 
-      <!-- 左側主區：狀態列 + 棋盤 + 棋盤正下方快捷操作列 -->
+      <!-- 左側主區：狀態／計時列 ＋ 棋盤 ＋ 棋盤正下方極簡操作列 -->
       <div class="lg:col-span-7 flex flex-col items-center">
-        <!-- 棋盤上方狀態列（桌面版及擺盤研究室顯示） -->
-        <div id="classic-top-status-bar" class="w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-xs flex items-center justify-between gap-2 text-xs sm:text-sm">
+        <!-- 擺盤研究室棋盤上方極簡狀態列（對弈室改由下方雙人計時列整合呈現，不重複） -->
+        <div id="classic-top-status-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
-            <span id="turn-stone-indicator" class="w-3.5 h-3.5 rounded-full bg-stone-900 border border-stone-400 shrink-0"></span>
-            <span id="turn-status-text" class="font-bold text-stone-800 truncate">黑方回合 · 第 1 手</span>
+            <span id="turn-stone-indicator" class="w-3 h-3 rounded-full bg-[#1C1917] border border-stone-400 shrink-0"></span>
+            <span id="turn-status-text" class="font-bold text-stone-900 truncate">主線 · 第 0 / 0 手</span>
           </div>
-          <span id="turn-sub-hint" class="text-[11px] sm:text-xs text-stone-500 shrink-0">點擊交叉點落子</span>
+          <span id="turn-sub-hint" class="text-[11px] text-stone-500 shrink-0">點擊交叉點研究</span>
         </div>
 
-        <!-- 手機／平板雙人對弈單排迷你計時 HUD -->
-        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-2 py-1 rounded-xl bg-white border border-stone-200 shadow-xs items-center justify-between gap-1.5 text-xs">
-          <!-- 黑方計時膠囊 -->
-          <div id="hud-black-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-stone-100 text-stone-800 min-w-0 transition-colors">
-            <span class="w-2.5 h-2.5 rounded-full bg-stone-900 border border-stone-500 shrink-0"></span>
-            <span id="hud-black-clock" class="font-mono font-black text-xs shrink-0">無限</span>
-            <span id="hud-black-byo" class="text-[10px] font-bold opacity-85 truncate"></span>
+        <!-- 雙人對弈室單排整合計時列（緊湊低高度，確保桌機版完整露出棋盤下方操作按鈕） -->
+        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-2 sm:px-2.5 py-0.5 rounded-xl bg-white border border-stone-200 shadow-2xs items-center justify-between gap-1.5 text-xs">
+          <!-- 黑方計時區 -->
+          <div id="hud-black-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-transparent text-stone-800 min-w-0 transition-colors">
+            <span class="w-2.5 h-2.5 rounded-full bg-[#1C1917] border border-stone-500 shrink-0"></span>
+            <span id="hud-black-name" class="font-semibold text-[11px] sm:text-xs text-stone-800 max-w-[58px] sm:max-w-[110px] truncate">待入座</span>
+            <span id="hud-black-clock" class="font-mono font-bold text-xs shrink-0">無限</span>
+            <span id="hud-black-byo" class="hidden sm:inline text-[10px] text-stone-500 truncate"></span>
           </div>
 
-          <!-- 中央手數指示 -->
-          <div id="hud-center-info" class="flex items-center justify-center gap-1 min-w-0 px-1 text-[11px] font-bold text-stone-600">
-            <span id="hud-turn-dot" class="w-2 h-2 rounded-full bg-stone-900 border border-stone-400 shrink-0"></span>
+          <!-- 中央手數／勝負指示 -->
+          <div id="hud-center-info" class="flex items-center justify-center gap-1 min-w-0 px-1 text-[11px] font-semibold text-stone-600 shrink-0">
+            <span id="hud-turn-dot" class="w-2 h-2 rounded-full bg-[#1C1917] border border-stone-400 shrink-0"></span>
             <span id="hud-center-text" class="truncate">第 1 手</span>
           </div>
 
-          <!-- 白方計時膠囊 -->
-          <div id="hud-white-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-stone-100 text-stone-800 min-w-0 transition-colors">
-            <span id="hud-white-byo" class="text-[10px] font-bold opacity-85 truncate"></span>
-            <span id="hud-white-clock" class="font-mono font-black text-xs shrink-0">無限</span>
+          <!-- 白方計時區 -->
+          <div id="hud-white-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-transparent text-stone-800 min-w-0 transition-colors">
+            <span id="hud-white-byo" class="hidden sm:inline text-[10px] text-stone-500 truncate"></span>
+            <span id="hud-white-clock" class="font-mono font-bold text-xs shrink-0">無限</span>
+            <span id="hud-white-name" class="font-semibold text-[11px] sm:text-xs text-stone-800 max-w-[58px] sm:max-w-[110px] truncate">待入座</span>
             <span class="w-2.5 h-2.5 rounded-full bg-white border border-stone-400 shrink-0"></span>
           </div>
         </div>
@@ -286,415 +334,513 @@
         <!-- 棋盤畫布容器 -->
         <div id="board-viewport" class="board-responsive-frame mx-auto relative flex items-center justify-center">
           <canvas id="go-board"></canvas>
-          <div id="board-floating-bubble" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-full bg-stone-900/90 text-white text-xs font-bold shadow-lg whitespace-nowrap"></div>
-          <div id="board-eval-badge" class="hidden pointer-events-none absolute bottom-2.5 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-stone-900/90 text-white border border-amber-400/60 text-[11px] sm:text-xs font-bold shadow-lg whitespace-nowrap"></div>
+          <div id="board-floating-bubble" class="hidden pointer-events-none absolute top-3 left-1/2 -translate-x-1/2 z-10 px-3.5 py-1.5 rounded-full bg-[#1C1917]/90 text-white text-xs font-semibold shadow-lg whitespace-nowrap"></div>
+          <div id="board-eval-badge" class="hidden pointer-events-none absolute bottom-0 translate-y-1/2 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-[#1C1917]/90 text-white border border-amber-500/50 text-[11px] sm:text-xs font-semibold shadow-lg whitespace-nowrap flex items-center gap-1.5"></div>
         </div>
 
-        <!-- 【雙人對弈室】棋盤正下方獨立操作列 -->
-        <div id="match-primary-action-bar" class="w-full max-w-[700px] mx-auto mt-2 space-y-2">
-          <!-- 狀態 1：虛手 (Pass) 與對弈者本地變化圖入口 -->
-          <div id="match-pass-bar" class="grid grid-cols-2 gap-2">
-            <button id="board-pass-btn" type="button" class="py-2.5 px-3 rounded-xl bg-white hover:bg-stone-100 active:bg-stone-200 border border-stone-300 text-stone-800 font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5">
-              <span>✋</span>
-              <span>虛手 (Pass)</span>
+        <!-- 【雙人對弈室】棋盤正下方極簡操作列 -->
+        <div id="match-primary-action-bar" class="w-full max-w-[700px] mx-auto mt-2.5 space-y-2">
+          <!-- 狀態 1：極簡 3 鍵（虛手 / 試下 / ⋯ 更多） -->
+          <div id="match-pass-bar" class="grid grid-cols-3 gap-2">
+            <button id="board-pass-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
+              <span>虛手</span>
+              <span class="hidden sm:inline text-stone-400 font-normal ml-1">(Pass)</span>
             </button>
-            <button id="player-open-local-var-btn" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-50 hover:bg-emerald-100 active:bg-emerald-200 border border-emerald-300 text-emerald-900 font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5">
-              <span>🌿</span>
-              <span>本地變化圖</span>
+            <button id="player-open-local-var-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
+              <span>試下</span>
+            </button>
+            <button id="match-more-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center gap-1">
+              <span>⋯ 更多</span>
             </button>
           </div>
 
-          <!-- 狀態 2：確認落子與取消 -->
+          <!-- 狀態 2：確認落子與取消（單一實心茶金主按鈕） -->
           <div id="match-confirm-bar" class="hidden grid grid-cols-3 gap-2">
-            <button id="confirm-move-btn" type="button" class="col-span-2 py-2.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold text-xs sm:text-sm shadow-sm transition flex items-center justify-center gap-1.5">
-              <span>✓</span>
+            <button id="confirm-move-btn" type="button" class="col-span-2 py-2 px-4 rounded-xl bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5">
               <span id="confirm-move-label">確認落子</span>
             </button>
-            <button id="cancel-move-btn" type="button" class="col-span-1 py-2.5 px-3 rounded-xl bg-stone-200 hover:bg-stone-300 active:bg-stone-400 text-stone-800 font-bold text-xs sm:text-sm transition flex items-center justify-center gap-1">
-              <span>✕</span>
+            <button id="cancel-move-btn" type="button" class="col-span-1 py-2 px-3 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 font-semibold text-xs sm:text-sm transition flex items-center justify-center">
               <span>取消</span>
             </button>
           </div>
 
-          <!-- 狀態 3：對弈者與觀眾共用之本地變化圖與手數導覽控制列 -->
-          <div id="match-spectator-controls" class="hidden bg-white rounded-2xl border border-stone-200 p-2.5 shadow-xs space-y-2">
-            <div class="flex items-center justify-between gap-1.5 px-0.5">
-              <div class="flex items-center gap-1.5 min-w-0 flex-1">
-                <span id="match-spec-mode-badge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold shrink-0 whitespace-nowrap">🟢 同步實況</span>
-                <span id="match-spec-branch-label" class="text-xs font-bold text-stone-700 truncate">實況主線</span>
+          <!-- 狀態 3：對弈者試下與觀戰者共用之本地變化圖導覽列（變化圖選單緊貼棋盤正下方） -->
+          <div id="match-spectator-controls" class="hidden bg-white rounded-2xl border border-stone-200 p-2.5 shadow-2xs space-y-2">
+            <div class="flex items-center justify-between gap-2 px-0.5">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span id="match-spec-mode-badge" class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 shrink-0 whitespace-nowrap">● 同步實況</span>
+                <span id="match-spec-branch-label" class="text-xs font-bold text-stone-800 truncate">實況主線</span>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
-                <span id="match-player-turn-alert-badge" class="hidden px-2 py-0.5 rounded-full bg-rose-600 text-white text-[11px] font-black animate-pulse whitespace-nowrap">🔔 輪到您落子</span>
-                <button id="match-spec-move-num-btn" type="button" class="px-2.5 py-1 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-700 text-[11px] font-bold whitespace-nowrap shrink-0 transition">🔢 手數：隱藏</button>
+              <div class="flex items-center gap-2 shrink-0">
+                <span id="match-player-turn-alert-badge" class="hidden text-[11px] font-bold text-rose-600 animate-pulse whitespace-nowrap">● 輪到您落子</span>
+                <button id="match-spec-more-btn" type="button" class="px-2.5 py-1 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-300 text-stone-800 text-[11px] font-semibold whitespace-nowrap shrink-0 transition">⋯ 更多</button>
               </div>
             </div>
 
+            <!-- 步進導覽列 -->
             <div class="flex items-center gap-1 sm:gap-1.5">
-              <button id="match-spec-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">|&lt;</button>
-              <button id="match-spec-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">◀</button>
-              <div id="match-spec-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-700 bg-stone-50 py-2 px-1.5 rounded-xl border border-stone-200/80 whitespace-nowrap">0 / 0 手</div>
-              <button id="match-spec-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">▶</button>
-              <button id="match-spec-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">&gt;|</button>
-              <button id="match-spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 active:bg-amber-300 text-amber-900 border border-amber-300 font-bold text-xs shrink-0 transition">↩ 退一格</button>
+              <button id="match-spec-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="match-spec-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">◀</button>
+              <div id="match-spec-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-900 py-1.5 px-1.5 whitespace-nowrap">0 / 0 手</div>
+              <button id="match-spec-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="match-spec-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="match-spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 transition">退一格</button>
             </div>
 
-            <div id="match-spec-branches-row" class="hidden flex items-center gap-1.5 pt-0.5">
+            <!-- 本地變化圖選單橫條 -->
+            <div id="match-spec-branches-row" class="hidden flex items-center gap-1.5 pt-1.5 border-t border-stone-100">
               <div id="match-spec-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
-              <button id="match-spec-del-branch-btn" type="button" title="刪除此本地變化" class="hidden px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 text-[11px] font-bold shrink-0 transition">✕ 刪除</button>
+              <button id="match-spec-del-branch-btn" type="button" title="刪除此本地變化" class="hidden w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-rose-50 border border-stone-200 text-stone-500 hover:text-rose-600 text-xs font-bold shrink-0 flex items-center justify-center transition">✕</button>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-0.5">
-              <span id="match-spec-local-hint" class="text-[11px] text-stone-500 truncate px-0.5">💡 點擊棋盤交叉點可在本端推演變化圖</span>
-              <button id="match-spec-return-live-btn" type="button" class="hidden flex-1 py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs font-bold shadow-xs whitespace-nowrap transition flex items-center justify-center gap-1">↩ 回到對局實況</button>
-              <button id="match-spec-add-branch-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">＋ 本地變化</button>
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-100">
+              <span id="match-spec-local-hint" class="text-[11px] text-stone-400 truncate">點擊棋盤即可在本端試下變化</span>
+              <button id="match-spec-return-live-btn" type="button" class="hidden flex-1 py-1.5 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition flex items-center justify-center">回到對局實況</button>
+              <button id="match-spec-add-branch-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-semibold whitespace-nowrap shrink-0 transition">＋ 新變化</button>
             </div>
           </div>
 
-          <!-- 狀態 4：空席開放與等待倒數提示條 -->
-          <div id="match-open-seats-bar" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-2 flex flex-wrap items-center justify-between gap-2">
-            <span id="match-open-seats-label" class="text-xs font-bold text-amber-900 px-1">🪑 席位開放中（先搶先贏）：</span>
+          <!-- 狀態 4：空席等待快速入座條（僅等待對手階段出現，開局後即隱藏） -->
+          <div id="match-open-seats-bar" class="hidden bg-white border border-amber-700/40 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+            <span id="match-open-seats-label" class="text-xs font-semibold text-stone-700">席位開放中，點擊即可入座</span>
             <div class="flex items-center gap-2 flex-1 sm:flex-initial justify-end">
-              <button id="quick-join-black-btn" type="button" class="hidden flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 text-white text-xs font-bold shadow-xs transition">● 入座執黑</button>
-              <button id="quick-join-white-btn" type="button" class="hidden flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-white hover:bg-stone-100 text-stone-900 border border-stone-300 text-xs font-bold shadow-xs transition">○ 入座執白</button>
+              <button id="quick-join-black-btn" type="button" class="hidden flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-[#1C1917] hover:bg-stone-800 text-white text-xs font-bold transition">● 入座執黑</button>
+              <button id="quick-join-white-btn" type="button" class="hidden flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition">○ 入座執白</button>
             </div>
           </div>
         </div>
 
-        <!-- 【擺盤研究室】棋盤正下方快捷控制列（主講人工具 ＋ 旁觀棋友本端變化圖控制） -->
-        <div id="study-primary-action-bar" class="hidden w-full max-w-[700px] mx-auto mt-2 bg-white rounded-2xl border border-stone-200 p-2.5 shadow-xs space-y-2">
-          <!-- 主講人可操作的快捷工具 -->
+        <!-- 【擺盤研究室】棋盤正下方統一控制卡片（含唯一變化圖選單，零重複） -->
+        <div id="study-primary-action-bar" class="hidden w-full max-w-[700px] mx-auto mt-2.5 bg-white rounded-2xl border border-stone-200 p-2.5 shadow-2xs space-y-2">
+          <!-- 主講人整合工具（3 排清爽結構） -->
           <div id="study-presenter-quick-controls" class="space-y-2">
+            <!-- 第 1 排：手數步進導覽 -->
             <div class="flex items-center gap-1 sm:gap-1.5">
-              <button id="study-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">|&lt;</button>
-              <button id="study-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">◀</button>
-              <div id="study-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-700 bg-stone-50 py-2 px-1.5 rounded-xl border border-stone-200/80 whitespace-nowrap">0 / 0 手</div>
-              <button id="study-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">▶</button>
-              <button id="study-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">&gt;|</button>
-              <button id="study-undo-btn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 active:bg-amber-300 text-amber-900 border border-amber-300 font-bold text-xs shrink-0 transition">↩ 退一手</button>
+              <button id="study-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="study-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">◀</button>
+              <div id="study-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-900 py-1.5 px-1.5 whitespace-nowrap">0 / 0 手</div>
+              <button id="study-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="study-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="study-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 transition">退一手</button>
             </div>
 
-            <div class="flex items-center justify-between gap-2">
-              <div class="inline-flex rounded-xl bg-stone-100 p-0.5 border border-stone-200 shrink-0">
-                <button id="study-mode-play-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-bold transition">♟️ 落子</button>
-                <button id="study-mode-setup-btn" type="button" class="px-2.5 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 text-xs font-bold transition">🎯 擺子</button>
-              </div>
-
-              <div id="study-play-subtools" class="flex items-center gap-1.5 flex-1 justify-end">
-                <button id="study-quick-branch-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap transition">＋ 變化圖</button>
-                <button id="study-rezero-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-stone-100 hover:bg-stone-200 border border-stone-300 text-stone-800 text-xs font-bold whitespace-nowrap transition">1️⃣ 重編號</button>
-              </div>
-
-              <div id="study-setup-subtools" class="hidden flex items-center gap-1.5 flex-1 justify-end">
-                <button type="button" data-setup-tool="B" class="study-setup-tool-btn px-2.5 py-1.5 rounded-xl bg-stone-900 text-white text-xs font-bold">● 黑</button>
-                <button type="button" data-setup-tool="W" class="study-setup-tool-btn px-2.5 py-1.5 rounded-xl bg-stone-100 text-stone-800 border border-stone-300 text-xs font-bold">○ 白</button>
-                <button type="button" data-setup-tool="E" class="study-setup-tool-btn px-2.5 py-1.5 rounded-xl bg-stone-100 text-stone-800 border border-stone-300 text-xs font-bold">✕ 移</button>
+            <!-- 第 2 排：變化圖選單橫條（唯一來源） -->
+            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-100">
+              <div id="study-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
+              <div class="flex items-center gap-1 pl-1.5 border-l border-stone-200 shrink-0">
+                <button id="study-add-branch-btn" type="button" title="新增變化圖" class="w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-xs font-bold text-stone-900 flex items-center justify-center transition">＋</button>
+                <button id="study-rename-branch-btn" type="button" title="重新命名此變化圖" class="w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-600 hover:text-stone-900 flex items-center justify-center transition">
+                  <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                </button>
+                <button id="study-delete-branch-btn" type="button" title="刪除此變化圖" class="w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-rose-50 border border-stone-200 text-stone-500 hover:text-rose-600 text-xs font-bold flex items-center justify-center transition">✕</button>
               </div>
             </div>
 
-            <!-- 第三排：主講人盤面註釋與綁定進度 -->
-            <div class="flex items-center gap-1.5 pt-0.5">
-              <button id="study-add-note-btn" type="button" class="flex-1 min-w-0 py-2 px-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-bold text-xs shadow-xs transition flex items-center justify-center gap-1.5">
-                <span class="shrink-0">📝</span>
-                <span class="truncate">新增盤面註釋（點擊可跳轉）</span>
-              </button>
-              <span id="study-voice-bind-hint" class="text-[11px] font-semibold text-stone-500 bg-stone-100 px-2.5 py-2 rounded-xl border border-stone-200 shrink-0 whitespace-nowrap">主線 · 第0手</span>
+            <!-- 第 3 排：落子／擺子切換 ＋ 擺子子工具 ＋ 新增註釋 ＋ ⋯ 更多 -->
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-100 flex-wrap">
+              <div class="flex items-center gap-1.5">
+                <div class="inline-flex rounded-lg bg-stone-100 p-0.5 border border-stone-200 shrink-0">
+                  <button id="study-mode-play-btn" type="button" class="px-2.5 py-1 rounded-md bg-[#1C1917] text-white text-xs font-bold transition">落子</button>
+                  <button id="study-mode-setup-btn" type="button" class="px-2.5 py-1 rounded-md text-stone-600 hover:text-stone-900 text-xs font-semibold transition">擺子</button>
+                </div>
+
+                <div id="study-play-subtools" class="hidden"></div>
+
+                <div id="study-setup-subtools" class="hidden flex items-center gap-1">
+                  <button type="button" data-setup-tool="B" class="study-setup-tool-btn px-2 py-1 rounded-md bg-[#1C1917] text-white text-xs font-bold">● 黑</button>
+                  <button type="button" data-setup-tool="W" class="study-setup-tool-btn px-2 py-1 rounded-md bg-white text-stone-800 border border-stone-300 text-xs font-semibold">○ 白</button>
+                  <button type="button" data-setup-tool="E" class="study-setup-tool-btn px-2 py-1 rounded-md bg-white text-stone-600 border border-stone-300 text-xs font-semibold">移子</button>
+                </div>
+              </div>
+
+              <div class="flex items-center gap-1.5 ml-auto">
+                <button id="study-add-note-btn" type="button" class="px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition shrink-0">新增註釋</button>
+                <button id="study-more-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-900 text-xs font-semibold transition shrink-0">⋯ 更多</button>
+              </div>
             </div>
           </div>
 
           <!-- 非主講人觀看與本端變化圖控制列 -->
           <div id="study-spectator-quick-controls" class="hidden space-y-2">
-            <div class="flex items-center justify-between gap-1.5 px-0.5">
-              <div class="flex items-center gap-1.5 min-w-0 flex-1">
-                <span id="study-spectator-mode-badge" class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold shrink-0 whitespace-nowrap">🟢 跟隨主講</span>
-                <span id="study-spectator-status-label" class="text-xs font-bold text-stone-700 truncate">主講：主持人</span>
+            <div class="flex items-center justify-between gap-2 px-0.5">
+              <div class="flex items-center gap-2 min-w-0 flex-1">
+                <span id="study-spectator-mode-badge" class="text-[11px] font-semibold text-emerald-700 shrink-0 whitespace-nowrap">● 跟隨主講</span>
+                <span id="study-spectator-status-label" class="text-xs font-bold text-stone-800 truncate">主講：主持人</span>
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
-                <button id="study-quick-takeover-btn" type="button" class="hidden px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shadow-xs transition">✋ 接手擺盤</button>
+                <button id="study-quick-takeover-btn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition">接手擺盤</button>
+                <button id="study-spec-more-btn" type="button" class="px-2.5 py-1 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-300 text-stone-800 text-[11px] font-semibold whitespace-nowrap transition">⋯ 更多</button>
               </div>
             </div>
 
             <div class="flex items-center gap-1 sm:gap-1.5">
-              <button id="spec-nav-start" type="button" title="本端回到開頭" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">|&lt;</button>
-              <button id="spec-nav-prev" type="button" title="本端上一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">◀</button>
-              <div id="spec-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-700 bg-stone-50 py-2 px-1.5 rounded-xl border border-stone-200/80 whitespace-nowrap">0 / 0 手</div>
-              <button id="spec-nav-next" type="button" title="本端下一手" class="px-2.5 sm:px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">▶</button>
-              <button id="spec-nav-end" type="button" title="跳至本分支最新一手" class="px-2 sm:px-2.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 active:bg-stone-300 text-stone-800 font-bold text-xs shrink-0 transition">&gt;|</button>
-              <button id="spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 active:bg-amber-300 text-amber-900 border border-amber-300 font-bold text-xs shrink-0 transition">↩ 退一手</button>
+              <button id="spec-nav-start" type="button" title="本端回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="spec-nav-prev" type="button" title="本端上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">◀</button>
+              <div id="spec-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-900 py-1.5 px-1.5 whitespace-nowrap">0 / 0 手</div>
+              <button id="spec-nav-next" type="button" title="本端下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="spec-nav-end" type="button" title="跳至本分支最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 transition">退一手</button>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-0.5">
-              <span id="spec-local-hint" class="text-[11px] text-stone-500 truncate px-0.5">💡 點擊棋盤交叉點可在本端自由試下</span>
-              <button id="spec-return-live-btn" type="button" class="hidden flex-1 py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 active:bg-amber-700 text-white text-xs font-bold shadow-xs whitespace-nowrap transition flex items-center justify-center gap-1">↩ 回到主講進度</button>
-              <button id="spec-add-branch-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">＋ 本端變化</button>
+            <!-- 旁觀棋友變化圖切換橫條 -->
+            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-100">
+              <div id="study-spec-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-100">
+              <span id="spec-local-hint" class="text-[11px] text-stone-400 truncate">點擊棋盤可在本端自由試下</span>
+              <button id="spec-return-live-btn" type="button" class="hidden flex-1 py-1.5 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition flex items-center justify-center">回到主講進度</button>
+              <button id="spec-add-branch-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-semibold whitespace-nowrap shrink-0 transition">＋ 本端變化</button>
             </div>
           </div>
         </div>
       </div>
 
-      <!-- 右側（手機為下方）：棋局控制 / 即時聊天室分頁與面板 -->
-      <div class="lg:col-span-5 w-full max-w-[700px] mx-auto space-y-3">
-        <!-- 手機分頁切換列 -->
-        <div class="lg:hidden grid grid-cols-2 bg-stone-200/90 p-1 rounded-xl gap-1">
-          <button id="mobile-tab-control" type="button" class="py-1.5 rounded-lg bg-white text-stone-900 font-bold text-xs shadow-xs transition">棋局控制</button>
-          <button id="mobile-tab-chat" type="button" class="py-1.5 rounded-lg text-stone-600 font-bold text-xs transition inline-flex items-center justify-center gap-1.5">
-            <span>即時聊天室</span>
-            <span id="mobile-chat-unread-badge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none shadow-2xs">
-              <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
-              <span id="mobile-chat-unread-text">新留言</span>
-            </span>
-          </button>
-        </div>
-
-        <!-- ==================== 控制面板容器 ==================== -->
-        <section id="room-control-panel" class="bg-white rounded-2xl border border-stone-200 shadow-sm p-3.5 space-y-3.5">
-          <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-stone-100">
-            <div class="min-w-0">
-              <div class="flex items-center gap-1.5">
-                <span id="panel-room-badge" class="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-bold shrink-0">⚔️ 19路對弈</span>
-                <h2 id="panel-room-title" class="font-bold text-sm text-stone-900 truncate">圍棋對弈室</h2>
-              </div>
-            </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="panel-copy-link-btn" type="button" class="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold shrink-0 transition">🔗 複製連結</button>
-              <button id="delete-room-btn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold shrink-0 transition">🗑️ 刪除房間</button>
-            </div>
+      <!-- 右側（手機為下方）：單一統一極簡分頁卡片（對弈：對局／競猜／聊天；擺盤：聊天與註釋／研究資訊） -->
+      <div class="lg:col-span-5 w-full max-w-[700px] mx-auto">
+        <div class="bg-white rounded-2xl border border-stone-200 shadow-2xs overflow-hidden flex flex-col">
+          <!-- 統一分頁切換列（桌機與手機一致，徹底消除整頁垂直堆疊） -->
+          <div id="room-side-tabs-bar" class="p-1.5 bg-stone-100/90 border-b border-stone-200 grid grid-cols-3 gap-1 text-xs">
+            <button id="mobile-tab-control" type="button" class="py-1.5 rounded-lg bg-white text-stone-900 font-bold shadow-2xs transition">對局</button>
+            <button id="mobile-tab-betting" type="button" class="py-1.5 rounded-lg text-stone-600 font-medium transition inline-flex items-center justify-center gap-1">
+              <span>競猜</span>
+              <span id="tab-betting-dot" class="hidden w-1.5 h-1.5 rounded-full bg-amber-600"></span>
+            </button>
+            <button id="mobile-tab-chat" type="button" class="py-1.5 rounded-lg text-stone-600 font-medium transition inline-flex items-center justify-center gap-1.5">
+              <span id="mobile-tab-chat-label">聊天</span>
+              <span id="mobile-chat-unread-badge" class="hidden inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none">
+                <span id="mobile-chat-unread-text">新</span>
+              </span>
+            </button>
           </div>
 
-          <!-- 【雙人對弈控制區】 -->
-          <div id="match-control-section" class="space-y-3">
-            <div id="match-request-banner" class="hidden p-3 rounded-xl bg-amber-50 border border-amber-300 space-y-2">
-              <p id="match-request-text" class="text-xs font-bold text-amber-900">對手請求悔棋...</p>
-              <div class="flex items-center gap-2">
-                <button id="accept-request-btn" type="button" class="flex-1 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">✓ 同意</button>
-                <button id="decline-request-btn" type="button" class="flex-1 py-1.5 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-800 text-xs font-bold transition">✕ 婉拒</button>
+          <!-- ==================== 分頁 1：對局資訊 / 研究資訊 ==================== -->
+          <section id="room-control-panel" class="p-4 space-y-3.5">
+            <!-- 【雙人對弈資訊與設定區】 -->
+            <div id="match-control-section" class="space-y-3.5">
+              <div id="match-request-banner" class="hidden p-3 rounded-xl bg-amber-50/70 border border-amber-700/40 space-y-2">
+                <p id="match-request-text" class="text-xs font-bold text-stone-900">對手請求悔棋...</p>
+                <div class="flex items-center gap-2">
+                  <button id="accept-request-btn" type="button" class="flex-1 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold transition">同意</button>
+                  <button id="decline-request-btn" type="button" class="flex-1 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 text-xs font-semibold transition">婉拒</button>
+                </div>
+              </div>
+
+              <!-- 房間標題 ＋ 棋鐘單行摘要（開局後不再顯示兩大顆灰色下拉選單） -->
+              <div class="flex items-baseline justify-between gap-2 pb-2.5 border-b border-stone-100">
+                <h2 id="panel-room-title" class="font-bold text-sm text-stone-900 truncate">圍棋對弈室</h2>
+                <span id="panel-clock-summary" class="text-[11px] text-stone-500 shrink-0">自由時間</span>
+              </div>
+
+              <!-- 精簡黑白兩欄選手資訊（去厚重黑底，輪到哪方以茶金細線標示） -->
+              <div class="grid grid-cols-2 divide-x divide-stone-200">
+                <!-- 黑方 -->
+                <div id="black-player-card" class="pr-3 space-y-1 transition-colors">
+                  <div class="flex items-center justify-between gap-1">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="w-3 h-3 rounded-full bg-[#1C1917] inline-block shrink-0"></span>
+                      <span id="black-player-name" class="font-bold text-xs sm:text-sm text-stone-900 truncate">等待入座</span>
+                    </div>
+                    <span id="black-turn-tag" class="hidden text-[11px] font-bold text-amber-700 shrink-0">輪黑</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 text-[11px] text-stone-500 flex-wrap">
+                    <span id="black-player-record" class="hidden">0勝 0敗</span>
+                    <span id="black-captures">提 0 子</span>
+                  </div>
+                  <div class="flex items-baseline gap-1.5 pt-0.5">
+                    <span id="black-clock-display" class="font-mono font-bold text-sm sm:text-base text-stone-900">無限</span>
+                    <span id="black-byoyomi-display" class="text-[10px] text-stone-400">包乾</span>
+                  </div>
+                  <button id="join-black-btn" type="button" class="w-full mt-1 py-1.5 rounded-lg bg-[#1C1917] hover:bg-stone-800 text-white font-bold text-xs transition">入座執黑</button>
+                  <button id="leave-black-seat-btn" type="button" class="hidden w-full mt-1 py-1 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-300 text-stone-600 font-medium text-[11px] transition">離座讓出</button>
+                </div>
+
+                <!-- 白方 -->
+                <div id="white-player-card" class="pl-3 space-y-1 transition-colors">
+                  <div class="flex items-center justify-between gap-1">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="w-3 h-3 rounded-full bg-white border border-stone-400 inline-block shrink-0"></span>
+                      <span id="white-player-name" class="font-bold text-xs sm:text-sm text-stone-900 truncate">等待入座</span>
+                    </div>
+                    <span id="white-turn-tag" class="hidden text-[11px] font-bold text-amber-700 shrink-0">輪白</span>
+                  </div>
+                  <div class="flex items-center gap-1.5 text-[11px] text-stone-500 flex-wrap">
+                    <span id="white-player-record" class="hidden">0勝 0敗</span>
+                    <span id="white-captures">提 0 子</span>
+                  </div>
+                  <div class="flex items-baseline gap-1.5 pt-0.5">
+                    <span id="white-clock-display" class="font-mono font-bold text-sm sm:text-base text-stone-900">無限</span>
+                    <span id="white-byoyomi-display" class="text-[10px] text-stone-400">包乾</span>
+                  </div>
+                  <button id="join-white-btn" type="button" class="w-full mt-1 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs transition">入座執白</button>
+                  <button id="leave-white-seat-btn" type="button" class="hidden w-full mt-1 py-1 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-300 text-stone-600 font-medium text-[11px] transition">離座讓出</button>
+                </div>
+              </div>
+
+              <!-- 棋鐘規則下拉選單（僅等待開局／尚未落子且為棋手時顯示，開局後自動收合） -->
+              <div id="room-clock-edit-box" class="pt-3 border-t border-stone-100 space-y-1.5">
+                <div class="text-[11px] font-medium text-stone-500">開局前棋鐘設定</div>
+                <div class="grid grid-cols-2 gap-2">
+                  <select id="room-maintime-select" class="px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] border border-stone-300 text-xs font-medium text-stone-900">
+                    <option value="0">基本：無限制</option>
+                    <option value="60">基本：1 分鐘</option>
+                    <option value="180">基本：3 分鐘</option>
+                    <option value="300">基本：5 分鐘</option>
+                    <option value="600">基本：10 分鐘</option>
+                    <option value="1200">基本：20 分鐘</option>
+                    <option value="1800">基本：30 分鐘</option>
+                    <option value="3600">基本：1 小時</option>
+                    <option value="7200">基本：2 小時</option>
+                    <option value="10800">基本：3 小時</option>
+                    <option value="86400">基本：1 天</option>
+                    <option value="604800">基本：1 週</option>
+                  </select>
+                  <select id="room-byoyomi-select" class="px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] border border-stone-300 text-xs font-medium text-stone-900">
+                    <option value="none">讀秒：無（包乾）</option>
+                    <option value="10_3">讀秒：10秒 × 3次</option>
+                    <option value="20_3">讀秒：20秒 × 3次</option>
+                    <option value="30_3">讀秒：30秒 × 3次</option>
+                    <option value="60_3">讀秒：60秒 × 3次</option>
+                    <option value="120_3">讀秒：120秒 × 3次</option>
+                    <option value="1800_3">讀秒：30分鐘 × 3次</option>
+                    <option value="3600_3">讀秒：1小時 × 3次</option>
+                    <option value="86400_3">讀秒：1天 × 3次</option>
+                    <option value="604800_3">讀秒：1週 × 3次</option>
+                  </select>
+                </div>
+              </div>
+
+              <!-- 顯示設定（兩組簡潔切換開關 Switch） -->
+              <div class="pt-3 border-t border-stone-100 flex items-center justify-between gap-3 text-xs">
+                <button id="toggle-move-numbers-btn" type="button" class="inline-flex items-center gap-2 text-stone-700 font-medium select-none">
+                  <span>顯示手數</span>
+                  <span id="switch-move-numbers-track" class="relative inline-block w-9 h-5 rounded-full bg-stone-300 transition-colors">
+                    <span id="switch-move-numbers-dot" class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform"></span>
+                  </span>
+                </button>
+                <button id="toggle-clock-sound-btn" type="button" title="讀秒最後5秒提示音" class="inline-flex items-center gap-2 text-stone-700 font-medium select-none">
+                  <span>讀秒提示音</span>
+                  <span id="switch-clock-sound-track" class="relative inline-block w-9 h-5 rounded-full bg-[#1C1917] transition-colors">
+                    <span id="switch-clock-sound-dot" class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow translate-x-4 transition-transform"></span>
+                  </span>
+                </button>
               </div>
             </div>
 
-            <div class="grid grid-cols-2 gap-2.5">
-              <!-- 黑方選手卡 -->
-              <div id="black-player-card" class="p-2.5 rounded-xl border-2 border-stone-800 bg-stone-900 text-white space-y-1.5">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="text-[11px] font-bold text-amber-400">● 執黑先行</span>
-                  <span id="black-captures" class="text-[11px] text-stone-300">提 0 子</span>
-                </div>
-                <div class="flex items-center justify-between gap-1">
-                  <div id="black-player-name" class="font-bold text-xs sm:text-sm truncate">等待入座...</div>
-                  <span id="black-player-record" class="hidden px-1.5 py-0.5 rounded bg-stone-800 border border-stone-700 text-[10px] font-bold text-amber-300 shrink-0">0勝 0敗</span>
-                </div>
-                <div class="flex items-center justify-between pt-1 border-t border-stone-700/80">
-                  <span id="black-clock-display" class="font-mono font-black text-base sm:text-lg text-amber-300">無限</span>
-                  <span id="black-byoyomi-display" class="text-[10px] text-stone-400">包乾</span>
-                </div>
-                <button id="join-black-btn" type="button" class="w-full py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 font-bold text-xs transition">入座執黑</button>
-                <button id="leave-black-seat-btn" type="button" class="hidden w-full py-1 rounded-lg bg-stone-700 hover:bg-stone-600 text-stone-200 font-semibold text-[11px] transition">離座讓出</button>
+            <!-- 【擺盤研究室資訊區（變化圖選單已整合至棋盤正下方，此處清爽無重複）】 -->
+            <div id="study-control-section" class="hidden space-y-3.5">
+              <div class="pb-2.5 border-b border-stone-100 space-y-0.5">
+                <h2 id="study-panel-title" class="font-bold text-sm text-stone-900 truncate">擺盤研究室</h2>
+                <div id="study-panel-meta" class="text-[11px] text-stone-500">19路擺盤研究</div>
               </div>
 
-              <!-- 白方選手卡 -->
-              <div id="white-player-card" class="p-2.5 rounded-xl border-2 border-stone-300 bg-stone-50 text-stone-900 space-y-1.5">
-                <div class="flex items-center justify-between gap-1">
-                  <span class="text-[11px] font-bold text-stone-600">○ 執白後手</span>
-                  <span id="white-captures" class="text-[11px] text-stone-500">提 0 子</span>
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-stone-100">
+                <div class="min-w-0">
+                  <div class="text-[11px] text-stone-400">擺盤主講人（離開仍保留權限）</div>
+                  <div id="study-presenter-label" class="font-bold text-xs sm:text-sm text-stone-900 truncate mt-0.5">棋友</div>
                 </div>
-                <div class="flex items-center justify-between gap-1">
-                  <div id="white-player-name" class="font-bold text-xs sm:text-sm truncate">等待入座...</div>
-                  <span id="white-player-record" class="hidden px-1.5 py-0.5 rounded bg-stone-200/90 text-[10px] font-bold text-stone-700 shrink-0">0勝 0敗</span>
-                </div>
-                <div class="flex items-center justify-between pt-1 border-t border-stone-200">
-                  <span id="white-clock-display" class="font-mono font-black text-base sm:text-lg text-stone-900">無限</span>
-                  <span id="white-byoyomi-display" class="text-[10px] text-stone-500">包乾</span>
-                </div>
-                <button id="join-white-btn" type="button" class="w-full py-1 rounded-lg bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs transition">入座執白</button>
-                <button id="leave-white-seat-btn" type="button" class="hidden w-full py-1 rounded-lg bg-stone-200 hover:bg-stone-300 text-stone-700 font-semibold text-[11px] transition">離座讓出</button>
+                <button id="study-release-btn" type="button" class="hidden px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-semibold shrink-0 transition">放棄擺盤權</button>
+                <button id="study-takeover-btn" type="button" class="hidden px-3 py-1.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold shrink-0 transition">接手擺盤</button>
+                <span id="study-locked-badge" class="hidden text-[11px] font-medium text-stone-400 shrink-0">主講中</span>
+              </div>
+
+              <div class="text-[11px] text-stone-400 leading-relaxed">
+                棋盤正下方可切換變化圖、落子／擺子與新增盤面註釋；重編號、載入／儲存 SGF 與清空棋盤已整合至「⋯ 更多」選單。
               </div>
             </div>
+          </section>
 
-            <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
-              <div class="flex items-center justify-between gap-2">
-                <span class="text-xs font-bold text-stone-700">⏱️ 棋鐘與顯示設定</span>
-                <div class="flex items-center gap-1.5">
-                  <button id="toggle-clock-sound-btn" type="button" title="讀秒最後5秒提示音" class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-[11px] font-bold text-stone-800 transition">🔔 讀秒音：開</button>
-                  <button id="toggle-move-numbers-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-[11px] font-bold text-stone-800 transition">🔢 手數：隱藏</button>
+          <!-- ==================== 分頁 2：觀棋競猜下注（獨立分頁，3 色極簡排版） ==================== -->
+          <section id="match-betting-tab-panel" class="hidden p-4">
+            <div id="match-betting-panel" class="space-y-3.5">
+              <div class="flex items-baseline justify-between gap-2 flex-wrap">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="text-sm font-bold text-stone-900 shrink-0">觀棋競猜</span>
+                  <span id="betting-status-badge" class="text-[11px] font-semibold text-amber-700 shrink-0">檢查中</span>
                 </div>
-              </div>
-              <div class="grid grid-cols-2 gap-2">
-                <select id="room-maintime-select" class="px-2.5 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-medium">
-                  <option value="0">基本：無限制</option>
-                  <option value="60">基本：1 分鐘</option>
-                  <option value="180">基本：3 分鐘</option>
-                  <option value="300">基本：5 分鐘</option>
-                  <option value="600">基本：10 分鐘</option>
-                  <option value="1200">基本：20 分鐘</option>
-                  <option value="1800">基本：30 分鐘</option>
-                  <option value="3600">基本：1 小時</option>
-                  <option value="7200">基本：2 小時</option>
-                  <option value="10800">基本：3 小時</option>
-                  <option value="86400">基本：1 天</option>
-                  <option value="604800">基本：1 週</option>
-                </select>
-                <select id="room-byoyomi-select" class="px-2.5 py-1.5 rounded-lg bg-white border border-stone-300 text-xs font-medium">
-                  <option value="none">讀秒：無（包乾）</option>
-                  <option value="10_3">讀秒：10秒 × 3次</option>
-                  <option value="20_3">讀秒：20秒 × 3次</option>
-                  <option value="30_3">讀秒：30秒 × 3次</option>
-                  <option value="60_3">讀秒：60秒 × 3次</option>
-                  <option value="120_3">讀秒：120秒 × 3次</option>
-                  <option value="1800_3">讀秒：30分鐘 × 3次</option>
-                  <option value="3600_3">讀秒：1小時 × 3次</option>
-                  <option value="86400_3">讀秒：1天 × 3次</option>
-                  <option value="604800_3">讀秒：1週 × 3次</option>
-                </select>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2">
-              <button id="request-undo-btn" type="button" class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition">↩ 請求悔棋</button>
-              <button id="resign-btn" type="button" class="py-2 px-3 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition">🏳️ 認輸</button>
-              <button id="score-estimate-btn" type="button" class="py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition">📊 局勢評估</button>
-              <button id="match-save-sgf-btn" type="button" class="py-2 px-3 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs transition">💾 儲存棋譜</button>
-            </div>
-
-            <!-- 觀棋者競猜下注面板 -->
-            <div id="match-betting-panel" class="p-3 rounded-xl border border-amber-300/80 bg-gradient-to-br from-amber-50/80 via-white to-stone-50 space-y-2.5">
-              <div class="flex items-center justify-between gap-2 flex-wrap">
-                <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="text-xs font-black text-stone-900 shrink-0">🎰 觀棋競猜下注</span>
-                  <span id="betting-status-badge" class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10px] font-bold shrink-0">檢查中</span>
-                </div>
-                <div class="text-[11px] font-bold text-amber-800 shrink-0">
-                  <span id="betting-total-pool-label">彩池 0 點</span>
-                  <span id="betting-bonus-pct-label" class="text-[10px] font-semibold text-stone-500 ml-1">（棋手獎金 5%）</span>
+                <div class="text-[11px] text-stone-500 shrink-0">
+                  <span id="betting-total-pool-label" class="font-semibold text-stone-700">彩池 0</span>
+                  <span id="betting-bonus-pct-label" class="ml-1">· 獎金 5%</span>
                 </div>
               </div>
 
-              <!-- 雙方下注比例橫條 -->
-              <div class="space-y-1">
-                <div class="flex items-center justify-between text-[11px] font-bold gap-2">
-                  <span id="bet-black-summary" class="text-stone-900 truncate">● 黑方 0 點 (50%)</span>
-                  <span id="bet-white-summary" class="text-stone-600 truncate text-right">(50%) 0 點 ○ 白方</span>
+              <!-- 雙方下注比例橫條（墨黑 vs 茶金） -->
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between text-xs font-semibold gap-2">
+                  <span id="bet-black-summary" class="text-stone-900 truncate">● 黑方 0 (50%)</span>
+                  <span id="bet-white-summary" class="text-amber-700 truncate text-right">(50%) 0 ○ 白方</span>
                 </div>
-                <div class="w-full h-3 rounded-full overflow-hidden bg-stone-200 border border-stone-300 flex shadow-inner">
-                  <div id="bet-ratio-bar-b" class="h-full bg-stone-900 transition-all duration-300" style="width: 50%"></div>
-                  <div id="bet-ratio-bar-w" class="h-full bg-amber-300 transition-all duration-300" style="width: 50%"></div>
+                <div class="w-full h-2.5 rounded-full overflow-hidden bg-stone-200 flex">
+                  <div id="bet-ratio-bar-b" class="h-full bg-[#1C1917] transition-all duration-300" style="width: 50%"></div>
+                  <div id="bet-ratio-bar-w" class="h-full bg-amber-600 transition-all duration-300" style="width: 50%"></div>
                 </div>
               </div>
 
               <!-- 狀態提示／結算結果 -->
-              <div id="betting-notice-banner" class="hidden px-2.5 py-2 rounded-lg bg-stone-100 border border-stone-200 text-[11px] text-stone-700 leading-relaxed"></div>
+              <div id="betting-notice-banner" class="hidden px-3 py-2 rounded-xl bg-[#FAF8F4] border border-stone-200 text-xs text-stone-700 leading-relaxed"></div>
 
               <!-- 下注操作區（自由輸入正整數，不加快捷按鈕） -->
               <div id="betting-action-box" class="hidden space-y-2 pt-0.5">
-                <div class="flex items-center justify-between text-[11px] text-stone-600">
-                  <span>我的點數：<strong id="bet-my-points-label" class="text-amber-700 font-black">0</strong> 點</span>
-                  <span id="bet-cutoff-label" class="font-semibold text-stone-500">第 0 / 60 手封盤</span>
+                <div class="flex items-center justify-between text-[11px] text-stone-500">
+                  <span>可用點數 <strong id="bet-my-points-label" class="text-stone-900 font-mono font-bold">0</strong> 點</span>
+                  <span id="bet-cutoff-label">第 0 / 60 手封盤</span>
                 </div>
                 <div class="flex items-center gap-1.5">
-                  <input id="bet-amount-input" type="number" min="1" step="1" inputmode="numeric" placeholder="輸入下注點數" class="flex-1 min-w-0 px-2.5 py-1.5 rounded-lg border border-stone-300 bg-white text-xs font-bold text-stone-900 focus:outline-none focus:ring-2 focus:ring-amber-500" />
-                  <button id="bet-black-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-stone-900 hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shrink-0 transition">● 押黑方</button>
-                  <button id="bet-white-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 disabled:opacity-50 disabled:cursor-not-allowed text-stone-950 text-xs font-bold shrink-0 transition">○ 押白方</button>
+                  <input id="bet-amount-input" type="number" min="1" step="1" inputmode="numeric" placeholder="輸入下注點數" class="flex-1 min-w-0 px-3 py-2 rounded-xl border border-stone-300 bg-white text-xs font-semibold text-stone-900 focus:outline-none focus:border-amber-700" />
+                  <button id="bet-black-btn" type="button" class="px-3.5 py-2 rounded-xl bg-[#1C1917] hover:bg-stone-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shrink-0 transition">押黑</button>
+                  <button id="bet-white-btn" type="button" class="px-3.5 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shrink-0 transition">押白</button>
                 </div>
-                <div id="betting-rule-hint" class="text-[10px] text-stone-500 leading-snug">60 手內（不含虛手）可多次雙邊下注，送出後立即扣點且不可撤回；未滿 60 手結束全額退點。</div>
+                <div id="betting-rule-hint" class="text-[11px] text-stone-400 leading-snug">60 手內（不含虛手）可多次雙邊下注，送出後立即扣點且不可撤回；未滿 60 手結束全額退點。</div>
               </div>
 
-              <!-- 雙方下注者清單（黑白分區，同人合併累計總點數） -->
-              <div id="betting-lists-wrap" class="grid grid-cols-2 gap-2 pt-1 border-t border-amber-200/70">
-                <div class="space-y-1 min-w-0">
-                  <div class="text-[10px] font-bold text-stone-700 flex items-center justify-between">
+              <!-- 雙方下注者清單（黑白兩欄無框簡潔列表，同人合併累計總點數） -->
+              <div id="betting-lists-wrap" class="grid grid-cols-2 divide-x divide-stone-100 pt-3 border-t border-stone-100">
+                <div class="pr-2.5 space-y-1.5 min-w-0">
+                  <div class="text-[11px] font-bold text-stone-700 flex items-center justify-between">
                     <span>● 押黑名單</span>
-                    <span id="bet-bettors-b-count" class="text-stone-400">0人</span>
+                    <span id="bet-bettors-b-count" class="text-stone-400 font-normal">0人</span>
                   </div>
-                  <div id="bet-bettors-b-list" class="max-h-28 overflow-y-auto thin-scroll space-y-1 text-[11px]">
-                    <div class="text-[10px] text-stone-400 py-1">尚無人下注</div>
+                  <div id="bet-bettors-b-list" class="max-h-36 overflow-y-auto thin-scroll space-y-1 text-xs">
+                    <div class="text-[11px] text-stone-400 py-1">尚無人下注</div>
                   </div>
                 </div>
-                <div class="space-y-1 min-w-0 border-l border-stone-200 pl-2">
-                  <div class="text-[10px] font-bold text-stone-700 flex items-center justify-between">
+                <div class="pl-2.5 space-y-1.5 min-w-0">
+                  <div class="text-[11px] font-bold text-stone-700 flex items-center justify-between">
                     <span>○ 押白名單</span>
-                    <span id="bet-bettors-w-count" class="text-stone-400">0人</span>
+                    <span id="bet-bettors-w-count" class="text-stone-400 font-normal">0人</span>
                   </div>
-                  <div id="bet-bettors-w-list" class="max-h-28 overflow-y-auto thin-scroll space-y-1 text-[11px]">
-                    <div class="text-[10px] text-stone-400 py-1">尚無人下注</div>
+                  <div id="bet-bettors-w-list" class="max-h-36 overflow-y-auto thin-scroll space-y-1 text-xs">
+                    <div class="text-[11px] text-stone-400 py-1">尚無人下注</div>
                   </div>
                 </div>
               </div>
             </div>
-          </div>
+          </section>
 
-          <!-- 【擺盤研究室控制區】 -->
-          <div id="study-control-section" class="hidden space-y-3">
-            <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 flex items-center justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-[11px] text-stone-500">擺盤主講權（離開房間仍保留）</div>
-                <div id="study-presenter-label" class="font-bold text-xs sm:text-sm text-stone-900 truncate">🎙️ 主講人：棋友</div>
-              </div>
-              <button id="study-release-btn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold shrink-0 transition">🏳️ 放棄擺盤權</button>
-              <button id="study-takeover-btn" type="button" class="hidden px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shrink-0 transition">✋ 接手擺盤</button>
-              <span id="study-locked-badge" class="hidden px-2.5 py-1 rounded-lg bg-stone-200 text-stone-600 text-[11px] font-bold shrink-0">🔒 主講中</span>
-            </div>
-
-            <div class="p-2.5 rounded-xl bg-stone-50 border border-stone-200 space-y-2">
-              <div class="flex items-center justify-between gap-1">
-                <span class="text-xs font-bold text-stone-700">🌿 變化圖線程</span>
-                <div class="flex items-center gap-1">
-                  <button id="study-add-branch-btn" type="button" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">＋ 新變化圖</button>
-                  <button id="study-rename-branch-btn" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-stone-100 border border-stone-300 text-stone-700 text-[11px] font-bold transition">✎ 命名</button>
-                  <button id="study-delete-branch-btn" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-rose-50 border border-stone-300 text-rose-600 text-[11px] font-bold transition">✕ 刪除</button>
+          <!-- ==================== 分頁 3：房內即時聊天室與在線成員 ==================== -->
+          <div id="room-chat-column" class="hidden flex-col">
+            <section id="room-chat-panel" class="flex flex-col overflow-hidden transition">
+              <div id="room-chat-header" class="px-3.5 py-2 bg-[#FAF8F4]/70 border-b border-stone-100 flex items-center justify-between gap-2 transition-colors">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-semibold text-xs text-stone-700 shrink-0">即時聊天</span>
+                  <span id="panel-chat-unread-badge" class="hidden inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none shrink-0">
+                    <span id="panel-chat-unread-text">新留言</span>
+                  </span>
                 </div>
+                <span id="room-chat-header-hint" class="text-[11px] text-stone-400 shrink-0">發言保持活躍</span>
               </div>
-              <div id="study-branches-list" class="flex items-center gap-1.5 overflow-x-auto thin-scroll pb-0.5"></div>
-            </div>
 
-            <div class="grid grid-cols-3 gap-2">
-              <button id="study-load-sgf-btn" type="button" class="py-2 px-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition">📂 載入棋譜</button>
-              <button id="study-save-sgf-btn" type="button" class="py-2 px-2.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-white font-bold text-xs transition">💾 儲存棋譜</button>
-              <button id="study-clear-btn" type="button" class="py-2 px-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold text-xs transition">🗑️ 清空棋盤</button>
-            </div>
+              <div class="px-3 py-1.5 bg-white border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
+                <button type="button" data-room-quick="請多指教！" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">請多指教！</button>
+                <button type="button" data-room-quick="好棋！" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">好棋！</button>
+                <button type="button" data-room-quick="謝謝指導！" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">謝謝指導！</button>
+                <button type="button" data-room-quick="這手變化很有趣" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">這手變化很有趣</button>
+              </div>
+
+              <div id="room-chat-messages" class="p-3.5 h-60 sm:h-72 overflow-y-auto thin-scroll space-y-2.5 text-xs bg-[#FAF8F4]/40"></div>
+
+              <form id="room-chat-form" class="p-2.5 bg-white border-t border-stone-100 flex items-center gap-2">
+                <input id="room-chat-input" type="text" maxlength="200" placeholder="輸入訊息與棋友交流..." class="flex-1 px-3 py-1.5 rounded-xl bg-[#FAF8F4] focus:bg-white border border-stone-200 focus:border-amber-700 focus:outline-none text-xs" />
+                <button type="submit" class="px-3.5 py-1.5 rounded-xl bg-[#1C1917] hover:bg-stone-800 text-white text-xs font-bold shrink-0 transition">發送</button>
+              </form>
+            </section>
+
+            <!-- 房間內在線成員精簡條 -->
+            <section id="room-members-panel" class="border-t border-stone-100 px-3.5 py-2.5 bg-white">
+              <div class="flex items-center justify-between mb-1.5">
+                <span class="font-semibold text-[11px] text-stone-500">房內在線成員</span>
+                <span id="room-members-count" class="text-[11px] font-semibold text-emerald-700">1 人在線</span>
+              </div>
+              <div id="room-members-list" class="max-h-24 overflow-y-auto thin-scroll flex flex-wrap gap-1.5 text-xs"></div>
+            </section>
           </div>
-        </section>
-
-        <!-- ==================== 房內即時聊天室與在線成員列表 ==================== -->
-        <div id="room-chat-column" class="hidden lg:flex flex-col space-y-3">
-          <section id="room-chat-panel" class="flex flex-col bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden transition">
-            <div id="room-chat-header" class="px-3.5 py-2 bg-stone-100 border-b border-stone-200 flex items-center justify-between gap-2 transition-colors">
-              <div class="flex items-center gap-1.5 min-w-0">
-                <span class="font-bold text-xs text-stone-800 shrink-0">💬 房內即時聊天室</span>
-                <span id="panel-chat-unread-badge" class="hidden inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black leading-none shadow-2xs shrink-0">
-                  <span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span>
-                  <span id="panel-chat-unread-text">新留言</span>
-                </span>
-              </div>
-              <span id="room-chat-header-hint" class="text-[11px] text-stone-500 shrink-0">發言將保持房間活躍</span>
-            </div>
-
-            <div class="px-2.5 py-1.5 bg-stone-50 border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
-              <button type="button" data-room-quick="請多指教！" class="room-quick-btn px-2 py-0.5 rounded-md bg-white hover:bg-amber-50 border border-stone-200 text-[11px] text-stone-700 whitespace-nowrap">請多指教！</button>
-              <button type="button" data-room-quick="好棋！" class="room-quick-btn px-2 py-0.5 rounded-md bg-white hover:bg-amber-50 border border-stone-200 text-[11px] text-stone-700 whitespace-nowrap">好棋！</button>
-              <button type="button" data-room-quick="謝謝指導！" class="room-quick-btn px-2 py-0.5 rounded-md bg-white hover:bg-amber-50 border border-stone-200 text-[11px] text-stone-700 whitespace-nowrap">謝謝指導！</button>
-              <button type="button" data-room-quick="這手變化很有趣" class="room-quick-btn px-2 py-0.5 rounded-md bg-white hover:bg-amber-50 border border-stone-200 text-[11px] text-stone-700 whitespace-nowrap">這手變化很有趣</button>
-            </div>
-
-            <div id="room-chat-messages" class="p-3 h-52 sm:h-60 overflow-y-auto thin-scroll space-y-2 text-xs bg-stone-50/40"></div>
-
-            <form id="room-chat-form" class="p-2 bg-white border-t border-stone-200 flex items-center gap-1.5">
-              <input id="room-chat-input" type="text" maxlength="200" placeholder="輸入訊息與棋友交流..." class="flex-1 px-3 py-1.5 rounded-xl bg-stone-100 focus:bg-white border border-stone-200 focus:border-amber-500 focus:outline-none text-xs" />
-              <button type="submit" class="px-3 py-1.5 rounded-xl bg-stone-800 hover:bg-stone-700 text-white text-xs font-bold shrink-0 transition">發送</button>
-            </form>
-          </section>
-
-          <!-- 房間內所有在線成員列表 -->
-          <section id="room-members-panel" class="bg-white rounded-2xl border border-stone-200 shadow-sm overflow-hidden">
-            <div class="px-3.5 py-2 bg-stone-100 border-b border-stone-200 flex items-center justify-between">
-              <div class="flex items-center gap-1.5">
-                <span class="text-xs">👥</span>
-                <span class="font-bold text-xs text-stone-800">房內在線成員</span>
-              </div>
-              <span id="room-members-count" class="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">1 人在線</span>
-            </div>
-            <div id="room-members-list" class="p-2.5 max-h-44 overflow-y-auto thin-scroll flex flex-wrap gap-1.5 text-xs bg-stone-50/40"></div>
-          </section>
         </div>
       </div>
     </div>
   </main>
+
+  <!-- ==================== 房間「⋯ 更多」底部輕量選單（對弈室／擺盤室共用） ==================== -->
+  <div id="room-more-sheet" class="hidden fixed inset-0 z-50 bg-[#1C1917]/45 flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-white w-full sm:max-w-sm rounded-t-3xl sm:rounded-2xl shadow-2xl border border-stone-200 p-4 space-y-3">
+      <div class="w-10 h-1 rounded-full bg-stone-300 mx-auto sm:hidden"></div>
+      <div class="flex items-center justify-between">
+        <h3 id="room-more-sheet-title" class="font-bold text-sm text-stone-900">更多操作</h3>
+        <button id="room-more-close-btn" type="button" class="text-stone-400 hover:text-stone-900 text-base px-1">✕</button>
+      </div>
+
+      <!-- 對弈室專用項目 -->
+      <div id="more-match-group" class="space-y-1 text-xs">
+        <div id="more-match-player-section" class="space-y-0.5 pb-2 border-b border-stone-100">
+          <div class="text-[11px] text-stone-400 font-medium px-2 pb-1">對局操作</div>
+          <button id="request-undo-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-[#FAF8F4] text-stone-900 font-medium flex items-center gap-2.5 transition">
+            <svg class="w-4 h-4 text-stone-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+            <span>請求悔棋</span>
+          </button>
+          <button id="resign-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-rose-50 text-rose-600 font-semibold flex items-center gap-2.5 transition">
+            <svg class="w-4 h-4 text-rose-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" y1="22" x2="4" y2="15"/></svg>
+            <span>認輸</span>
+          </button>
+        </div>
+
+        <div class="space-y-0.5 py-2 border-b border-stone-100">
+          <div class="text-[11px] text-stone-400 font-medium px-2 pb-1">分析與棋譜</div>
+          <button id="score-estimate-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-[#FAF8F4] text-stone-900 font-medium flex items-center justify-between gap-2 transition">
+            <span class="flex items-center gap-2.5">
+              <svg class="w-4 h-4 text-stone-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v18h18"/><path d="M18 9l-5 5-4-4-3 3"/></svg>
+              <span>局勢評估</span>
+            </span>
+            <span id="more-eval-status" class="text-[11px] text-stone-400 font-semibold">關閉</span>
+          </button>
+          <button id="match-save-sgf-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-[#FAF8F4] text-stone-900 font-medium flex items-center gap-2.5 transition">
+            <svg class="w-4 h-4 text-stone-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span>儲存棋譜（SGF）</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 擺盤研究室專用項目 -->
+      <div id="more-study-group" class="hidden space-y-1 text-xs">
+        <div class="space-y-0.5 pb-2 border-b border-stone-100">
+          <div class="text-[11px] text-stone-400 font-medium px-2 pb-1">擺盤與棋譜</div>
+          <button id="study-rezero-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-[#FAF8F4] text-stone-900 font-medium flex items-center justify-between gap-2 transition">
+            <span>從目前手數重編號（第 1 手起）</span>
+            <span class="text-[10px] font-mono text-stone-400">MN[1]</span>
+          </button>
+          <button id="study-load-sgf-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-[#FAF8F4] text-stone-900 font-medium flex items-center gap-2.5 transition">
+            <span>載入棋譜（SGF）</span>
+          </button>
+          <button id="study-save-sgf-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-[#FAF8F4] text-stone-900 font-medium flex items-center gap-2.5 transition">
+            <span>儲存棋譜（SGF）</span>
+          </button>
+          <button id="study-clear-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-rose-50 text-rose-600 font-semibold flex items-center gap-2.5 transition">
+            <span>清空目前變化圖棋盤</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 共用房間管理項目 -->
+      <div class="space-y-0.5 text-xs">
+        <div class="text-[11px] text-stone-400 font-medium px-2 pb-1">房間管理</div>
+        <button id="more-copy-code-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-[#FAF8F4] text-stone-900 font-medium flex items-center gap-2.5 transition">
+          <svg class="w-4 h-4 text-stone-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>複製房號</span>
+        </button>
+        <button id="panel-copy-link-btn" type="button" class="w-full text-left py-2.5 px-2 rounded-xl hover:bg-[#FAF8F4] text-stone-900 font-medium flex items-center gap-2.5 transition">
+          <svg class="w-4 h-4 text-stone-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>複製房間連結</span>
+        </button>
+        <button id="delete-room-btn" type="button" class="hidden w-full text-left py-2.5 px-2 rounded-xl hover:bg-rose-50 text-rose-600 font-semibold flex items-center justify-between gap-2 transition">
+          <span class="flex items-center gap-2.5">
+            <svg class="w-4 h-4 text-rose-600 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+            <span>刪除房間</span>
+          </span>
+          <span id="delete-room-disabled-hint" class="hidden text-[10px] text-stone-400 font-normal">對弈中不可刪</span>
+        </button>
+      </div>
+
+      <button id="room-more-cancel-btn" type="button" class="w-full py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200/80 text-stone-700 text-xs font-bold transition">取消</button>
+    </div>
+  </div>
 
   <!-- ==================== 彈窗 1：建立房間 ==================== -->
   <div id="create-room-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 overflow-y-auto flex items-start sm:items-center justify-center p-3">
@@ -1976,9 +2122,9 @@
         const thresholdMDisplay = formatBigIntWithCommas(rewardRulesConfig.M);
 
         if (codeEl) codeEl.textContent = code;
-        if (statsBadgeEl) statsBadgeEl.textContent = `🏆 ${stats.wins}勝 ${stats.losses}敗 (${winRate}%)`;
-        if (pointsBadgeEl) pointsBadgeEl.textContent = `⭐ 棋弈點數 ${pointsDisplay}`;
-        if (validWinsBadgeEl) validWinsBadgeEl.textContent = `🏅 有效勝績 ${validWinsDisplay} (${progressDisplay}/${thresholdMDisplay})`;
+        if (statsBadgeEl) statsBadgeEl.textContent = `${stats.wins}勝 ${stats.losses}敗 (${winRate}%)`;
+        if (pointsBadgeEl) pointsBadgeEl.textContent = pointsDisplay;
+        if (validWinsBadgeEl) validWinsBadgeEl.textContent = `${validWinsDisplay} (${progressDisplay}/${thresholdMDisplay})`;
         if (saveCodeEl) saveCodeEl.textContent = code;
         if (loadCodeEl) loadCodeEl.textContent = code;
         if (modalWinsEl) modalWinsEl.textContent = String(stats.wins);
@@ -3950,14 +4096,14 @@
 
         if (badge) {
           if (status === 'connected') {
-            badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-700 text-[11px] font-semibold text-emerald-300 shrink-0';
-            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>RTDB 已連線</span>';
+            badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-400 shrink-0 ml-1';
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span><span>已連線</span>';
           } else if (status === 'error') {
-            badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-950/90 border border-rose-700 text-[11px] font-semibold text-rose-300 shrink-0';
-            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>RTDB 異常</span>';
+            badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-rose-400 shrink-0 ml-1';
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-rose-400"></span><span>連線異常</span>';
           } else {
-            badge.className = 'hidden sm:inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-stone-800 border border-stone-700 text-[11px] font-semibold text-amber-300 shrink-0';
-            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span>連線 RTDB 中...</span>';
+            badge.className = 'hidden sm:inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-400 shrink-0 ml-1';
+            badge.innerHTML = '<span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span><span>連線中</span>';
           }
         }
 
@@ -5131,7 +5277,7 @@
         const waitingCount = list.filter((r) => isWaitingMatchRoom(r)).length;
         if (waitingBadge) {
           if (waitingCount > 0 && tab !== 'study') {
-            waitingBadge.textContent = `🔥 ${waitingCount} 間等待對局`;
+            waitingBadge.textContent = `· ${waitingCount} 間等待應戰`;
             waitingBadge.classList.remove('hidden');
           } else {
             waitingBadge.classList.add('hidden');
@@ -5139,13 +5285,13 @@
         }
 
         if (!appState.roomsLoadedFromCloud && useFirebase) {
-          label.textContent = '正在從 Firebase 載入房間...';
+          label.textContent = '載入房間中...';
         } else if (q && appState.isSearchingRooms) {
-          label.textContent = `🔍 正在條件搜尋「${rawQ}」...`;
+          label.textContent = `搜尋「${rawQ}」中...`;
         } else {
           label.textContent = q
-            ? `條件搜尋結果：共 ${list.length} 間雲端房間`
-            : `Firebase 線上活躍房間：${list.length} 間`;
+            ? `搜尋結果 · ${list.length} 間`
+            : `活躍房間 · ${list.length}`;
         }
 
         if (!list.length) {
@@ -5153,14 +5299,14 @@
             <div class="col-span-full p-8 text-center rounded-2xl bg-white border border-dashed border-stone-300 text-stone-500 text-xs sm:text-sm">
               ${q
                 ? (appState.isSearchingRooms
-                  ? '🔍 正在透過條件索引查詢符合的雲端房間...'
-                  : '找不到符合條件的雲端房間，若是房號或房間連結可點擊右側「立即進房 →」嘗試連線！')
-                : 'Firebase 雲端目前尚無活躍房間，點擊右上角「＋ 建立房間」立即在雲端開局！'}
+                  ? '正在查詢符合條件的雲端房間...'
+                  : '找不到符合條件的房間；若是 6 碼房號或連結可直接點擊「立即進房 →」。')
+                : '目前尚無活躍房間，點擊右上角「＋ 建立房間」開局。'}
             </div>`;
           return;
         }
 
-        // 背景補抓 19 路限時對弈室棋手戰績，確保大廳能即時顯示「滿 50 盤可下注」醒目標示
+        // 背景補抓 19 路限時對弈室棋手戰績，確保大廳即時顯示「滿 50 盤可開盤／開放下注」
         prefetchLobbyPlayerProfiles(list);
 
         grid.innerHTML = list.map((r) => {
@@ -5178,112 +5324,98 @@
           const betInfo = !isStudy ? getRoomBettingDisplayState(r) : null;
           const isBetOpenLobby = betInfo && betInfo.state === 'open';
           const isBetCandidateLobby = betInfo && betInfo.state === 'waiting_candidate';
-          const isBetClosedWithPool = betInfo && betInfo.state === 'closed' && BigInt(parseNonNegativeBigIntString(r.betTotalPool, '0')) > 0n;
           const lobbyBetPoolStr = parseNonNegativeBigIntString(r.betTotalPool, '0');
           const hasLobbyBetPool = BigInt(lobbyBetPoolStr) > 0n;
-
-          let betBadge = '';
-          if (isBetOpenLobby) {
-            betBadge = `
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-violet-600 to-fuchsia-600 text-white text-[10px] font-black shadow-xs shrink-0">
-                <span>🎰 開放下注中</span>
-                ${hasLobbyBetPool ? `<span class="px-1 py-0 rounded bg-white/20">彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span>` : ''}
-              </span>`;
-          } else if (isBetCandidateLobby) {
-            betBadge = `
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-gradient-to-r from-violet-600 to-amber-500 text-white text-[10px] font-black shadow-xs shrink-0">
-                <span>🎰 可開下注盤（滿${bettingRulesConfig.minPlayerGames}盤）</span>
-              </span>`;
-          } else if (isBetClosedWithPool) {
-            betBadge = `
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-violet-100 border border-violet-300 text-violet-800 text-[10px] font-bold shrink-0">
-                <span>🔒 已封盤 · 彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span>
-              </span>`;
-          }
+          const isBetClosedWithPool = betInfo && betInfo.state === 'closed' && hasLobbyBetPool;
 
           const deadline = Number(r.waitDeadlineAt) || 0;
-          const waitRemBadge = isWaitingMatch && deadline > now
-            ? `<span data-wait-deadline="${deadline}" class="px-2 py-0.5 rounded-full bg-rose-100 border border-rose-300 text-rose-800 text-[10px] font-bold shrink-0">⏳ 剩 ${formatRemainingWaitTime(deadline - now)}</span>`
+          const waitRemText = isWaitingMatch && deadline > now
+            ? ` · 剩 ${formatRemainingWaitTime(deadline - now)}`
             : '';
 
-          const unreadChatBadge = hasUnreadChat
-            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-black shrink-0 shadow-2xs"><span class="w-1.5 h-1.5 rounded-full bg-white animate-ping"></span><span>💬 新留言</span></span>`
-            : '';
-
-          let statusBadge = '';
-          if (isStudy) {
-            statusBadge = `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold">🔬 擺盤研究</span>`;
-          } else if (r.status === 'finished') {
-            statusBadge = `<span class="px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[11px] font-bold">已終局</span>`;
+          // 頂排左側：每張卡片只呈現「單一」清晰狀態標示（去彩虹堆疊、區分純資訊與按鈕）
+          let topLeftStatus = '';
+          if (isBetOpenLobby) {
+            topLeftStatus = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100/90 text-amber-900 text-[11px] font-bold shrink-0">競猜開放${hasLobbyBetPool ? ` · 彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}` : ''}</span>`;
           } else if (isWaitingMatch) {
             const seatTag = !r.blackUid && !r.whiteUid ? '雙席開放' : !r.blackUid ? '缺黑方' : '缺白方';
-            statusBadge = `
-              <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-500 text-stone-950 text-[11px] font-black shadow-2xs">
-                <span class="w-1.5 h-1.5 rounded-full bg-stone-950 animate-ping"></span>
-                <span>🔥 等待對局 · ${seatTag}</span>
-              </span>`;
+            topLeftStatus = `<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-stone-800 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-amber-600 shrink-0"></span><span>等待應戰 · ${seatTag}</span></span>`;
+          } else if (isStudy) {
+            topLeftStatus = `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-500 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0"></span><span>擺盤研究</span></span>`;
+          } else if (r.status === 'finished') {
+            const winLbl = getMatchFinishedLabel(r);
+            topLeftStatus = `<span class="text-[11px] font-semibold text-stone-500 shrink-0">${winLbl}</span>`;
+          } else if (isBetClosedWithPool) {
+            topLeftStatus = `<span class="text-[11px] font-semibold text-amber-800 shrink-0">已封盤 · 彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span>`;
           } else {
-            statusBadge = `<span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold">⚔️ 對弈中</span>`;
+            topLeftStatus = `<span class="inline-flex items-center gap-1.5 text-[11px] font-medium text-stone-500 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-stone-400 shrink-0"></span><span>對弈中</span></span>`;
           }
 
-          const cardClasses = (isBetOpenLobby || isBetCandidateLobby)
-            ? 'room-card cursor-pointer rounded-2xl border-2 border-violet-500 bg-gradient-to-br from-violet-50/90 via-white to-amber-50/80 ring-2 ring-violet-400/30 shadow-md hover:border-violet-600 hover:shadow-lg p-3.5 transition flex flex-col justify-between gap-2.5'
-            : isWaitingMatch
-              ? 'room-card cursor-pointer rounded-2xl border-2 border-amber-400 bg-gradient-to-br from-amber-50/95 via-white to-amber-50/60 ring-2 ring-amber-400/25 shadow-md hover:border-amber-500 hover:shadow-lg p-3.5 transition flex flex-col justify-between gap-2.5'
-              : hasUnreadChat
-                ? 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border-2 border-rose-300 ring-1 ring-rose-300/40 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5'
-                : 'room-card cursor-pointer bg-white hover:border-amber-500 rounded-2xl border border-stone-200 p-3.5 shadow-xs transition flex flex-col justify-between gap-2.5';
-
-          const clockTag = !isStudy
-            ? `<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-600 text-[10px] font-semibold">${r.mainTime > 0 ? formatSeconds(r.mainTime) : '不限時'}</span>`
+          // 頂排右側：可開下注盤小字 / 未讀紅點 / 房號 / 房主刪除
+          const candidateTag = isBetCandidateLobby
+            ? `<span class="px-1.5 py-0.5 rounded bg-amber-100/90 text-amber-900 text-[10px] font-bold shrink-0">可開下注盤</span>`
+            : '';
+          const unreadDot = hasUnreadChat
+            ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span><span>新留言</span></span>`
+            : '';
+          const codeText = `<span class="text-[11px] font-mono text-stone-400 shrink-0">#${escapeHtml(r.code || '')}</span>`;
+          const hostDelBtn = isHost
+            ? `<button type="button" data-delete-room-lobby="${escapeHtml(r.id)}" ${isMatchPlaying ? 'disabled title="對局進行中不可刪除"' : ''} class="text-[11px] font-semibold shrink-0 ml-1 ${isMatchPlaying ? 'text-stone-300 cursor-not-allowed' : 'text-stone-400 hover:text-rose-600'} transition">刪除</button>`
             : '';
 
-          const playersInfo = isStudy
-            ? `<div class="text-xs text-stone-600 truncate">🎙️ 主講：${escapeHtml(r.studyControllerName || '無人主講（可接手）')}</div>`
-            : isWaitingMatch
-              ? `<div class="text-xs flex items-center justify-between gap-1.5 pt-0.5">
-                   <span class="truncate px-2 py-0.5 rounded-md ${r.blackUid ? 'bg-stone-900 text-white font-bold' : 'border border-dashed border-amber-400 bg-amber-100/70 text-amber-900 font-bold'}">● ${escapeHtml(r.blackName || '空席待入座')}</span>
-                   <span class="text-amber-600 font-black text-[11px] shrink-0">VS</span>
-                   <span class="truncate px-2 py-0.5 rounded-md ${r.whiteUid ? 'bg-stone-100 border border-stone-300 text-stone-900 font-bold' : 'border border-dashed border-amber-400 bg-amber-100/70 text-amber-900 font-bold'}">○ ${escapeHtml(r.whiteName || '空席待入座')}</span>
-                 </div>`
-              : `<div class="text-xs text-stone-600 flex items-center justify-between gap-1">
-                   <span class="truncate">● ${escapeHtml(r.blackName || '空席')}</span>
-                   <span class="text-stone-400">vs</span>
-                   <span class="truncate">○ ${escapeHtml(r.whiteName || '空席')}</span>
-                 </div>`;
+          // 3 色系統卡片外框：開放下注用細茶金框、等待應戰用茶金左邊條、其餘乾淨白卡
+          const cardClasses = isBetOpenLobby
+            ? 'room-card cursor-pointer rounded-2xl bg-white border-[1.5px] border-amber-700/75 hover:border-amber-700 shadow-xs hover:shadow-md p-3.5 transition flex flex-col justify-between gap-2'
+            : isBetCandidateLobby
+              ? 'room-card cursor-pointer rounded-2xl bg-white border border-amber-700/60 border-l-4 border-l-amber-700 hover:shadow-md p-3.5 transition flex flex-col justify-between gap-2'
+              : isWaitingMatch
+                ? 'room-card cursor-pointer rounded-2xl bg-white border border-stone-200 border-l-4 border-l-amber-600 hover:border-stone-300 shadow-2xs hover:shadow-sm p-3.5 transition flex flex-col justify-between gap-2'
+                : hasUnreadChat
+                  ? 'room-card cursor-pointer rounded-2xl bg-white border border-rose-300 hover:border-rose-400 p-3.5 shadow-2xs transition flex flex-col justify-between gap-2'
+                  : 'room-card cursor-pointer rounded-2xl bg-white border border-stone-200 hover:border-stone-300 hover:shadow-xs p-3.5 transition flex flex-col justify-between gap-2';
 
-          const enterCta = isWaitingMatch
-            ? `<span class="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-black text-[11px] shadow-2xs shrink-0">⚡ 立即應戰 →</span>`
-            : `<span class="font-bold text-amber-700 shrink-0">進入房間 →</span>`;
+          // 棋手資訊列（乾淨純字，無多餘黑底方塊）
+          const playersInfo = isStudy
+            ? `<div class="text-xs text-stone-600 truncate">主講：${escapeHtml(r.studyControllerName || '無人主講')}</div>`
+            : `<div class="text-xs text-stone-800 flex items-center gap-1.5 min-w-0">
+                 <span class="inline-flex items-center gap-1 min-w-0 truncate ${r.blackUid ? 'font-medium text-stone-900' : 'text-amber-700 font-semibold'}">
+                   <span class="w-2.5 h-2.5 rounded-full bg-[#1C1917] inline-block shrink-0"></span>
+                   <span class="truncate">${escapeHtml(r.blackName || '等待入座')}</span>
+                 </span>
+                 <span class="text-stone-400 text-[11px] shrink-0">vs</span>
+                 <span class="inline-flex items-center gap-1 min-w-0 truncate ${r.whiteUid ? 'font-medium text-stone-900' : 'text-amber-700 font-semibold'}">
+                   <span class="w-2.5 h-2.5 rounded-full bg-white border border-stone-400 inline-block shrink-0"></span>
+                   <span class="truncate">${escapeHtml(r.whiteName || '等待入座')}</span>
+                 </span>
+               </div>`;
+
+          // 底部單行純文字副標（去邊框、去「進入房間 →」重複文字）
+          const metaParts = [`${r.boardSize || 19}路`];
+          if (!isStudy) metaParts.push(r.mainTime > 0 ? formatSeconds(r.mainTime) : '不限時');
+          if (!isWaitingMatch) metaParts.push(`第${moveCount}手`);
+          metaParts.push(`${memberCount}人`);
+          if (isStale) metaParts.push('逾24h');
+          const metaLine = metaParts.join(' · ');
 
           return `
             <div data-enter-room="${escapeHtml(r.id)}" class="${cardClasses}">
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between gap-1.5">
-                  <div class="flex items-center gap-1.5 flex-wrap">
-                    ${statusBadge}
-                    ${betBadge}
-                    ${unreadChatBadge}
-                    <span class="text-[11px] font-bold text-stone-600">${r.boardSize || 19}路 · #${escapeHtml(r.code || '')}</span>
-                    ${clockTag}
-                    ${waitRemBadge}
-                    ${isStale ? '<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-500 text-[10px]">超過24h</span>' : ''}
+                  <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
+                    ${topLeftStatus}
+                    ${unreadDot}
                   </div>
-                  ${isHost ? `<button type="button" data-delete-room-lobby="${escapeHtml(r.id)}" ${isMatchPlaying ? 'disabled title="對局進行中不可刪除房間"' : ''} class="px-2 py-0.5 rounded-md ${isMatchPlaying ? 'bg-stone-100 text-stone-400 opacity-60 cursor-not-allowed' : 'bg-rose-50 hover:bg-rose-100 text-rose-600'} text-[11px] font-bold shrink-0">刪除</button>` : ''}
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    ${candidateTag}
+                    ${!isBetCandidateLobby ? codeText : ''}
+                    ${hostDelBtn}
+                  </div>
                 </div>
                 <div class="font-bold text-sm text-stone-900 truncate">${escapeHtml(r.title || '圍棋房間')}</div>
                 ${playersInfo}
               </div>
-              <div class="pt-2 border-t ${isWaitingMatch ? 'border-amber-200/80' : 'border-stone-100'} flex items-center justify-between gap-1.5 text-[11px] text-stone-500">
-                <div class="flex items-center gap-2 min-w-0">
-                  <span class="inline-flex items-center gap-1 font-semibold shrink-0 ${memberCount > 0 ? 'text-emerald-700' : 'text-stone-400'}">
-                    <span class="w-1.5 h-1.5 rounded-full ${memberCount > 0 ? 'bg-emerald-500' : 'bg-stone-300'}"></span>
-                    <span>${memberCount} 人</span>
-                  </span>
-                  <span class="text-stone-300">|</span>
-                  <span class="truncate">${isWaitingMatch ? '等待棋友入座開局' : `進度：第 ${moveCount} 手`}</span>
-                </div>
-                ${enterCta}
+              <div class="pt-1.5 border-t border-stone-100 flex items-center justify-between gap-2 text-[11px] text-stone-500">
+                <span class="truncate">${metaLine}${waitRemText ? `<span data-wait-deadline="${deadline}" class="text-rose-600 font-semibold">${waitRemText}</span>` : ''}</span>
               </div>
             </div>`;
         }).join('');
@@ -5595,7 +5727,7 @@
         localVersionTs = state.updatedAt || Date.now();
         appState.pendingMove = null;
         appState.pendingAutoJoinRoom = '';
-        appState.mobileRoomTab = 'control';
+        appState.mobileRoomTab = state.mode === 'study' ? 'chat' : 'control';
         appState.loadedRoomMessages = [];
         const initialUnread = hasRoomUnreadChat(state);
         appState.hasUnreadRoomChat = initialUnread;
@@ -6065,27 +6197,23 @@
           );
           const stats = resolvedVault ? getVaultStats(resolvedVault) : { wins: 0, losses: 0 };
           const statsBadge = resolvedVault
-            ? `<span class="px-1.5 py-0.5 rounded bg-amber-100/80 border border-amber-200 text-[10px] font-bold text-amber-900 shrink-0">${stats.wins}勝 ${stats.losses}敗</span>`
+            ? `<span class="text-[10px] text-stone-400 shrink-0">${stats.wins}勝${stats.losses}敗</span>`
             : '';
           let roleBadge = '';
-          let cardStyle = 'bg-white border-stone-200 text-stone-700';
+          let cardStyle = 'bg-[#FAF8F4] border-stone-200 text-stone-700';
 
           if (state.mode === 'match') {
             if (state.blackUid === m.uid || (state.blackVaultCode && m.vaultCode === state.blackVaultCode)) {
-              roleBadge = '<span class="px-1.5 py-0.5 rounded bg-stone-900 text-amber-300 text-[10px] font-bold shrink-0">● 執黑</span>';
-              cardStyle = 'bg-amber-50/70 border-amber-300 text-stone-900';
+              roleBadge = '<span class="text-[10px] font-bold text-stone-900 shrink-0">● 黑</span>';
+              cardStyle = 'bg-white border-stone-300 text-stone-900';
             } else if (state.whiteUid === m.uid || (state.whiteVaultCode && m.vaultCode === state.whiteVaultCode)) {
-              roleBadge = '<span class="px-1.5 py-0.5 rounded bg-stone-100 border border-stone-300 text-stone-800 text-[10px] font-bold shrink-0">○ 執白</span>';
-              cardStyle = 'bg-stone-100/80 border-stone-300 text-stone-900';
-            } else {
-              roleBadge = '<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-500 text-[10px] font-semibold shrink-0">👀 觀戰</span>';
+              roleBadge = '<span class="text-[10px] font-bold text-stone-600 shrink-0">○ 白</span>';
+              cardStyle = 'bg-white border-stone-300 text-stone-900';
             }
           } else {
             if (state.studyControllerUid === m.uid || (state.studyControllerVaultCode && m.vaultCode === state.studyControllerVaultCode)) {
-              roleBadge = '<span class="px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[10px] font-bold shrink-0">🎙️ 主講</span>';
-              cardStyle = 'bg-emerald-50/70 border-emerald-300 text-stone-900';
-            } else {
-              roleBadge = '<span class="px-1.5 py-0.5 rounded bg-stone-100 text-stone-500 text-[10px] font-semibold shrink-0">👀 旁觀</span>';
+              roleBadge = '<span class="text-[10px] font-bold text-amber-700 shrink-0">主講</span>';
+              cardStyle = 'bg-amber-50/60 border-amber-300/80 text-stone-900';
             }
           }
 
@@ -6130,9 +6258,8 @@
       function updateRoomChatUnreadUI() {
         const count = Math.max(0, Number(appState.unreadRoomChatCount) || 0);
         const hasUnread = !!appState.hasUnreadRoomChat && count > 0;
-        const countLabel = count > 1 ? `新留言 (${count > 99 ? '99+' : count})` : '新留言';
+        const shortCountLabel = count > 99 ? '99+' : String(count);
 
-        // 1. 手機／平板「即時聊天室」分頁按鈕未讀標示（未點開看過前持續亮著）
         const tabChat = document.getElementById('mobile-tab-chat');
         const mobileBadge = document.getElementById('mobile-chat-unread-badge');
         const mobileText = document.getElementById('mobile-chat-unread-text');
@@ -6142,44 +6269,29 @@
           mobileBadge.classList.toggle('hidden', !(hasUnread && !isChatTabActive));
         }
         if (mobileText) {
-          mobileText.textContent = countLabel;
+          mobileText.textContent = shortCountLabel;
         }
         if (tabChat && !isChatTabActive) {
           tabChat.className = hasUnread
-            ? 'py-1.5 rounded-lg bg-amber-100 text-amber-950 ring-2 ring-amber-500 font-black text-xs transition inline-flex items-center justify-center gap-1.5 shadow-2xs'
-            : 'py-1.5 rounded-lg text-stone-600 font-bold text-xs transition inline-flex items-center justify-center gap-1.5';
+            ? 'py-1.5 rounded-lg text-stone-900 font-bold text-xs transition inline-flex items-center justify-center gap-1.5'
+            : 'py-1.5 rounded-lg text-stone-500 hover:text-stone-800 font-medium text-xs transition inline-flex items-center justify-center gap-1.5';
         }
 
-        // 2. 聊天室面板外框與標題列未讀標示（未點擊聊天室已讀前持續亮著）
-        const chatPanel = document.getElementById('room-chat-panel');
-        const chatHeader = document.getElementById('room-chat-header');
         const panelBadge = document.getElementById('panel-chat-unread-badge');
         const panelText = document.getElementById('panel-chat-unread-text');
         const headerHint = document.getElementById('room-chat-header-hint');
 
-        if (chatPanel) {
-          chatPanel.classList.toggle('ring-2', hasUnread);
-          chatPanel.classList.toggle('ring-amber-500', hasUnread);
-          chatPanel.classList.toggle('border-amber-400', hasUnread);
-          chatPanel.classList.toggle('border-stone-200', !hasUnread);
-        }
-        if (chatHeader) {
-          chatHeader.classList.toggle('bg-amber-100/90', hasUnread);
-          chatHeader.classList.toggle('border-amber-300', hasUnread);
-          chatHeader.classList.toggle('bg-stone-100', !hasUnread);
-          chatHeader.classList.toggle('border-stone-200', !hasUnread);
-        }
         if (panelBadge) {
           panelBadge.classList.toggle('hidden', !hasUnread);
         }
         if (panelText) {
-          panelText.textContent = countLabel;
+          panelText.textContent = `未讀 ${shortCountLabel}`;
         }
         if (headerHint) {
-          headerHint.textContent = hasUnread ? '👆 點擊聊天室已讀' : '發言將保持房間活躍';
+          headerHint.textContent = hasUnread ? '點擊訊息區標為已讀' : '發言保持活躍';
           headerHint.className = hasUnread
-            ? 'text-[11px] font-bold text-amber-900 shrink-0'
-            : 'text-[11px] text-stone-500 shrink-0';
+            ? 'text-[11px] font-semibold text-amber-800 shrink-0'
+            : 'text-[11px] text-stone-400 shrink-0';
         }
       }
 
@@ -7099,52 +7211,47 @@
           if (el) {
             el.textContent = clockText;
             if (isUrgent) {
-              el.className = isBlack
-                ? 'font-mono font-black text-base sm:text-lg text-rose-400 animate-pulse'
-                : 'font-mono font-black text-base sm:text-lg text-rose-600 animate-pulse';
+              el.className = 'font-mono font-bold text-sm sm:text-base text-rose-600 animate-pulse';
             } else if (isByoWarning) {
-              el.className = isBlack
-                ? 'font-mono font-black text-base sm:text-lg text-rose-400'
-                : 'font-mono font-black text-base sm:text-lg text-rose-600';
+              el.className = 'font-mono font-bold text-sm sm:text-base text-rose-600';
+            } else if (isActiveTurn) {
+              el.className = 'font-mono font-bold text-sm sm:text-base text-amber-700';
             } else {
-              el.className = isBlack
-                ? 'font-mono font-black text-base sm:text-lg text-amber-300'
-                : 'font-mono font-black text-base sm:text-lg text-stone-900';
+              el.className = 'font-mono font-bold text-sm sm:text-base text-stone-900';
             }
           }
           if (byoEl) {
             byoEl.textContent = byoText;
             byoEl.className = isUrgent || isByoWarning
-              ? (isBlack ? 'text-[10px] font-bold text-rose-300' : 'text-[10px] font-bold text-rose-600')
-              : (isBlack ? 'text-[10px] text-stone-400' : 'text-[10px] text-stone-500');
+              ? 'text-[10px] font-semibold text-rose-600'
+              : 'text-[10px] text-stone-400';
+          }
+          const turnTagEl = document.getElementById(isBlack ? 'black-turn-tag' : 'white-turn-tag');
+          if (turnTagEl) {
+            turnTagEl.classList.toggle('hidden', !isActiveTurn);
           }
           if (cardEl) {
-            if (isBlack) {
-              cardEl.className = isUrgent
-                ? 'p-2.5 rounded-xl border-2 border-rose-500 bg-stone-900 text-white space-y-1.5'
-                : isActiveTurn
-                  ? 'p-2.5 rounded-xl border-2 border-amber-400 bg-stone-900 text-white space-y-1.5'
-                  : 'p-2.5 rounded-xl border-2 border-stone-800 bg-stone-900 text-white space-y-1.5';
-            } else {
-              cardEl.className = isUrgent
-                ? 'p-2.5 rounded-xl border-2 border-rose-500 bg-rose-50/40 text-stone-900 space-y-1.5'
-                : isActiveTurn
-                  ? 'p-2.5 rounded-xl border-2 border-amber-500 bg-amber-50/40 text-stone-900 space-y-1.5'
-                  : 'p-2.5 rounded-xl border-2 border-stone-300 bg-stone-50 text-stone-900 space-y-1.5';
-            }
+            const sidePad = isBlack ? 'pr-3' : 'pl-3';
+            cardEl.className = isUrgent
+              ? `${sidePad} space-y-1 transition-colors`
+              : isActiveTurn
+                ? `${sidePad} space-y-1 transition-colors`
+                : `${sidePad} space-y-1 transition-colors opacity-85`;
           }
 
+          const hudNameEl = document.getElementById(isBlack ? 'hud-black-name' : 'hud-white-name');
+          if (hudNameEl) {
+            hudNameEl.textContent = isBlack ? (state.blackName || '待入座') : (state.whiteName || '待入座');
+          }
           if (hudClock) hudClock.textContent = clockText;
           if (hudByo) hudByo.textContent = hudByoShort;
           if (hudPill) {
             if (isUrgent) {
-              hudPill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-rose-600 text-white ring-2 ring-rose-400 animate-pulse min-w-0 transition-colors';
+              hudPill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-rose-50 text-rose-700 ring-1 ring-rose-500 animate-pulse min-w-0 transition-colors';
             } else if (isActiveTurn) {
-              hudPill.className = isBlack
-                ? `flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-stone-900 ${isByoWarning ? 'text-rose-300 ring-1 ring-rose-400' : 'text-amber-300 ring-1 ring-amber-400'} min-w-0 transition-colors`
-                : `flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-100 ${isByoWarning ? 'text-rose-700 ring-1 ring-rose-500' : 'text-stone-950 ring-1 ring-amber-500'} min-w-0 transition-colors`;
+              hudPill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-amber-50/90 text-stone-900 ring-1 ring-amber-700/70 min-w-0 transition-colors';
             } else {
-              hudPill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-stone-100 text-stone-600 min-w-0 transition-colors';
+              hudPill.className = 'flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-transparent text-stone-600 min-w-0 transition-colors';
             }
           }
 
@@ -9256,7 +9363,7 @@
             const leadText = evalRes.margin === 0
               ? '雙方均勢'
               : `${evalRes.winner === 'B' ? '黑' : '白'}領先 ${evalRes.margin} 子`;
-            evalBadge.textContent = `📊 局勢（貼${komi}目）：●黑 ${evalRes.blackTotal} 子 vs ○白 ${evalRes.whiteTotal} 子｜${leadText}`;
+            evalBadge.innerHTML = `<span>📊 局勢（貼${komi}目）：</span><span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-stone-950 border border-stone-400 inline-block shrink-0"></span><span>黑 ${evalRes.blackTotal} 子</span></span><span>vs</span><span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-white inline-block shrink-0"></span><span>白 ${evalRes.whiteTotal} 子</span></span><span>｜${leadText}</span>`;
             evalBadge.classList.remove('hidden');
           }
         } else if (evalBadge) {
@@ -9403,19 +9510,23 @@
           }
         }
 
-        const badgeEl = document.getElementById('panel-room-badge');
         const titleEl = document.getElementById('panel-room-title');
+        const studyTitleEl = document.getElementById('study-panel-title');
+        const studyMetaEl = document.getElementById('study-panel-meta');
         const delBtn = document.getElementById('delete-room-btn');
+        const delHint = document.getElementById('delete-room-disabled-hint');
         const isMatchPlaying = !isStudy && state.status === 'playing';
-        if (badgeEl) badgeEl.textContent = isStudy ? `🔬 ${state.boardSize}路擺盤` : `⚔️ ${state.boardSize}路對弈`;
-        if (titleEl) titleEl.textContent = state.title || '圍棋房間';
+        if (titleEl) titleEl.textContent = state.title || '圍棋對弈室';
+        if (studyTitleEl) studyTitleEl.textContent = state.title || '擺盤研究室';
+        if (studyMetaEl) studyMetaEl.textContent = `${state.boardSize || 19}路擺盤研究 · #${state.code || ''}`;
         if (delBtn) {
           delBtn.classList.toggle('hidden', !isHost);
           delBtn.disabled = isMatchPlaying;
           delBtn.title = isMatchPlaying ? '對局進行中不可刪除房間' : '刪除房間';
           delBtn.className = isMatchPlaying
-            ? 'px-2.5 py-1 rounded-lg bg-stone-100 text-stone-400 border border-stone-200 text-xs font-bold shrink-0 opacity-60 cursor-not-allowed'
-            : 'px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-bold shrink-0 transition';
+            ? 'w-full text-left py-2.5 px-2 rounded-xl text-stone-400 font-medium flex items-center justify-between gap-2 opacity-60 cursor-not-allowed'
+            : 'w-full text-left py-2.5 px-2 rounded-xl hover:bg-rose-50 text-rose-600 font-semibold flex items-center justify-between gap-2 transition';
+          if (delHint) delHint.classList.toggle('hidden', !isMatchPlaying);
         }
 
         const viewport = document.getElementById('board-viewport');
@@ -9430,14 +9541,15 @@
         const matchHudBar = document.getElementById('match-top-hud-bar');
         if (classicStatusBar) {
           classicStatusBar.className = isStudy
-            ? 'w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-xs flex items-center justify-between gap-2 text-xs sm:text-sm'
-            : 'w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1.5 rounded-xl bg-white border border-stone-200 shadow-xs hidden lg:flex items-center justify-between gap-2 text-xs sm:text-sm';
+            ? 'w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 text-xs'
+            : 'hidden';
         }
         if (matchHudBar) {
           matchHudBar.className = isStudy
             ? 'hidden'
-            : 'w-full max-w-[700px] mx-auto mb-1.5 px-2 py-1 rounded-xl bg-white border border-stone-200 shadow-xs flex lg:hidden items-center justify-between gap-1.5 text-xs';
+            : 'w-full max-w-[700px] mx-auto mb-1.5 px-2 sm:px-2.5 py-0.5 rounded-xl bg-white border border-stone-200 shadow-2xs flex items-center justify-between gap-1.5 text-xs';
         }
+        updateMobileRoomTabUI();
 
         const turnDot = document.getElementById('turn-stone-indicator');
         const turnText = document.getElementById('turn-status-text');
@@ -9472,7 +9584,7 @@
               if (specRender.isLocal) {
                 turnText.textContent = `🌿 ${specRender.branchName} · 第 ${specRender.cursor} / ${specRender.totalMoves} 手`;
               } else if (state.status === 'finished') {
-                turnText.textContent = `已終局 · 共 ${moveCount} 手`;
+                turnText.textContent = `${getMatchFinishedLabel(state)} · 共 ${moveCount} 手`;
               } else if (!state.blackUid || !state.whiteUid) {
                 turnText.textContent = '等待雙方入座開局';
               } else {
@@ -9496,7 +9608,7 @@
             if (turnDot) turnDot.className = `w-3.5 h-3.5 rounded-full border border-stone-400 shrink-0 ${t === 'B' ? 'bg-stone-900' : 'bg-white'}`;
             if (turnText) {
               if (state.status === 'finished') {
-                turnText.textContent = `已終局 · 共 ${moveCount} 手`;
+                turnText.textContent = `${getMatchFinishedLabel(state)} · 共 ${moveCount} 手`;
               } else if (!state.blackUid || !state.whiteUid) {
                 turnText.textContent = '等待雙方入座開局';
               } else {
@@ -9553,37 +9665,48 @@
         updateMyMatchesBadgeAndModal();
       }
 
+      function getMatchFinishedLabel(room) {
+        const w = room && room.result && room.result.winner;
+        if (w === 'B') return '黑方勝';
+        if (w === 'W') return '白方勝';
+        return '已終局';
+      }
+
       function updateMatchHudCenterInfo() {
         if (!state || state.mode !== 'match') return;
         const turnDotEl = document.getElementById('hud-turn-dot');
         const centerTextEl = document.getElementById('hud-center-text');
         const r = getMyRole();
         const moveCount = (state.moves || []).length;
+        const isFinished = state.status === 'finished';
+        const winColor = state.result && state.result.winner;
 
         if (r === 'S' || appState.spectatorLocalMatch) {
           const specRender = getMatchSpectatorRenderState();
-          const t = specRender.turn || 'B';
+          const dotColor = (!specRender.isLocal && isFinished && (winColor === 'B' || winColor === 'W'))
+            ? winColor
+            : (specRender.turn || 'B');
           if (turnDotEl) {
-            turnDotEl.className = `w-2 h-2 rounded-full border border-stone-400 shrink-0 ${t === 'B' ? 'bg-stone-900' : 'bg-white'}`;
+            turnDotEl.className = `w-2 h-2 rounded-full border border-stone-400 shrink-0 ${dotColor === 'B' ? 'bg-stone-900' : 'bg-white'}`;
           }
           if (centerTextEl) {
             const isMyTurnNow = r !== 'S' && state.status === 'playing' && state.blackUid && state.whiteUid && state.turn === r;
             centerTextEl.textContent = specRender.isLocal
               ? (isMyTurnNow ? `🔔輪到您 · 推演${specRender.cursor}/${specRender.totalMoves}` : `推演 ${specRender.cursor}/${specRender.totalMoves}`)
-              : state.status === 'finished'
-                ? '已終局'
+              : isFinished
+                ? getMatchFinishedLabel(state)
                 : (!state.blackUid || !state.whiteUid)
                   ? '等待入座'
                   : `第 ${moveCount + 1} 手`;
           }
         } else {
-          const t = state.turn || 'B';
+          const dotColor = (isFinished && (winColor === 'B' || winColor === 'W')) ? winColor : (state.turn || 'B');
           if (turnDotEl) {
-            turnDotEl.className = `w-2 h-2 rounded-full border border-stone-400 shrink-0 ${t === 'B' ? 'bg-stone-900' : 'bg-white'}`;
+            turnDotEl.className = `w-2 h-2 rounded-full border border-stone-400 shrink-0 ${dotColor === 'B' ? 'bg-stone-900' : 'bg-white'}`;
           }
           if (centerTextEl) {
-            centerTextEl.textContent = state.status === 'finished'
-              ? '已終局'
+            centerTextEl.textContent = isFinished
+              ? getMatchFinishedLabel(state)
               : (!state.blackUid || !state.whiteUid)
                 ? '等待入座'
                 : `第 ${moveCount + 1} 手`;
@@ -9672,13 +9795,13 @@
           moveNumBtn.textContent = appState.showMoveNumbers ? '🔢 手數：顯示' : '🔢 手數：隱藏';
         }
         if (undoBtn) {
-          undoBtn.textContent = specRender.activeBranchId !== 'live_main' ? '↩ 退一手' : '↩ 退一格';
+          undoBtn.textContent = specRender.activeBranchId !== 'live_main' ? '退一手' : '退一格';
         }
 
         if (specRender.isLocal) {
           if (modeBadge) {
-            modeBadge.textContent = '👁️ 本地推演';
-            modeBadge.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0 whitespace-nowrap';
+            modeBadge.textContent = '● 試下推演';
+            modeBadge.className = 'inline-flex items-center gap-1 text-[11px] font-semibold text-amber-700 shrink-0 whitespace-nowrap';
           }
           if (branchLabel) {
             branchLabel.textContent = specRender.branchName;
@@ -9692,7 +9815,7 @@
             branchesRow.classList.remove('hidden');
             branchesList.innerHTML = allBranches.map((b) => {
               const active = b.id === loc.activeBranchId;
-              return `<button type="button" data-mspec-branch-id="${escapeHtml(b.id)}" class="mspec-branch-chip px-2 py-1 rounded-lg text-[11px] font-bold whitespace-nowrap transition ${active ? 'bg-stone-900 text-white' : 'bg-stone-100 hover:bg-stone-200 text-stone-700'}">${escapeHtml(b.name)} (${b.moves.length})</button>`;
+              return `<button type="button" data-mspec-branch-id="${escapeHtml(b.id)}" class="mspec-branch-chip px-2.5 py-1 rounded-lg text-[11px] whitespace-nowrap transition ${active ? 'bg-[#1C1917] text-white font-bold' : 'bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-medium'}">${escapeHtml(b.name)} <span class="opacity-70">${b.moves.length}</span></button>`;
             }).join('');
             delBranchBtn?.classList.toggle('hidden', loc.activeBranchId === 'live_main');
           } else {
@@ -9700,8 +9823,8 @@
           }
         } else {
           if (modeBadge) {
-            modeBadge.textContent = '🟢 同步實況';
-            modeBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold shrink-0 whitespace-nowrap';
+            modeBadge.textContent = '● 同步實況';
+            modeBadge.className = 'inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 shrink-0 whitespace-nowrap';
           }
           if (branchLabel) {
             branchLabel.textContent = '實況主線';
@@ -9798,27 +9921,43 @@
           leaveW.classList.toggle('hidden', !showLeaveW);
         }
 
-        const numBtn = document.getElementById('toggle-move-numbers-btn');
-        if (numBtn) {
-          numBtn.textContent = appState.showMoveNumbers ? '🔢 手數：顯示' : '🔢 手數：隱藏';
+        // Switch 切換開關同步（顯示手數 / 讀秒提示音）
+        const numTrack = document.getElementById('switch-move-numbers-track');
+        const numDot = document.getElementById('switch-move-numbers-dot');
+        if (numTrack && numDot) {
+          numTrack.className = `relative inline-block w-9 h-5 rounded-full transition-colors ${appState.showMoveNumbers ? 'bg-[#1C1917]' : 'bg-stone-300'}`;
+          numDot.className = `absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${appState.showMoveNumbers ? 'translate-x-4' : ''}`;
         }
-        const soundBtn = document.getElementById('toggle-clock-sound-btn');
-        if (soundBtn) {
-          soundBtn.textContent = appState.clockTickSound ? '🔔 讀秒音：開' : '🔕 讀秒音：關';
+        const sndTrack = document.getElementById('switch-clock-sound-track');
+        const sndDot = document.getElementById('switch-clock-sound-dot');
+        if (sndTrack && sndDot) {
+          sndTrack.className = `relative inline-block w-9 h-5 rounded-full transition-colors ${appState.clockTickSound ? 'bg-[#1C1917]' : 'bg-stone-300'}`;
+          sndDot.className = `absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${appState.clockTickSound ? 'translate-x-4' : ''}`;
         }
-        const evalBtn = document.getElementById('score-estimate-btn');
-        if (evalBtn) {
-          if (appState.showTerritoryOverlay) {
-            evalBtn.textContent = '📊 局勢評估：開';
-            evalBtn.className = 'py-2 px-3 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs shadow-xs transition';
-          } else {
-            evalBtn.textContent = '📊 局勢評估';
-            evalBtn.className = 'py-2 px-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 font-bold text-xs transition';
-          }
+        const moreEvalStatus = document.getElementById('more-eval-status');
+        if (moreEvalStatus) {
+          moreEvalStatus.textContent = appState.showTerritoryOverlay ? '開啟中' : '關閉';
+          moreEvalStatus.className = appState.showTerritoryOverlay
+            ? 'text-[11px] text-amber-700 font-bold'
+            : 'text-[11px] text-stone-400 font-semibold';
         }
+
+        // 棋鐘摘要純文字 ＋ 開局落子後自動隱藏兩顆下拉選單
+        const clockSummaryEl = document.getElementById('panel-clock-summary');
+        const clockEditBox = document.getElementById('room-clock-edit-box');
         const mainSel = document.getElementById('room-maintime-select');
         const byoSel = document.getElementById('room-byoyomi-select');
-        const lockedClock = (state.moves || []).length > 0 && state.status === 'playing';
+        const lockedClock = (state.moves || []).length > 0 || state.status === 'finished';
+        if (clockSummaryEl) {
+          const mainTxt = state.mainTime > 0 ? formatSeconds(state.mainTime) : '不限時';
+          const byoTxt = state.byoyomiSeconds && state.byoyomiPeriods
+            ? ` · ${formatByoyomiShortLabel(state.byoyomiSeconds)}×${state.byoyomiPeriods}`
+            : (state.mainTime > 0 ? ' · 包乾' : '');
+          clockSummaryEl.textContent = `${mainTxt}${byoTxt}`;
+        }
+        if (clockEditBox) {
+          clockEditBox.classList.toggle('hidden', lockedClock || role === 'S');
+        }
         if (mainSel) {
           mainSel.value = String(state.mainTime || 0);
           mainSel.disabled = lockedClock || role === 'S';
@@ -10059,9 +10198,9 @@
         const html = rows.map((row) => {
           const isMe = row.vaultKey === myVaultKey;
           return `
-            <div class="flex items-center justify-between gap-1 px-1.5 py-1 rounded-md ${isMe ? 'bg-amber-100/90 border border-amber-300' : 'bg-white border border-stone-200/80'}">
-              <span class="truncate font-semibold text-stone-800">${escapeHtml(row.nickname)}${isMe ? '<span class="ml-1 px-1 rounded bg-amber-600 text-white text-[9px] font-bold">我</span>' : ''}</span>
-              <span class="font-mono font-black text-amber-800 shrink-0">${formatBigIntWithCommas(row.amountStr)}</span>
+            <div class="flex items-center justify-between gap-1 py-1 ${isMe ? 'text-amber-800 font-bold' : 'text-stone-800'}">
+              <span class="truncate">${escapeHtml(row.nickname)}${isMe ? '<span class="ml-1 text-[10px] font-bold text-amber-700">（我）</span>' : ''}</span>
+              <span class="font-mono font-semibold shrink-0">${formatBigIntWithCommas(row.amountStr)}</span>
             </div>`;
         }).join('');
         return { count: rows.length, html };
@@ -10106,8 +10245,8 @@
         const cutoffMoves = bettingRulesConfig.cutoffMoves;
         const minGames = bettingRulesConfig.minPlayerGames;
 
-        if (totalLabelEl) totalLabelEl.textContent = `彩池 ${formatBigIntWithCommas(totalPoolBi.toString())} 點`;
-        if (bonusPctEl) bonusPctEl.textContent = `（勝方棋手獎金 ${bonusPct}%）`;
+        if (totalLabelEl) totalLabelEl.textContent = `彩池 ${formatBigIntWithCommas(totalPoolBi.toString())}`;
+        if (bonusPctEl) bonusPctEl.textContent = `· 獎金 ${bonusPct}%`;
 
         // 計算雙方比例橫條百分比（全 BigInt 避免大數溢位）
         let pctB = 50;
@@ -10117,10 +10256,16 @@
           pctW = Math.max(0, Math.round((100 - pctB) * 10) / 10);
           pctB = Math.round(pctB * 10) / 10;
         }
-        if (blackSumEl) blackSumEl.textContent = `● 黑方 ${formatBigIntWithCommas(totalBStr)} 點 (${pctB}%)`;
-        if (whiteSumEl) whiteSumEl.textContent = `(${pctW}%) ${formatBigIntWithCommas(totalWStr)} 點 ○ 白方`;
+        if (blackSumEl) blackSumEl.textContent = `● 黑方 ${formatBigIntWithCommas(totalBStr)} (${pctB}%)`;
+        if (whiteSumEl) whiteSumEl.textContent = `(${pctW}%) ${formatBigIntWithCommas(totalWStr)} ○ 白方`;
         if (barBEl) barBEl.style.width = `${totalPoolBi > 0n ? Math.max(pctB > 0 ? 4 : 0, Math.min(100, pctB)) : 50}%`;
         if (barWEl) barWEl.style.width = `${totalPoolBi > 0n ? Math.max(pctW > 0 ? 4 : 0, Math.min(100, pctW)) : 50}%`;
+
+        // 競猜分頁茶金提醒小點（開盤中或有彩池時顯示）
+        const betTabDot = document.getElementById('tab-betting-dot');
+        if (betTabDot) {
+          betTabDot.classList.toggle('hidden', !(betInfo.state === 'open' || betInfo.state === 'waiting_candidate' || totalPoolBi > 0n));
+        }
 
         // 渲染黑白分區下注者名單
         const myVault = getMyVaultCode();
@@ -10155,31 +10300,31 @@
 
         if (poolStatus === 'settled' && settlement) {
           if (badgeEl) {
-            badgeEl.textContent = '✅ 已派彩結算';
-            badgeEl.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold shrink-0';
+            badgeEl.textContent = '已派彩結算';
+            badgeEl.className = 'text-[11px] font-semibold text-emerald-700 shrink-0';
           }
           const winLabel = settlement.winnerColor === 'B' ? '黑方' : '白方';
           const myPayoutRec = settlement.payoutsByVaultKey && myVaultKey ? settlement.payoutsByVaultKey[myVaultKey] : null;
           const myPayoutLine = myPayoutRec
-            ? `<div class="mt-1 font-bold text-emerald-800">🎉 您本局共領回 ${formatBigIntWithCommas(myPayoutRec.payout)} 點（含紅利 ${formatBigIntWithCommas(myPayoutRec.profit || '0')} 點）</div>`
+            ? `<div class="mt-1 font-bold text-emerald-800">您本局共領回 ${formatBigIntWithCommas(myPayoutRec.payout)} 點（含紅利 ${formatBigIntWithCommas(myPayoutRec.profit || '0')} 點）</div>`
             : '';
-          noticeClass = 'px-2.5 py-2 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 leading-relaxed';
+          noticeClass = 'px-3 py-2 rounded-xl bg-emerald-50/70 border border-emerald-200 text-xs text-emerald-900 leading-relaxed';
           noticeHtml = `<div><strong>${winLabel}獲勝</strong> · 勝方棋手獲得獎金 <strong>${formatBigIntWithCommas(settlement.winnerBonus || '0')}</strong> 點（總彩池 ${formatBigIntWithCommas(settlement.totalPool || '0')} 點）。</div>${myPayoutLine}`;
         } else if (poolStatus === 'refunded' && settlement) {
           if (badgeEl) {
-            badgeEl.textContent = '↩️ 已全額退點';
-            badgeEl.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-bold shrink-0';
+            badgeEl.textContent = '已全額退點';
+            badgeEl.className = 'text-[11px] font-semibold text-amber-700 shrink-0';
           }
           const myRefundRec = settlement.payoutsByVaultKey && myVaultKey ? settlement.payoutsByVaultKey[myVaultKey] : null;
           const myRefundLine = myRefundRec
-            ? `<div class="mt-1 font-bold text-amber-900">💰 已退還您本局下注 ${formatBigIntWithCommas(myRefundRec.refund || myRefundRec.payout || '0')} 點。</div>`
+            ? `<div class="mt-1 font-bold text-amber-900">已退還您本局下注 ${formatBigIntWithCommas(myRefundRec.refund || myRefundRec.payout || '0')} 點。</div>`
             : '';
-          noticeClass = 'px-2.5 py-2 rounded-lg bg-amber-50 border border-amber-200 text-[11px] text-amber-900 leading-relaxed';
+          noticeClass = 'px-3 py-2 rounded-xl bg-amber-50/70 border border-amber-200 text-xs text-amber-900 leading-relaxed';
           noticeHtml = `<div>本局未滿 ${cutoffMoves} 手結束或異常中斷，不算數，已將總彩池 <strong>${formatBigIntWithCommas(settlement.totalPool || '0')}</strong> 點全額歸還原下注者。</div>${myRefundLine}`;
         } else if (betInfo.state === 'open') {
           if (badgeEl) {
-            badgeEl.textContent = `🎰 開放下注中 · ${betInfo.actualMoves}/${cutoffMoves}手`;
-            badgeEl.className = 'px-2 py-0.5 rounded-full bg-violet-600 text-white text-[10px] font-black shrink-0';
+            badgeEl.textContent = `開放中 · ${betInfo.actualMoves}/${cutoffMoves}手`;
+            badgeEl.className = 'px-2 py-0.5 rounded-md bg-amber-100/90 text-amber-900 text-[11px] font-bold shrink-0';
           }
           if (isSeatedPlayer) {
             noticeHtml = '您為本局對弈棋手，依規則棋手本人不可參與下注；若獲勝且滿 ' + cutoffMoves + ' 手將可分得敗方彩池獎金。';
@@ -10188,20 +10333,20 @@
           }
         } else if (betInfo.state === 'waiting_candidate') {
           if (badgeEl) {
-            badgeEl.textContent = `🎰 待滿${minGames}盤對手開盤`;
-            badgeEl.className = 'px-2 py-0.5 rounded-full bg-violet-100 text-violet-800 text-[10px] font-bold shrink-0';
+            badgeEl.textContent = `待滿${minGames}盤對手開盤`;
+            badgeEl.className = 'px-2 py-0.5 rounded-md bg-amber-100/80 text-amber-900 text-[11px] font-semibold shrink-0';
           }
           noticeHtml = betInfo.reason;
         } else if (betInfo.state === 'closed') {
           if (badgeEl) {
-            badgeEl.textContent = '🔒 已封盤';
-            badgeEl.className = 'px-2 py-0.5 rounded-full bg-stone-800 text-amber-300 text-[10px] font-bold shrink-0';
+            badgeEl.textContent = '已封盤';
+            badgeEl.className = 'text-[11px] font-semibold text-stone-600 shrink-0';
           }
           noticeHtml = betInfo.reason;
         } else if (betInfo.state === 'finished') {
           if (badgeEl) {
-            badgeEl.textContent = totalPoolBi > 0n ? '⏳ 結算中...' : '已終局';
-            badgeEl.className = 'px-2 py-0.5 rounded-full bg-stone-200 text-stone-700 text-[10px] font-bold shrink-0';
+            badgeEl.textContent = totalPoolBi > 0n ? '結算中...' : getMatchFinishedLabel(state);
+            badgeEl.className = 'text-[11px] font-semibold text-stone-600 shrink-0';
           }
           if (totalPoolBi > 0n) {
             noticeHtml = '對局已結束，雲端伺服器正在進行彩池自動派彩／退點結算...';
@@ -10211,13 +10356,13 @@
         } else if (betInfo.state === 'loading') {
           if (badgeEl) {
             badgeEl.textContent = '讀取中...';
-            badgeEl.className = 'px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-[10px] font-bold shrink-0';
+            badgeEl.className = 'text-[11px] font-medium text-stone-400 shrink-0';
           }
           noticeHtml = betInfo.reason;
         } else {
           if (badgeEl) {
             badgeEl.textContent = '未開盤';
-            badgeEl.className = 'px-2 py-0.5 rounded-full bg-stone-200 text-stone-600 text-[10px] font-bold shrink-0';
+            badgeEl.className = 'text-[11px] font-medium text-stone-400 shrink-0';
           }
           noticeHtml = betInfo.reason || `需為 19 路、非無限制基本時限且雙方皆滿 ${minGames} 盤之對局才開放下注。`;
         }
@@ -10399,11 +10544,11 @@
         const specUndoBtn = document.getElementById('spec-undo-btn');
         if (specModeBadge) {
           if (renderInfo.isLocalView) {
-            specModeBadge.textContent = '👁️ 本端推演';
-            specModeBadge.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0 whitespace-nowrap';
+            specModeBadge.textContent = '● 本端推演';
+            specModeBadge.className = 'text-[11px] font-semibold text-amber-700 shrink-0 whitespace-nowrap';
           } else {
-            specModeBadge.textContent = '🟢 跟隨主講';
-            specModeBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-bold shrink-0 whitespace-nowrap';
+            specModeBadge.textContent = '● 跟隨主講';
+            specModeBadge.className = 'text-[11px] font-semibold text-emerald-700 shrink-0 whitespace-nowrap';
           }
         }
         if (specLocalHint) {
@@ -10413,7 +10558,7 @@
           returnLiveBtn.classList.toggle('hidden', !renderInfo.isLocalView);
         }
         if (specUndoBtn) {
-          specUndoBtn.textContent = branch.isLocalOnly ? '↩ 退一手' : '↩ 退一格';
+          specUndoBtn.textContent = branch.isLocalOnly ? '退一手' : '退一格';
         }
 
         const playBtn = document.getElementById('study-mode-play-btn');
@@ -10421,20 +10566,20 @@
         const isPlay = appState.studyToolMode === 'play';
         if (playBtn && setupBtn) {
           playBtn.className = isPlay
-            ? 'px-2.5 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-bold transition'
-            : 'px-2.5 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 text-xs font-bold transition';
+            ? 'px-2.5 py-1 rounded-md bg-[#1C1917] text-white text-xs font-bold transition'
+            : 'px-2.5 py-1 rounded-md text-stone-600 hover:text-stone-900 text-xs font-semibold transition';
           setupBtn.className = !isPlay
-            ? 'px-2.5 py-1.5 rounded-lg bg-stone-900 text-white text-xs font-bold transition'
-            : 'px-2.5 py-1.5 rounded-lg text-stone-600 hover:text-stone-900 text-xs font-bold transition';
+            ? 'px-2.5 py-1 rounded-md bg-[#1C1917] text-white text-xs font-bold transition'
+            : 'px-2.5 py-1 rounded-md text-stone-600 hover:text-stone-900 text-xs font-semibold transition';
         }
-        document.getElementById('study-play-subtools')?.classList.toggle('hidden', !isPlay);
+        document.getElementById('study-play-subtools')?.classList.toggle('hidden', true);
         document.getElementById('study-setup-subtools')?.classList.toggle('hidden', isPlay);
 
         document.querySelectorAll('.study-setup-tool-btn').forEach((btn) => {
           const active = btn.dataset.setupTool === appState.studySetupColor;
           btn.className = active
-            ? 'study-setup-tool-btn px-2.5 py-1.5 rounded-xl bg-stone-900 text-white text-xs font-bold'
-            : 'study-setup-tool-btn px-2.5 py-1.5 rounded-xl bg-stone-100 text-stone-800 border border-stone-300 text-xs font-bold';
+            ? 'study-setup-tool-btn px-2 py-1 rounded-md bg-[#1C1917] text-white text-xs font-bold'
+            : 'study-setup-tool-btn px-2 py-1 rounded-md bg-white text-stone-800 border border-stone-300 text-xs font-semibold';
         });
 
         const presenterLabel = document.getElementById('study-presenter-label');
@@ -10445,34 +10590,36 @@
         const lockedBadge = document.getElementById('study-locked-badge');
 
         if (isPresenter) {
-          if (presenterLabel) presenterLabel.textContent = `🎙️ 主講人：${getMyNickname()}（您）`;
+          if (presenterLabel) presenterLabel.textContent = `${getMyNickname()}（您）`;
           releaseBtn?.classList.remove('hidden');
           takeoverBtn?.classList.add('hidden');
           quickTakeoverBtn?.classList.add('hidden');
           lockedBadge?.classList.add('hidden');
         } else if (hasPresenter) {
-          if (presenterLabel) presenterLabel.textContent = `🎙️ 主講人：${state.studyControllerName || '主持人'}`;
+          if (presenterLabel) presenterLabel.textContent = state.studyControllerName || '主持人';
           if (specQuickLabel) specQuickLabel.textContent = `主講：${state.studyControllerName || '主持人'}`;
           releaseBtn?.classList.add('hidden');
           takeoverBtn?.classList.add('hidden');
           quickTakeoverBtn?.classList.add('hidden');
           lockedBadge?.classList.remove('hidden');
         } else {
-          if (presenterLabel) presenterLabel.textContent = '🟢 目前無人主講（可接手擺盤）';
-          if (specQuickLabel) specQuickLabel.textContent = '🟢 目前無人主講，可點擊接手';
+          if (presenterLabel) presenterLabel.textContent = '目前無人主講（可接手）';
+          if (specQuickLabel) specQuickLabel.textContent = '目前無人主講，可接手擺盤';
           releaseBtn?.classList.add('hidden');
           takeoverBtn?.classList.remove('hidden');
           quickTakeoverBtn?.classList.remove('hidden');
           lockedBadge?.classList.add('hidden');
         }
 
+        const branchChipsHtml = Object.values(renderInfo.branchesMap).map((b) => {
+          const active = b.id === renderInfo.activeBranchId;
+          return `<button type="button" data-branch-id="${escapeHtml(b.id)}" class="study-branch-chip px-2.5 py-1 rounded-lg text-xs whitespace-nowrap shrink-0 transition ${active ? 'bg-[#1C1917] text-white font-bold' : 'bg-[#FAF8F4] hover:bg-stone-100 text-stone-700 border border-stone-200 font-medium'}">${escapeHtml(b.name)} <span class="opacity-70">${countPlayMoves(b.moves)}</span></button>`;
+        }).join('');
+
         const branchesList = document.getElementById('study-branches-list');
-        if (branchesList) {
-          branchesList.innerHTML = Object.values(renderInfo.branchesMap).map((b) => {
-            const active = b.id === renderInfo.activeBranchId;
-            return `<button type="button" data-branch-id="${escapeHtml(b.id)}" class="study-branch-chip px-2.5 py-1 rounded-lg text-xs font-bold whitespace-nowrap transition ${active ? 'bg-stone-900 text-white' : 'bg-white hover:bg-stone-100 text-stone-700 border border-stone-300'}">${escapeHtml(b.name)} (${countPlayMoves(b.moves)})</button>`;
-          }).join('');
-        }
+        if (branchesList) branchesList.innerHTML = branchChipsHtml;
+        const specBranchesList = document.getElementById('study-spec-branches-list');
+        if (specBranchesList) specBranchesList.innerHTML = branchChipsHtml;
 
         const loadBtn = document.getElementById('study-load-sgf-btn');
         const clearBtn = document.getElementById('study-clear-btn');
@@ -10519,36 +10666,90 @@
       }
 
       function closeAllModals() {
-        document.querySelectorAll('#create-room-modal, #nickname-modal, #save-sgf-modal, #load-sgf-modal, #game-over-modal, #custom-dialog-modal, #study-note-modal, #my-matches-modal').forEach((m) => {
+        document.querySelectorAll('#create-room-modal, #nickname-modal, #save-sgf-modal, #load-sgf-modal, #game-over-modal, #custom-dialog-modal, #study-note-modal, #my-matches-modal, #room-more-sheet').forEach((m) => {
           m.classList.add('hidden');
         });
         activeDialogConfirmHandler = null;
       }
 
+      function openRoomMoreSheet() {
+        if (!state) return;
+        const sheet = document.getElementById('room-more-sheet');
+        if (!sheet) return;
+        const isStudy = state.mode === 'study';
+        const role = getMyRole();
+        const isPresenter = isStudy && isStudyPresenter();
+        const hasPresenter = isStudy && !!state.studyControllerUid;
+        const canEditStudy = isPresenter || !hasPresenter;
+
+        const titleEl = document.getElementById('room-more-sheet-title');
+        if (titleEl) titleEl.textContent = isStudy ? '擺盤更多操作' : '更多操作';
+
+        document.getElementById('more-match-group')?.classList.toggle('hidden', isStudy);
+        document.getElementById('more-study-group')?.classList.toggle('hidden', !isStudy);
+        if (!isStudy) {
+          document.getElementById('more-match-player-section')?.classList.toggle('hidden', role === 'S' || state.status === 'finished');
+        } else {
+          document.getElementById('study-rezero-btn')?.classList.toggle('hidden', !isPresenter);
+          document.getElementById('study-load-sgf-btn')?.classList.toggle('hidden', !canEditStudy);
+          document.getElementById('study-clear-btn')?.classList.toggle('hidden', !canEditStudy);
+        }
+        sheet.classList.remove('hidden');
+      }
+
+      function closeRoomMoreSheet() {
+        document.getElementById('room-more-sheet')?.classList.add('hidden');
+      }
+
       function updateMobileRoomTabUI() {
+        const isStudy = !!(state && state.mode === 'study');
+        const tabsBar = document.getElementById('room-side-tabs-bar');
         const ctrlPanel = document.getElementById('room-control-panel');
+        const betPanel = document.getElementById('match-betting-tab-panel');
         const chatCol = document.getElementById('room-chat-column');
         const tabCtrl = document.getElementById('mobile-tab-control');
+        const tabBet = document.getElementById('mobile-tab-betting');
         const tabChat = document.getElementById('mobile-tab-chat');
-        const isChat = appState.mobileRoomTab === 'chat';
+        const tabChatLabel = document.getElementById('mobile-tab-chat-label');
 
-        if (ctrlPanel && chatCol) {
-          ctrlPanel.classList.toggle('hidden', isChat);
+        // 若目前在擺盤室，只有 2 分頁（研究資訊 / 聊天與註釋），不顯示競猜
+        if (isStudy && appState.mobileRoomTab === 'betting') {
+          appState.mobileRoomTab = 'chat';
+        }
+        if (tabsBar) {
+          tabsBar.className = isStudy
+            ? 'p-1.5 bg-stone-100/90 border-b border-stone-200 grid grid-cols-2 gap-1 text-xs'
+            : 'p-1.5 bg-stone-100/90 border-b border-stone-200 grid grid-cols-3 gap-1 text-xs';
+        }
+        if (tabBet) tabBet.classList.toggle('hidden', isStudy);
+        if (tabCtrl) tabCtrl.textContent = isStudy ? '研究資訊' : '對局';
+        if (tabChatLabel) tabChatLabel.textContent = isStudy ? '聊天與註釋' : '聊天';
+
+        const activeTab = appState.mobileRoomTab || (isStudy ? 'chat' : 'control');
+        const isCtrl = activeTab === 'control';
+        const isBet = !isStudy && activeTab === 'betting';
+        const isChat = activeTab === 'chat';
+
+        ctrlPanel?.classList.toggle('hidden', !isCtrl);
+        betPanel?.classList.toggle('hidden', !isBet);
+        if (chatCol) {
           chatCol.classList.toggle('hidden', !isChat);
+          chatCol.classList.toggle('flex', isChat);
           if (isChat) {
-            chatCol.classList.add('flex');
             const box = document.getElementById('room-chat-messages');
             if (box) box.scrollTop = box.scrollHeight;
             renderRoomMembersList();
           }
         }
-        if (tabCtrl && tabChat) {
-          tabCtrl.className = !isChat
-            ? 'py-1.5 rounded-lg bg-white text-stone-900 font-bold text-xs shadow-xs transition'
-            : 'py-1.5 rounded-lg text-stone-600 font-bold text-xs transition';
-          tabChat.className = isChat
-            ? 'py-1.5 rounded-lg bg-white text-stone-900 font-bold text-xs shadow-xs transition inline-flex items-center justify-center gap-1.5'
-            : 'py-1.5 rounded-lg text-stone-600 font-bold text-xs transition inline-flex items-center justify-center gap-1.5';
+
+        const activeCls = 'py-1.5 rounded-lg bg-white text-stone-900 font-bold shadow-2xs transition';
+        const idleCls = 'py-1.5 rounded-lg text-stone-500 hover:text-stone-800 font-medium transition';
+        if (tabCtrl) tabCtrl.className = isCtrl ? activeCls : idleCls;
+        if (tabBet && !isStudy) {
+          tabBet.className = `${isBet ? activeCls : idleCls} inline-flex items-center justify-center gap-1`;
+        }
+        if (tabChat) {
+          tabChat.className = `${isChat ? activeCls : idleCls} inline-flex items-center justify-center gap-1.5`;
         }
         updateRoomChatUnreadUI();
       }
@@ -10717,9 +10918,14 @@
         });
 
         const searchForm = document.getElementById('lobby-search-form');
+        const searchFormMain = document.getElementById('lobby-search-form-main');
         const searchInp = document.getElementById('lobby-search-input');
+        const searchInpMobile = document.getElementById('lobby-search-input-mobile-proxy');
         const clearSearchBtn = document.getElementById('clear-search-btn');
         const quickEnterBtn = document.getElementById('quick-enter-by-query-btn');
+        const mobileQuickRow = document.getElementById('mobile-quick-enter-row');
+        const mobileSearchBtn = document.getElementById('mobile-search-submit-btn');
+        const mobileQuickEnterBtn = document.getElementById('mobile-quick-enter-btn');
 
         const clearLobbySearchState = () => {
           appState.searchQuery = '';
@@ -10730,13 +10936,14 @@
           updateLobbySearchSubmitButtonUI();
           clearSearchBtn?.classList.add('hidden');
           quickEnterBtn?.classList.add('hidden');
+          mobileQuickRow?.classList.add('hidden');
+          mobileQuickEnterBtn?.classList.add('hidden');
           if (appState.lobbyTab === 'records') renderLobbyRecords();
           else rebuildMergedLobbyRooms();
         };
 
         const submitLobbySearch = async () => {
-          if (!searchInp) return;
-          const rawVal = searchInp.value.trim();
+          const rawVal = ((searchInp && searchInp.value) || (searchInpMobile && searchInpMobile.value) || '').trim();
           if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
           if (!rawVal) {
             clearLobbySearchState();
@@ -10746,6 +10953,7 @@
           const extracted = extractRoomKeyFromInput(rawVal);
           const looksLikeRoomTarget = /^https?:\/\//i.test(rawVal) || /^#?\d{6}$/.test(rawVal) || /^room_/.test(extracted);
           quickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
+          mobileQuickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
 
           appState.searchQuery = rawVal;
           if (appState.lobbyTab === 'records') {
@@ -10755,13 +10963,16 @@
           await searchRoomSummariesInCloud(rawVal);
         };
 
-        searchInp?.addEventListener('input', () => {
-          const rawVal = searchInp.value;
+        const syncSearchInputValue = (rawVal, sourceEl) => {
+          if (searchInp && sourceEl !== searchInp) searchInp.value = rawVal;
+          if (searchInpMobile && sourceEl !== searchInpMobile) searchInpMobile.value = rawVal;
           const hasVal = !!rawVal.trim();
           clearSearchBtn?.classList.toggle('hidden', !hasVal);
+          mobileQuickRow?.classList.toggle('hidden', !hasVal);
           const extracted = extractRoomKeyFromInput(rawVal);
           const looksLikeRoomTarget = /^https?:\/\//i.test(rawVal.trim()) || /^#?\d{6}$/.test(rawVal.trim()) || /^room_/.test(extracted);
           quickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
+          mobileQuickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
           if (!hasVal) {
             clearLobbySearchState();
             return;
@@ -10770,19 +10981,30 @@
             appState.searchQuery = rawVal;
             renderLobbyRecords();
           }
-        });
+        };
+
+        searchInp?.addEventListener('input', () => syncSearchInputValue(searchInp.value, searchInp));
+        searchInpMobile?.addEventListener('input', () => syncSearchInputValue(searchInpMobile.value, searchInpMobile));
         searchForm?.addEventListener('submit', async (e) => {
           e.preventDefault();
           await submitLobbySearch();
         });
-        quickEnterBtn?.addEventListener('click', async () => {
-          if (!searchInp) return;
-          const key = extractRoomKeyFromInput(searchInp.value);
-          const joined = await fetchAndJoinRemoteRoomByParam(searchInp.value);
-          if (!joined) showToast(`找不到房間 #${key}，請確認房號或連結是否正確`);
+        searchFormMain?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          await submitLobbySearch();
         });
+        mobileSearchBtn?.addEventListener('click', submitLobbySearch);
+        const runQuickEnter = async () => {
+          const rawVal = (searchInp && searchInp.value) || (searchInpMobile && searchInpMobile.value) || '';
+          const key = extractRoomKeyFromInput(rawVal);
+          const joined = await fetchAndJoinRemoteRoomByParam(rawVal);
+          if (!joined) showToast(`找不到房間 #${key}，請確認房號或連結是否正確`);
+        };
+        quickEnterBtn?.addEventListener('click', runQuickEnter);
+        mobileQuickEnterBtn?.addEventListener('click', runQuickEnter);
         clearSearchBtn?.addEventListener('click', () => {
           if (searchInp) searchInp.value = '';
+          if (searchInpMobile) searchInpMobile.value = '';
           clearLobbySearchState();
         });
 
@@ -11047,6 +11269,31 @@
           const chip = e.target.closest('[data-branch-id]');
           if (chip) switchStudyBranch(chip.dataset.branchId);
         });
+        document.getElementById('study-spec-branches-list')?.addEventListener('click', (e) => {
+          const chip = e.target.closest('[data-branch-id]');
+          if (chip) switchStudyBranch(chip.dataset.branchId);
+        });
+
+        // 「⋯ 更多」底部輕量選單事件綁定（點選內部動作後自動收合）
+        ['match-more-btn', 'match-spec-more-btn', 'study-more-btn', 'study-spec-more-btn'].forEach((id) => {
+          document.getElementById(id)?.addEventListener('click', openRoomMoreSheet);
+        });
+        document.getElementById('room-more-close-btn')?.addEventListener('click', closeRoomMoreSheet);
+        document.getElementById('room-more-cancel-btn')?.addEventListener('click', closeRoomMoreSheet);
+        document.getElementById('room-more-sheet')?.addEventListener('click', (e) => {
+          if (e.target === e.currentTarget) {
+            closeRoomMoreSheet();
+            return;
+          }
+          const clickedActionBtn = e.target.closest('button');
+          if (clickedActionBtn && clickedActionBtn.id !== 'room-more-close-btn' && clickedActionBtn.id !== 'room-more-cancel-btn') {
+            closeRoomMoreSheet();
+          }
+        });
+        document.getElementById('more-copy-code-btn')?.addEventListener('click', () => {
+          if (!state) return;
+          copyTextToClipboard(state.code || '', `已複製房號 #${state.code}`);
+        });
 
         // 儲存 / 匯出棋譜彈窗事件
         document.getElementById('save-to-my-records-btn')?.addEventListener('click', () => {
@@ -11093,10 +11340,15 @@
           loadSgfIntoCurrentStudy(txt);
         });
 
-        // 房內即時聊天室、未讀已讀確認與手機分頁切換
+        // 房內統一分頁切換（對局／競猜／聊天）與聊天室
         document.getElementById('mobile-tab-control')?.addEventListener('click', () => {
           appState.mobileRoomTab = 'control';
           updateMobileRoomTabUI();
+        });
+        document.getElementById('mobile-tab-betting')?.addEventListener('click', () => {
+          appState.mobileRoomTab = 'betting';
+          updateMobileRoomTabUI();
+          updateMatchBettingPanelUI();
         });
         document.getElementById('mobile-tab-chat')?.addEventListener('click', () => {
           appState.mobileRoomTab = 'chat';
