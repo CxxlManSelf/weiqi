@@ -5272,18 +5272,31 @@
           return doesRoomMatchSearchQuery(r, rawQ, extractedKey);
         });
 
-        // 等待對局的房間優先置頂排列
+        // 排序優先順序：等待應戰最優先（可開下注盤待戰 > 一般等待應戰） > 已開局競猜開放中 > 已封盤有彩池 > 最新活躍時間
+        const getLobbyPriority = (r) => {
+          if (r.mode === 'study') return 0;
+          const bInfo = getRoomBettingDisplayState(r);
+          if (bInfo && bInfo.state === 'waiting_candidate') return 4;
+          if (isWaitingMatchRoom(r)) return 3;
+          if (bInfo && bInfo.state === 'open') return 2;
+          if (bInfo && bInfo.state === 'closed' && BigInt(parseNonNegativeBigIntString(r.betTotalPool, '0')) > 0n) return 1;
+          return 0;
+        };
         list.sort((a, b) => {
-          const aWaiting = isWaitingMatchRoom(a);
-          const bWaiting = isWaitingMatchRoom(b);
-          if (aWaiting !== bWaiting) return aWaiting ? -1 : 1;
+          const pa = getLobbyPriority(a);
+          const pb = getLobbyPriority(b);
+          if (pa !== pb) return pb - pa;
           return (b.lastActivityAt || b.createdAt || 0) - (a.lastActivityAt || a.createdAt || 0);
         });
 
+        const betOpenCount = list.filter((r) => r.mode !== 'study' && getRoomBettingDisplayState(r)?.state === 'open').length;
         const waitingCount = list.filter((r) => isWaitingMatchRoom(r)).length;
         if (waitingBadge) {
-          if (waitingCount > 0 && tab !== 'study') {
-            waitingBadge.textContent = `· ${waitingCount} 間等待應戰`;
+          const summaryBadges = [];
+          if (betOpenCount > 0 && tab !== 'study') summaryBadges.push(`${betOpenCount} 間競猜開放中`);
+          if (waitingCount > 0 && tab !== 'study') summaryBadges.push(`${waitingCount} 間等待應戰`);
+          if (summaryBadges.length > 0) {
+            waitingBadge.textContent = `· ${summaryBadges.join(' · ')}`;
             waitingBadge.classList.remove('hidden');
           } else {
             waitingBadge.classList.add('hidden');
@@ -5330,24 +5343,87 @@
           const betInfo = !isStudy ? getRoomBettingDisplayState(r) : null;
           const isBetOpenLobby = betInfo && betInfo.state === 'open';
           const isBetCandidateLobby = betInfo && betInfo.state === 'waiting_candidate';
+          const isBetClosedLobby = betInfo && betInfo.state === 'closed';
           const lobbyBetPoolStr = parseNonNegativeBigIntString(r.betTotalPool, '0');
           const hasLobbyBetPool = BigInt(lobbyBetPoolStr) > 0n;
-          const isBetClosedWithPool = betInfo && betInfo.state === 'closed' && hasLobbyBetPool;
 
           const deadline = Number(r.waitDeadlineAt) || 0;
           const waitRemText = isWaitingMatch && deadline > now
             ? ` · 剩 ${formatRemainingWaitTime(deadline - now)}`
             : '';
 
-          // 頂排左側：每張卡片只呈現「單一」清晰狀態標示（使用單色線條圖示一眼區分對弈與擺盤研究）
+          // 頂排左側：單色線條圖示區分對弈與擺盤研究，並為可開賭盤／配對成功賭盤附加明顯專屬籌碼圖示徽章
           const swordsIconSvg = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/><path d="M9.5 17.5L21 6V3h-3L6.5 14.5"/><path d="M11 19l-6-6"/><path d="M8 16l-4 4"/><path d="M5 21l-2-2"/></svg>';
           const studyBookIconSvg = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4h6a4 4 0 0 1 4 4v12a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v12a3 3 0 0 1 3-3h7z"/></svg>';
+          const betTrophyIconSvg = '<svg class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>';
+
+          const seatTag = !r.blackUid && !r.whiteUid ? '雙席開放' : !r.blackUid ? '缺黑方' : '缺白方';
+          // 可開賭盤（waiting_candidate）或配對成功（open / closed）皆保留顯眼賭盤圖示；配對失敗（ineligible）則回歸一般對弈室
+          const hasBetRibbon = isBetOpenLobby || isBetCandidateLobby || isBetClosedLobby;
+
+          // 醒目 44x44 專屬「賭盤」籌碼金幣圓章圖示（可開盤出現，配對成功持續保持，配對失敗自動消失）
+          const betCornerIconHtml = hasBetRibbon
+            ? `<div title="${isBetCandidateLobby ? '可開賭盤對弈室' : isBetOpenLobby ? '競猜下注開放中' : '賭盤對弈室（已封盤）'}" class="w-11 h-11 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-amber-700 p-[2px] shadow-md shadow-amber-900/20 ${isBetOpenLobby ? 'ring-2 ring-amber-400/70' : ''} shrink-0">
+                 <div class="w-full h-full rounded-[14px] bg-[#1C1917] flex flex-col items-center justify-center leading-none">
+                   <svg class="w-5 h-5 text-amber-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                     <circle cx="12" cy="12" r="9"/>
+                     <circle cx="12" cy="12" r="5" stroke-dasharray="2.5 2"/>
+                     <path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>
+                     <path d="M12 9.4l.8 1.65 1.8.27-1.3 1.26.3 1.82-1.6-.86-1.6.86.3-1.82-1.3-1.26 1.8-.27z" fill="currentColor" stroke="none"/>
+                   </svg>
+                   <span class="text-[9px] font-black text-amber-300 tracking-tighter mt-0.5">賭盤</span>
+                 </div>
+               </div>`
+            : '';
+
+          // 賭盤對弈室專屬全寬焦點橫帶（墨黑金 / 實心琥珀金 / 暖金封盤）
+          let betRibbonHtml = '';
+          let betFooterRightHtml = '';
+          if (isBetOpenLobby) {
+            const remMoves = Math.max(0, (Number(betInfo.cutoffMoves) || 60) - (Number(betInfo.actualMoves) || 0));
+            const poolPill = hasLobbyBetPool
+              ? `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-stone-950 font-black text-[11px] leading-tight shrink-0 shadow-2xs">彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-amber-400 text-stone-950 font-black text-[11px] leading-tight shrink-0 shadow-2xs">進場押注 →</span>`;
+            betRibbonHtml = `
+              <div class="px-3.5 py-1.5 bg-gradient-to-r from-[#1C1917] via-stone-900 to-[#292524] border-b border-amber-500/40 flex items-center justify-between gap-2">
+                <span class="inline-flex items-center gap-1.5 text-amber-300 font-bold text-xs tracking-wide min-w-0 truncate">
+                  <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+                  ${betTrophyIconSvg}
+                  <span class="truncate">競猜下注開放中</span>
+                </span>
+                ${poolPill}
+              </div>`;
+            betFooterRightHtml = `<span class="text-amber-800 font-bold shrink-0">剩 ${remMoves} 手封盤</span>`;
+          } else if (isBetCandidateLobby) {
+            const minG = Number(betInfo.minGames) || 50;
+            betRibbonHtml = `
+              <div class="px-3.5 py-1.5 bg-gradient-to-r from-amber-600 to-amber-500 flex items-center justify-between gap-2 text-white">
+                <span class="inline-flex items-center gap-1.5 font-bold text-[11px] tracking-wide min-w-0 truncate">
+                  ${betTrophyIconSvg}
+                  <span class="truncate">可開下注盤 · 滿${minG}盤對手即開</span>
+                </span>
+                <span class="px-1.5 py-0.5 rounded-full bg-white/95 text-amber-800 font-bold text-[10px] leading-tight shrink-0">${seatTag}</span>
+              </div>`;
+          } else if (isBetClosedLobby) {
+            const closedRightPill = hasLobbyBetPool
+              ? `<span class="px-2 py-0.5 rounded-full bg-amber-700 text-white font-bold text-[10px] leading-tight shrink-0">彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span>`
+              : `<span class="px-2 py-0.5 rounded-full bg-amber-200/90 text-amber-900 font-bold text-[10px] leading-tight shrink-0">已封盤</span>`;
+            betRibbonHtml = `
+              <div class="px-3.5 py-1.5 bg-amber-100/95 border-b border-amber-200 flex items-center justify-between gap-2 text-amber-950">
+                <span class="inline-flex items-center gap-1.5 font-bold text-[11px] min-w-0 truncate">
+                  ${betTrophyIconSvg}
+                  <span class="truncate">賭盤對弈 · 激戰中</span>
+                </span>
+                ${closedRightPill}
+              </div>`;
+          }
 
           let topLeftStatus = '';
           if (isBetOpenLobby) {
-            topLeftStatus = `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100/90 text-amber-900 text-[11px] font-bold shrink-0">${swordsIconSvg}<span>競猜開放${hasLobbyBetPool ? ` · 彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}` : ''}</span></span>`;
+            topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 shrink-0">${swordsIconSvg}<span>高手對弈中</span></span>`;
+          } else if (isBetCandidateLobby) {
+            topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 shrink-0">${swordsIconSvg}<span>等待應戰</span></span>`;
           } else if (isWaitingMatch) {
-            const seatTag = !r.blackUid && !r.whiteUid ? '雙席開放' : !r.blackUid ? '缺黑方' : '缺白方';
             topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 shrink-0">${swordsIconSvg}<span>等待應戰 · ${seatTag}</span></span>`;
           } else if (isStudy) {
             topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 shrink-0">${studyBookIconSvg}<span>擺盤研究</span></span>`;
@@ -5359,16 +5435,13 @@
                 ? '<span class="w-2.5 h-2.5 rounded-full bg-white border border-stone-400 inline-block shrink-0"></span>'
                 : '';
             topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 shrink-0">${winDot}<span>${winLbl}</span></span>`;
-          } else if (isBetClosedWithPool) {
-            topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-800 shrink-0">${swordsIconSvg}<span>已封盤 · 彩池 ${formatBigIntWithCommas(lobbyBetPoolStr)}</span></span>`;
+          } else if (isBetClosedLobby) {
+            topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 shrink-0">${swordsIconSvg}<span>高手對弈中</span></span>`;
           } else {
             topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-700 shrink-0">${swordsIconSvg}<span>對弈中</span></span>`;
           }
 
-          // 頂排右側：可開下注盤小字 / 未讀紅點 / 房號 / 房主刪除
-          const candidateTag = isBetCandidateLobby
-            ? `<span class="px-1.5 py-0.5 rounded bg-amber-100/90 text-amber-900 text-[10px] font-bold shrink-0">可開下注盤</span>`
-            : '';
+          // 頂排右側：未讀紅點 / 房號 / 房主刪除
           const unreadDot = hasUnreadChat
             ? `<span class="inline-flex items-center gap-1 text-[10px] font-bold text-rose-600 shrink-0"><span class="w-1.5 h-1.5 rounded-full bg-rose-600"></span><span>新留言</span></span>`
             : '';
@@ -5377,16 +5450,18 @@
             ? `<button type="button" data-delete-room-lobby="${escapeHtml(r.id)}" ${isMatchPlaying ? 'disabled title="對局進行中不可刪除"' : ''} class="text-[11px] font-semibold shrink-0 ml-1 ${isMatchPlaying ? 'text-stone-300 cursor-not-allowed' : 'text-stone-400 hover:text-rose-600'} transition">刪除</button>`
             : '';
 
-          // 3 色系統卡片外框：開放下注用細茶金框、等待應戰用茶金左邊條、其餘乾淨白卡
+          // 3 色系統卡片外框：賭盤對弈室以墨金頂條＋粗琥珀金框＋微暖金底大幅突顯，其餘維持極簡白卡
           const cardClasses = isBetOpenLobby
-            ? 'room-card cursor-pointer rounded-2xl bg-white border-[1.5px] border-amber-700/75 hover:border-amber-700 shadow-xs hover:shadow-md p-3.5 transition flex flex-col justify-between gap-2'
+            ? 'room-card cursor-pointer rounded-2xl overflow-hidden bg-gradient-to-b from-amber-50/90 via-white to-amber-50/40 border-2 border-amber-500 hover:border-amber-600 shadow-md shadow-amber-900/15 ring-1 ring-amber-400/40 hover:shadow-lg transition flex flex-col justify-between'
             : isBetCandidateLobby
-              ? 'room-card cursor-pointer rounded-2xl bg-white border border-amber-700/60 border-l-4 border-l-amber-700 hover:shadow-md p-3.5 transition flex flex-col justify-between gap-2'
-              : isWaitingMatch
-                ? 'room-card cursor-pointer rounded-2xl bg-white border border-stone-200 border-l-4 border-l-amber-600 hover:border-stone-300 shadow-2xs hover:shadow-sm p-3.5 transition flex flex-col justify-between gap-2'
-                : hasUnreadChat
-                  ? 'room-card cursor-pointer rounded-2xl bg-white border border-rose-300 hover:border-rose-400 p-3.5 shadow-2xs transition flex flex-col justify-between gap-2'
-                  : 'room-card cursor-pointer rounded-2xl bg-white border border-stone-200 hover:border-stone-300 hover:shadow-xs p-3.5 transition flex flex-col justify-between gap-2';
+              ? 'room-card cursor-pointer rounded-2xl overflow-hidden bg-gradient-to-b from-amber-50/65 to-white border-2 border-amber-500/85 hover:border-amber-600 shadow-sm shadow-amber-900/10 hover:shadow-md transition flex flex-col justify-between'
+              : isBetClosedLobby
+                ? 'room-card cursor-pointer rounded-2xl overflow-hidden bg-amber-50/25 border-[1.5px] border-amber-400 hover:border-amber-500 shadow-xs hover:shadow-sm transition flex flex-col justify-between'
+                : isWaitingMatch
+                  ? 'room-card cursor-pointer rounded-2xl bg-white border border-stone-200 border-l-4 border-l-amber-600 hover:border-stone-300 shadow-2xs hover:shadow-sm p-3.5 transition flex flex-col justify-between gap-2'
+                  : hasUnreadChat
+                    ? 'room-card cursor-pointer rounded-2xl bg-white border border-rose-300 hover:border-rose-400 p-3.5 shadow-2xs transition flex flex-col justify-between gap-2'
+                    : 'room-card cursor-pointer rounded-2xl bg-white border border-stone-200 hover:border-stone-300 hover:shadow-xs p-3.5 transition flex flex-col justify-between gap-2';
 
           // 棋手資訊列（乾淨純字，無多餘黑底方塊）
           const playersInfo = isStudy
@@ -5411,8 +5486,7 @@
           if (isStale) metaParts.push('逾24h');
           const metaLine = metaParts.join(' · ');
 
-          return `
-            <div data-enter-room="${escapeHtml(r.id)}" class="${cardClasses}">
+          const bodyInnerHtml = `
               <div class="space-y-1.5">
                 <div class="flex items-center justify-between gap-1.5">
                   <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
@@ -5420,17 +5494,34 @@
                     ${unreadDot}
                   </div>
                   <div class="flex items-center gap-1.5 shrink-0">
-                    ${candidateTag}
-                    ${!isBetCandidateLobby ? codeText : ''}
+                    ${codeText}
                     ${hostDelBtn}
                   </div>
                 </div>
-                <div class="font-bold text-sm text-stone-900 truncate">${escapeHtml(r.title || '圍棋房間')}</div>
-                ${playersInfo}
+                <div class="flex items-center justify-between gap-2.5">
+                  <div class="min-w-0 flex-1 space-y-1">
+                    <div class="font-bold text-sm text-stone-900 truncate">${escapeHtml(r.title || '圍棋房間')}</div>
+                    ${playersInfo}
+                  </div>
+                  ${betCornerIconHtml}
+                </div>
               </div>
-              <div class="pt-1.5 border-t border-stone-100 flex items-center justify-between gap-2 text-[11px] text-stone-500">
+              <div class="pt-1.5 border-t ${hasBetRibbon ? 'border-amber-200/70' : 'border-stone-100'} flex items-center justify-between gap-2 text-[11px] text-stone-500">
                 <span class="truncate">${metaLine}${waitRemText ? `<span data-wait-deadline="${deadline}" class="text-rose-600 font-semibold">${waitRemText}</span>` : ''}</span>
+                ${betFooterRightHtml}
+              </div>`;
+
+          return hasBetRibbon
+            ? `
+            <div data-enter-room="${escapeHtml(r.id)}" class="${cardClasses}">
+              ${betRibbonHtml}
+              <div class="p-3.5 pt-2.5 flex-1 flex flex-col justify-between gap-2">
+                ${bodyInnerHtml}
               </div>
+            </div>`
+            : `
+            <div data-enter-room="${escapeHtml(r.id)}" class="${cardClasses}">
+              ${bodyInnerHtml}
             </div>`;
         }).join('');
       }
