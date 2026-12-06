@@ -3811,6 +3811,7 @@
           }
           appState.activeMatchSummaries = nextActive;
           rebuildMergedLobbyRooms();
+          sweepExpiredPlayingMatches();
         };
         activeMatchQuery.on('value', activeMatchHandler, errHandler);
         activeMatchesUnsubscribe = () => activeMatchQuery.off('value', activeMatchHandler);
@@ -4347,6 +4348,33 @@
         return !!(useFirebase && rtdb);
       }
 
+      // Firebase RTDB 雲端伺服器時間偏移校準（防止本機系統時間不準導致誤判超時）
+      let firebaseServerTimeOffsetMs = 0;
+      let hasServerTimeOffset = false;
+      let serverTimeOffsetUnsubscribe = null;
+
+      function getServerNow() {
+        return Date.now() + firebaseServerTimeOffsetMs;
+      }
+
+      function subscribeServerTimeOffset() {
+        if (!rtdb) return;
+        if (serverTimeOffsetUnsubscribe) {
+          serverTimeOffsetUnsubscribe();
+          serverTimeOffsetUnsubscribe = null;
+        }
+        const offsetRef = rtdb.ref('.info/serverTimeOffset');
+        const handler = (snap) => {
+          const off = Number(snap.val());
+          firebaseServerTimeOffsetMs = Number.isFinite(off) ? off : 0;
+          hasServerTimeOffset = true;
+          // 取得精準伺服器時間後，立即檢查大廳與房內是否有已超時的對弈室
+          sweepExpiredPlayingMatches();
+        };
+        offsetRef.on('value', handler);
+        serverTimeOffsetUnsubscribe = () => offsetRef.off('value', handler);
+      }
+
       function initSyncBackend() {
         if (initSyncPromise) return initSyncPromise;
         initSyncPromise = runInitSyncBackend().finally(() => {
@@ -4469,6 +4497,7 @@
           }
 
           rtdb = firebase.database();
+          subscribeServerTimeOffset();
           await withTimeout(getCloudRef('room_summaries').limitToLast(1).once('value'), 6500, 'CONNECTION_TIMEOUT');
 
           useFirebase = true;
@@ -5041,7 +5070,8 @@
           : { main: room.mainTime || 0, byoLeft: room.byoyomiSeconds || 0, periodsLeft: room.byoyomiPeriods || 0, inByo: false };
 
         const isRunning = room.status === 'playing' && room.turn === color && !!room.blackUid && !!room.whiteUid;
-        const elapsed = isRunning ? Math.max(0, (Date.now() - (room.lastTickAt || Date.now())) / 1000) : 0;
+        const nowServer = getServerNow();
+        const elapsed = isRunning ? Math.max(0, (nowServer - (room.lastTickAt || nowServer)) / 1000) : 0;
 
         if (!rawClock.inByo) {
           if (rawClock.main > elapsed) {
@@ -6056,7 +6086,7 @@
       }
 
       function sweepExpiredWaitingRooms() {
-        const now = Date.now();
+        const now = getServerNow();
         Object.values(appState.rooms || {}).forEach((r) => {
           if (isRoomWaitExpired(r, now)) {
             expireAndRemoveWaitingRoom(r);
@@ -6064,6 +6094,190 @@
         });
         if (state && isRoomWaitExpired(state, now)) {
           expireAndRemoveWaitingRoom(state);
+        }
+      }
+
+      // ==================== 進行中對弈室超時自動判定（不限棋手，旁觀者與大廳皆可透過 Transaction 原子結算） ====================
+      const settlingTimeoutRoomIds = new Set();
+      const timeoutSettlementAttemptAt = {};
+      const TIMEOUT_SETTLE_COOLDOWN_MS = 15000;
+      const NON_PLAYER_TIMEOUT_GRACE_SEC = 3;
+
+      function evaluateMatchClockTimeout(room, nowMs = getServerNow(), graceSeconds = 0) {
+        if (!room || room.mode !== 'match' || room.status !== 'playing') {
+          return { expired: false };
+        }
+        if (!room.blackUid || !room.whiteUid) {
+          return { expired: false };
+        }
+        const mainTime = Math.max(0, Number(room.mainTime) || 0);
+        const byoSec = Math.max(0, Number(room.byoyomiSeconds) || 0);
+        const byoPer = Math.max(0, Number(room.byoyomiPeriods) || 0);
+        if (mainTime === 0 && byoSec === 0) {
+          return { expired: false };
+        }
+        const lastTickAt = Number(room.lastTickAt);
+        if (!Number.isFinite(lastTickAt) || lastTickAt <= 0) {
+          return { expired: false };
+        }
+
+        const col = room.turn === 'W' ? 'W' : 'B';
+        const rawClock = room.clocks && room.clocks[col]
+          ? room.clocks[col]
+          : { main: mainTime, byoLeft: byoSec, periodsLeft: byoPer, inByo: mainTime === 0 && byoSec > 0 };
+
+        const hasByo = byoSec > 0 && byoPer > 0;
+        const periodsLeft = Math.max(0, Number(rawClock.periodsLeft) || 0);
+        const mainLeft = Math.max(0, Number(rawClock.main) || 0);
+        const totalRemainSec = rawClock.inByo
+          ? (hasByo ? periodsLeft * byoSec : 0)
+          : (mainLeft + (hasByo ? periodsLeft * byoSec : 0));
+
+        const elapsedSec = Math.max(0, (nowMs - lastTickAt) / 1000);
+        const grace = Math.max(0, Number(graceSeconds) || 0);
+        if (elapsedSec < totalRemainSec + grace) {
+          return { expired: false, remainingSec: totalRemainSec - elapsedSec };
+        }
+
+        const winnerColor = col === 'B' ? 'W' : 'B';
+        const reason = `${col === 'B' ? '黑方' : '白方'}超時負，${winnerColor === 'B' ? '黑方' : '白方'}勝`;
+        return { expired: true, loserColor: col, winnerColor, reason };
+      }
+
+      async function settleTimedOutMatchRoomAtomically(roomId, options = {}) {
+        if (!roomId || !useFirebase || !rtdb) return false;
+        const graceSeconds = Math.max(0, Number(options.graceSeconds) || 0);
+        const requireServerClock = options.requireServerClock !== false;
+        if (requireServerClock && !hasServerTimeOffset) return false;
+        if (settlingTimeoutRoomIds.has(roomId)) return false;
+
+        const nowAttempt = Date.now();
+        if (nowAttempt - (timeoutSettlementAttemptAt[roomId] || 0) < TIMEOUT_SETTLE_COOLDOWN_MS) {
+          return false;
+        }
+        timeoutSettlementAttemptAt[roomId] = nowAttempt;
+        settlingTimeoutRoomIds.add(roomId);
+
+        try {
+          const roomRef = getCloudRef(`rooms/${roomId}`);
+          let settledRoomObj = null;
+          let settledReason = '';
+
+          const txRes = await withTimeout(
+            roomRef.transaction((raw) => {
+              if (raw === null) return null;
+              const data = normalizeRoomFromRemote(raw);
+              const checkNow = getServerNow();
+              const verdict = evaluateMatchClockTimeout(data, checkNow, graceSeconds);
+              if (!verdict.expired) {
+                settledRoomObj = null;
+                return;
+              }
+
+              const loser = verdict.loserColor;
+              const nextClocks = data.clocks && typeof data.clocks === 'object'
+                ? { B: { ...(data.clocks.B || {}) }, W: { ...(data.clocks.W || {}) } }
+                : {
+                    B: { main: data.mainTime || 0, byoLeft: data.byoyomiSeconds || 0, periodsLeft: data.byoyomiPeriods || 0, inByo: (data.mainTime || 0) === 0 && (data.byoyomiSeconds || 0) > 0 },
+                    W: { main: data.mainTime || 0, byoLeft: data.byoyomiSeconds || 0, periodsLeft: data.byoyomiPeriods || 0, inByo: (data.mainTime || 0) === 0 && (data.byoyomiSeconds || 0) > 0 }
+                  };
+              nextClocks[loser] = {
+                ...(nextClocks[loser] || {}),
+                main: 0,
+                byoLeft: 0,
+                periodsLeft: 0,
+                inByo: !!(data.byoyomiSeconds && data.byoyomiPeriods)
+              };
+
+              data.clocks = nextClocks;
+              data.status = 'finished';
+              data.pendingRequest = null;
+              data.result = {
+                winner: verdict.winnerColor,
+                reason: verdict.reason
+              };
+              data.updatedAt = checkNow;
+              data.lastActivityAt = checkNow;
+
+              settledRoomObj = data;
+              settledReason = verdict.reason;
+              return sanitizeForRtdb(serializeRoomForFirestore(data));
+            }),
+            8000,
+            'WRITE_TIMEOUT'
+          );
+
+          if (!txRes || !txRes.committed || !settledRoomObj) {
+            return false;
+          }
+
+          const summary = buildRoomSummary(settledRoomObj);
+          await cloudSetDoc('room_summaries', roomId, summary).catch(() => {});
+
+          const sysMsg = {
+            id: generateId('sys'),
+            roomId,
+            uid: 'system',
+            name: '系統',
+            text: `終局結果：${settledReason}`,
+            createdAt: getServerNow()
+          };
+          await cloudSetDoc(`room_messages/${roomId}`, sysMsg.id, sysMsg).catch(() => {});
+
+          // 同步更新本機快取（讓大廳或目前房內畫面立刻顯示勝負）
+          if (appState.rooms && appState.rooms[roomId]) {
+            appState.rooms[roomId] = summary;
+          }
+          if (appState.recentRoomSummaries) {
+            appState.recentRoomSummaries[roomId] = summary;
+          }
+          if (appState.activeMatchSummaries && appState.activeMatchSummaries[roomId]) {
+            delete appState.activeMatchSummaries[roomId];
+          }
+          if (appState.myMatchRoomSummaries && appState.myMatchRoomSummaries[roomId]) {
+            appState.myMatchRoomSummaries[roomId] = summary;
+          }
+
+          if (state && state.id === roomId) {
+            appState.spectatorLocalMatch = null;
+            applyIncomingRoomSnapshot(settledRoomObj);
+          } else {
+            rebuildMergedLobbyRooms();
+          }
+          return true;
+        } catch (err) {
+          console.warn('超時自動判定失敗（稍後自動重試）:', roomId, err);
+          return false;
+        } finally {
+          settlingTimeoutRoomIds.delete(roomId);
+        }
+      }
+
+      function sweepExpiredPlayingMatches() {
+        if (!useFirebase || !rtdb || !hasServerTimeOffset) return;
+        const nowMs = getServerNow();
+        const candidates = new Map();
+        Object.values(appState.rooms || {}).forEach((r) => {
+          if (r && r.id) candidates.set(r.id, r);
+        });
+        Object.values(appState.myMatchRoomSummaries || {}).forEach((r) => {
+          if (r && r.id && !candidates.has(r.id)) candidates.set(r.id, r);
+        });
+        if (state && state.id) {
+          candidates.set(state.id, state);
+        }
+
+        let triggered = 0;
+        for (const [rid, room] of candidates.entries()) {
+          if (triggered >= 3) break;
+          const verdict = evaluateMatchClockTimeout(room, nowMs, NON_PLAYER_TIMEOUT_GRACE_SEC);
+          if (verdict.expired) {
+            triggered++;
+            settleTimedOutMatchRoomAtomically(rid, {
+              graceSeconds: NON_PLAYER_TIMEOUT_GRACE_SEC,
+              requireServerClock: true
+            });
+          }
         }
       }
 
@@ -6729,7 +6943,7 @@
               if (isMyBlack) { data.blackUid = null; data.blackVaultCode = null; data.blackName = ''; }
               data.whiteUid = uid; data.whiteVaultCode = vault; data.whiteName = name;
             }
-            const now = Date.now();
+            const now = getServerNow();
             if (data.blackUid && data.whiteUid && data.status === 'waiting') {
               data.status = 'playing';
               data.waitDeadlineAt = 0;
@@ -7137,7 +7351,7 @@
           B: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo: state.mainTime === 0 && state.byoyomiSeconds > 0 },
           W: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo: state.mainTime === 0 && state.byoyomiSeconds > 0 }
         };
-        state.lastTickAt = now;
+        state.lastTickAt = getServerNow();
         appState.pendingMove = null;
         appState.spectatorLocalMatch = null;
         appState.lastFinishedBannerId = '';
@@ -7184,7 +7398,8 @@
           return { ...c, expired: false };
         }
 
-        const elapsed = Math.max(0, (Date.now() - (state.lastTickAt || Date.now())) / 1000);
+        const nowServer = getServerNow();
+        const elapsed = Math.max(0, (nowServer - (state.lastTickAt || nowServer)) / 1000);
         if (!c.inByo) {
           if (c.main > elapsed) {
             c.main -= elapsed;
@@ -7223,7 +7438,7 @@
 
       function commitClockAfterMove(color) {
         if (!state || (state.mainTime === 0 && state.byoyomiSeconds === 0)) {
-          if (state) state.lastTickAt = Date.now();
+          if (state) state.lastTickAt = getServerNow();
           return;
         }
         const live = getLiveClockState(color);
@@ -7233,7 +7448,7 @@
           periodsLeft: live.periodsLeft,
           inByo: live.inByo
         };
-        state.lastTickAt = Date.now();
+        state.lastTickAt = getServerNow();
       }
 
       setInterval(() => {
@@ -7241,9 +7456,14 @@
         updateClockDisplayOnly();
       }, 250);
 
+      let playingTimeoutSweepTick = 0;
       setInterval(() => {
         sweepExpiredWaitingRooms();
         updateWaitCountdownsUI();
+        playingTimeoutSweepTick++;
+        if (playingTimeoutSweepTick % 3 === 0) {
+          sweepExpiredPlayingMatches();
+        }
       }, 1000);
 
       function updateClockDisplayOnly() {
@@ -7303,19 +7523,30 @@
               }
             }
 
-            if (live.expired && state.status === 'playing' && myRole !== 'S') {
-              const winner = col === 'B' ? 'W' : 'B';
-              appState.spectatorLocalMatch = null;
-              state.status = 'finished';
-              state.result = {
-                winner,
-                reason: `${isBlack ? '黑方' : '白方'}超時負，${winner === 'B' ? '黑方' : '白方'}勝`
-              };
-              settleFinishedMatchVaultStats();
-              postSystemRoomNotice(`終局結果：${state.result.reason}`);
-              persistCurrentRoomAndSync(true);
-              updateAllRoomUI();
-              return;
+            if (live.expired && state.status === 'playing') {
+              if (useFirebase && rtdb) {
+                const graceSec = myRole === 'S' ? NON_PLAYER_TIMEOUT_GRACE_SEC : 0;
+                const verdict = evaluateMatchClockTimeout(state, getServerNow(), graceSec);
+                if (verdict.expired) {
+                  settleTimedOutMatchRoomAtomically(state.id, {
+                    graceSeconds: graceSec,
+                    requireServerClock: myRole === 'S'
+                  });
+                }
+              } else if (myRole !== 'S') {
+                const winner = col === 'B' ? 'W' : 'B';
+                appState.spectatorLocalMatch = null;
+                state.status = 'finished';
+                state.result = {
+                  winner,
+                  reason: `${isBlack ? '黑方' : '白方'}超時負，${winner === 'B' ? '黑方' : '白方'}勝`
+                };
+                settleFinishedMatchVaultStats();
+                postSystemRoomNotice(`終局結果：${state.result.reason}`);
+                persistCurrentRoomAndSync(true);
+                updateAllRoomUI();
+                return;
+              }
             }
           }
 
@@ -11494,7 +11725,7 @@
           B: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo },
           W: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo }
         };
-        state.lastTickAt = Date.now();
+        state.lastTickAt = getServerNow();
         persistCurrentRoomAndSync(true);
         updateClockDisplayOnly();
         updateMatchBettingPanelUI();
