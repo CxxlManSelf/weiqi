@@ -304,16 +304,16 @@
       <!-- 左側主區：狀態／計時列 ＋ 棋盤 ＋ 棋盤正下方極簡操作列 -->
       <div class="lg:col-span-7 flex flex-col items-center">
         <!-- 擺盤研究室棋盤上方極簡狀態列（對弈室改由下方雙人計時列整合呈現，不重複） -->
-        <div id="classic-top-status-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1.5 rounded-xl bg-[#EAE5DA] border border-stone-300/90 shadow-2xs flex items-center justify-between gap-2 text-xs">
+        <div id="classic-top-status-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1 rounded-xl bg-white border border-stone-300 flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span id="turn-stone-indicator" class="w-3 h-3 rounded-full bg-[#1C1917] border border-stone-400 shrink-0"></span>
             <span id="turn-status-text" class="font-bold text-stone-900 truncate">主線 · 第 0 / 0 手</span>
           </div>
-          <span id="turn-sub-hint" class="text-[11px] text-stone-600 shrink-0">點擊交叉點研究</span>
+          <span id="turn-sub-hint" class="text-[11px] text-stone-500 shrink-0">點擊交叉點研究</span>
         </div>
 
         <!-- 雙人對弈室單排整合計時列（緊湊低高度，確保桌機版完整露出棋盤下方操作按鈕） -->
-        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-2 sm:px-2.5 py-0.5 rounded-xl bg-[#EAE5DA] border border-stone-300/90 shadow-2xs items-center justify-between gap-1.5 text-xs">
+        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-2 sm:px-2.5 py-0.5 rounded-xl bg-white border border-stone-300 shadow-2xs items-center justify-between gap-1.5 text-xs">
           <!-- 黑方計時區 -->
           <div id="hud-black-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-transparent text-stone-800 min-w-0 transition-colors">
             <span class="w-2.5 h-2.5 rounded-full bg-[#1C1917] border border-stone-500 shrink-0"></span>
@@ -344,24 +344,24 @@
           <div id="board-eval-badge" class="hidden pointer-events-none absolute bottom-0 translate-y-1/2 left-1/2 -translate-x-1/2 z-10 px-3 py-1 rounded-full bg-[#1C1917]/90 text-white border border-amber-500/50 text-[11px] sm:text-xs font-semibold shadow-lg whitespace-nowrap flex items-center gap-1.5"></div>
         </div>
 
-        <!-- 【雙人對弈室】棋盤正下方極簡操作列（暖石托盤底色，明確切出棋盤控制邊界） -->
+        <!-- 【雙人對弈室】棋盤正下方極簡操作列 -->
         <div id="match-primary-action-bar" class="w-full max-w-[700px] mx-auto mt-2.5 space-y-2">
           <!-- 狀態 1：極簡 3 鍵（虛手 / 試下 / ⋯ 更多） -->
-          <div id="match-pass-bar" class="grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#E7E2D6] border border-stone-300/90 shadow-xs">
-            <button id="board-pass-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300/80 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
+          <div id="match-pass-bar" class="grid grid-cols-3 gap-2">
+            <button id="board-pass-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
               <span>虛手</span>
               <span class="hidden sm:inline text-stone-400 font-normal ml-1">(Pass)</span>
             </button>
-            <button id="player-open-local-var-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300/80 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
+            <button id="player-open-local-var-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center">
               <span>試下</span>
             </button>
-            <button id="match-more-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300/80 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center gap-1">
+            <button id="match-more-btn" type="button" class="py-2 px-3 rounded-xl bg-white hover:bg-stone-50 active:bg-stone-100 border border-stone-300 text-stone-900 font-semibold text-xs sm:text-sm shadow-2xs transition flex items-center justify-center gap-1">
               <span>⋯ 更多</span>
             </button>
           </div>
 
           <!-- 狀態 2：確認落子與取消（單一實心茶金主按鈕） -->
-          <div id="match-confirm-bar" class="hidden grid grid-cols-3 gap-2 p-1.5 rounded-2xl bg-[#E7E2D6] border border-stone-300/90 shadow-xs">
+          <div id="match-confirm-bar" class="hidden grid grid-cols-3 gap-2">
             <button id="confirm-move-btn" type="button" class="col-span-2 py-2 px-4 rounded-xl bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white font-bold text-xs sm:text-sm shadow-xs transition flex items-center justify-center gap-1.5">
               <span id="confirm-move-label">確認落子</span>
             </button>
@@ -370,8 +370,8 @@
             </button>
           </div>
 
-          <!-- 狀態 3：對弈者試下與觀戰者共用之本地變化圖導覽列（暖石控制盤底色） -->
-          <div id="match-spectator-controls" class="hidden bg-[#EAE5DA] rounded-2xl border border-stone-300 p-2.5 shadow-sm space-y-2">
+          <!-- 狀態 3：對弈者試下與觀戰者共用之本地變化圖導覽列（白底＋清晰邊線） -->
+          <div id="match-spectator-controls" class="hidden bg-white rounded-2xl border border-stone-300 p-2.5 shadow-xs space-y-2">
             <div class="flex items-center justify-between gap-2 px-0.5">
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 <span id="match-spec-mode-badge" class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 shrink-0 whitespace-nowrap">● 同步實況</span>
@@ -379,28 +379,28 @@
               </div>
               <div class="flex items-center gap-2 shrink-0">
                 <span id="match-player-turn-alert-badge" class="hidden text-[11px] font-bold text-rose-600 animate-pulse whitespace-nowrap">● 輪到您落子</span>
-                <button id="match-spec-more-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-[11px] font-semibold whitespace-nowrap shrink-0 shadow-2xs transition">⋯ 更多</button>
+                <button id="match-spec-more-btn" type="button" class="px-2.5 py-1 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-300 text-stone-800 text-[11px] font-semibold whitespace-nowrap shrink-0 transition">⋯ 更多</button>
               </div>
             </div>
 
             <!-- 步進導覽列 -->
             <div class="flex items-center gap-1 sm:gap-1.5">
-              <button id="match-spec-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">|&lt;</button>
-              <button id="match-spec-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">◀</button>
+              <button id="match-spec-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="match-spec-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">◀</button>
               <div id="match-spec-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-900 py-1.5 px-1.5 whitespace-nowrap">0 / 0 手</div>
-              <button id="match-spec-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">▶</button>
-              <button id="match-spec-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">&gt;|</button>
-              <button id="match-spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 shadow-2xs transition">退一格</button>
+              <button id="match-spec-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="match-spec-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="match-spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 transition">退一格</button>
             </div>
 
             <!-- 本地變化圖選單橫條 -->
-            <div id="match-spec-branches-row" class="hidden flex items-center gap-1.5 pt-1.5 border-t border-stone-300/70">
+            <div id="match-spec-branches-row" class="hidden flex items-center gap-1.5 pt-1.5 border-t border-stone-200/80">
               <div id="match-spec-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
-              <button id="match-spec-del-branch-btn" type="button" title="刪除此本地變化" class="hidden w-7 h-7 rounded-lg bg-white hover:bg-rose-50 border border-stone-300/80 text-stone-500 hover:text-rose-600 text-xs font-bold shrink-0 flex items-center justify-center shadow-2xs transition">✕</button>
+              <button id="match-spec-del-branch-btn" type="button" title="刪除此本地變化" class="hidden w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-rose-50 border border-stone-200 text-stone-500 hover:text-rose-600 text-xs font-bold shrink-0 flex items-center justify-center transition">✕</button>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-300/70">
-              <span id="match-spec-local-hint" class="text-[11px] text-stone-600 truncate">點擊棋盤即可在本端試下變化</span>
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-200/80">
+              <span id="match-spec-local-hint" class="text-[11px] text-stone-400 truncate">點擊棋盤即可在本端試下變化</span>
               <button id="match-spec-return-live-btn" type="button" class="hidden flex-1 py-1.5 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition flex items-center justify-center">回到對局實況</button>
               <button id="match-spec-add-branch-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-semibold whitespace-nowrap shrink-0 transition">＋ 新變化</button>
             </div>
@@ -416,34 +416,34 @@
           </div>
         </div>
 
-        <!-- 【擺盤研究室】棋盤正下方統一控制卡片（暖石操作盤底色，與棋盤及下方分頁清楚區隔） -->
-        <div id="study-primary-action-bar" class="hidden w-full max-w-[700px] mx-auto mt-2.5 bg-[#EAE5DA] rounded-2xl border border-stone-300 p-2.5 shadow-sm space-y-2">
+        <!-- 【擺盤研究室】棋盤正下方統一控制卡片（白底＋清晰邊線） -->
+        <div id="study-primary-action-bar" class="hidden w-full max-w-[700px] mx-auto mt-2.5 bg-white rounded-2xl border border-stone-300 p-2.5 shadow-xs space-y-2">
           <!-- 主講人整合工具（3 排清爽結構） -->
           <div id="study-presenter-quick-controls" class="space-y-2">
             <!-- 第 1 排：手數步進導覽 -->
             <div class="flex items-center gap-1 sm:gap-1.5">
-              <button id="study-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">|&lt;</button>
-              <button id="study-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">◀</button>
+              <button id="study-nav-start" type="button" title="回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="study-nav-prev" type="button" title="上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">◀</button>
               <div id="study-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-900 py-1.5 px-1.5 whitespace-nowrap">0 / 0 手</div>
-              <button id="study-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">▶</button>
-              <button id="study-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">&gt;|</button>
-              <button id="study-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 shadow-2xs transition">退一手</button>
+              <button id="study-nav-next" type="button" title="下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="study-nav-end" type="button" title="跳至最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="study-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 transition">退一手</button>
             </div>
 
             <!-- 第 2 排：變化圖選單橫條（唯一來源） -->
-            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-300/70">
+            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-200/80">
               <div id="study-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
-              <div class="flex items-center gap-1 pl-1.5 border-l border-stone-300 shrink-0">
-                <button id="study-add-branch-btn" type="button" title="新增變化圖" class="w-7 h-7 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-xs font-bold text-stone-900 flex items-center justify-center shadow-2xs transition">＋</button>
-                <button id="study-rename-branch-btn" type="button" title="重新命名此變化圖" class="w-7 h-7 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-600 hover:text-stone-900 flex items-center justify-center shadow-2xs transition">
+              <div class="flex items-center gap-1 pl-1.5 border-l border-stone-200 shrink-0">
+                <button id="study-add-branch-btn" type="button" title="新增變化圖" class="w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-xs font-bold text-stone-900 flex items-center justify-center transition">＋</button>
+                <button id="study-rename-branch-btn" type="button" title="重新命名此變化圖" class="w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-600 hover:text-stone-900 flex items-center justify-center transition">
                   <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
                 </button>
-                <button id="study-delete-branch-btn" type="button" title="刪除此變化圖" class="w-7 h-7 rounded-lg bg-white hover:bg-rose-50 border border-stone-300/80 text-stone-500 hover:text-rose-600 text-xs font-bold flex items-center justify-center shadow-2xs transition">✕</button>
+                <button id="study-delete-branch-btn" type="button" title="刪除此變化圖" class="w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-rose-50 border border-stone-200 text-stone-500 hover:text-rose-600 text-xs font-bold flex items-center justify-center transition">✕</button>
               </div>
             </div>
 
             <!-- 第 3 排：落子／擺子切換 ＋ 擺子子工具 ＋ 新增註釋 ＋ ⋯ 更多 -->
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-300/70 flex-wrap">
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-200/80 flex-wrap">
               <div class="flex items-center gap-1.5">
                 <div class="inline-flex rounded-lg bg-stone-100 p-0.5 border border-stone-200 shrink-0">
                   <button id="study-mode-play-btn" type="button" class="px-2.5 py-1 rounded-md bg-[#1C1917] text-white text-xs font-bold transition">落子</button>
@@ -475,26 +475,26 @@
               </div>
               <div class="flex items-center gap-1.5 shrink-0">
                 <button id="study-quick-takeover-btn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition">接手擺盤</button>
-                <button id="study-spec-more-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-[11px] font-semibold whitespace-nowrap shadow-2xs transition">⋯ 更多</button>
+                <button id="study-spec-more-btn" type="button" class="px-2.5 py-1 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-300 text-stone-800 text-[11px] font-semibold whitespace-nowrap transition">⋯ 更多</button>
               </div>
             </div>
 
             <div class="flex items-center gap-1 sm:gap-1.5">
-              <button id="spec-nav-start" type="button" title="本端回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">|&lt;</button>
-              <button id="spec-nav-prev" type="button" title="本端上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">◀</button>
+              <button id="spec-nav-start" type="button" title="本端回到開頭" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">|&lt;</button>
+              <button id="spec-nav-prev" type="button" title="本端上一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">◀</button>
               <div id="spec-move-counter" class="flex-1 min-w-[66px] text-center text-xs font-bold text-stone-900 py-1.5 px-1.5 whitespace-nowrap">0 / 0 手</div>
-              <button id="spec-nav-next" type="button" title="本端下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">▶</button>
-              <button id="spec-nav-end" type="button" title="跳至本分支最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300/80 text-stone-700 font-bold text-xs shrink-0 shadow-2xs transition">&gt;|</button>
-              <button id="spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 shadow-2xs transition">退一手</button>
+              <button id="spec-nav-next" type="button" title="本端下一手" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">▶</button>
+              <button id="spec-nav-end" type="button" title="跳至本分支最新一手" class="px-2 sm:px-2.5 py-1.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-stone-700 font-bold text-xs shrink-0 transition">&gt;|</button>
+              <button id="spec-undo-btn" type="button" class="px-2.5 sm:px-3 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs shrink-0 transition">退一手</button>
             </div>
 
             <!-- 旁觀棋友變化圖切換橫條 -->
-            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-300/70">
+            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-200/80">
               <div id="study-spec-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-300/70">
-              <span id="spec-local-hint" class="text-[11px] text-stone-600 truncate">點擊棋盤可在本端自由試下</span>
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-200/80">
+              <span id="spec-local-hint" class="text-[11px] text-stone-400 truncate">點擊棋盤可在本端自由試下</span>
               <button id="spec-return-live-btn" type="button" class="hidden flex-1 py-1.5 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition flex items-center justify-center">回到主講進度</button>
               <button id="spec-add-branch-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-semibold whitespace-nowrap shrink-0 transition">＋ 本端變化</button>
             </div>
@@ -502,17 +502,17 @@
         </div>
       </div>
 
-      <!-- 右側（手機為下方）：單一統一分頁卡片（深墨黑分頁列建立明確視覺邊界） -->
+      <!-- 右側（手機為下方）：單一統一極簡分頁卡片（白底＋清晰邊線） -->
       <div class="lg:col-span-5 w-full max-w-[700px] mx-auto">
-        <div class="bg-white rounded-2xl border border-stone-300 shadow-sm overflow-hidden flex flex-col">
-          <!-- 統一深墨黑分頁切換列（桌機與手機一致，與上方棋盤控制區俐落分隔） -->
-          <div id="room-side-tabs-bar" class="p-1.5 bg-[#1C1917] border-b border-stone-800 grid grid-cols-3 gap-1 text-xs">
-            <button id="mobile-tab-control" type="button" class="py-1.5 rounded-lg bg-white text-stone-900 font-bold shadow-xs transition">對局</button>
-            <button id="mobile-tab-betting" type="button" class="py-1.5 rounded-lg text-stone-300 hover:text-white font-medium transition inline-flex items-center justify-center gap-1">
+        <div class="bg-white rounded-2xl border border-stone-300 shadow-xs overflow-hidden flex flex-col">
+          <!-- 統一分頁切換列（桌機與手機一致，徹底消除整頁垂直堆疊） -->
+          <div id="room-side-tabs-bar" class="p-1.5 bg-stone-100/90 border-b border-stone-200 grid grid-cols-3 gap-1 text-xs">
+            <button id="mobile-tab-control" type="button" class="py-1.5 rounded-lg bg-white text-stone-900 font-bold shadow-2xs transition">對局</button>
+            <button id="mobile-tab-betting" type="button" class="py-1.5 rounded-lg text-stone-600 font-medium transition inline-flex items-center justify-center gap-1">
               <span>競猜</span>
-              <span id="tab-betting-dot" class="hidden w-1.5 h-1.5 rounded-full bg-amber-400"></span>
+              <span id="tab-betting-dot" class="hidden w-1.5 h-1.5 rounded-full bg-amber-600"></span>
             </button>
-            <button id="mobile-tab-chat" type="button" class="py-1.5 rounded-lg text-stone-300 hover:text-white font-medium transition inline-flex items-center justify-center gap-1.5">
+            <button id="mobile-tab-chat" type="button" class="py-1.5 rounded-lg text-stone-600 font-medium transition inline-flex items-center justify-center gap-1.5">
               <span id="mobile-tab-chat-label">聊天</span>
               <span id="mobile-chat-unread-badge" class="hidden inline-flex items-center justify-center min-w-[16px] h-4 px-1 rounded-full bg-rose-600 text-white text-[10px] font-bold leading-none">
                 <span id="mobile-chat-unread-text">新</span>
@@ -10829,8 +10829,8 @@
         }
         if (tabsBar) {
           tabsBar.className = isStudy
-            ? 'p-1.5 bg-[#1C1917] border-b border-stone-800 grid grid-cols-2 gap-1 text-xs'
-            : 'p-1.5 bg-[#1C1917] border-b border-stone-800 grid grid-cols-3 gap-1 text-xs';
+            ? 'p-1.5 bg-stone-100/90 border-b border-stone-200 grid grid-cols-2 gap-1 text-xs'
+            : 'p-1.5 bg-stone-100/90 border-b border-stone-200 grid grid-cols-3 gap-1 text-xs';
         }
         if (tabBet) tabBet.classList.toggle('hidden', isStudy);
         if (tabCtrl) tabCtrl.textContent = isStudy ? '研究資訊' : '對局';
@@ -10853,8 +10853,8 @@
           }
         }
 
-        const activeCls = 'py-1.5 rounded-lg bg-white text-stone-900 font-bold shadow-xs transition';
-        const idleCls = 'py-1.5 rounded-lg text-stone-300 hover:text-white font-medium transition';
+        const activeCls = 'py-1.5 rounded-lg bg-white text-stone-900 font-bold shadow-2xs transition';
+        const idleCls = 'py-1.5 rounded-lg text-stone-500 hover:text-stone-800 font-medium transition';
         if (tabCtrl) tabCtrl.className = isCtrl ? activeCls : idleCls;
         if (tabBet && !isStudy) {
           tabBet.className = `${isBet ? activeCls : idleCls} inline-flex items-center justify-center gap-1`;
