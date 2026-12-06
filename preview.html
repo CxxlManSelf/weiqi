@@ -624,8 +624,8 @@
                     <span id="switch-move-numbers-dot" class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform"></span>
                   </span>
                 </button>
-                <button id="toggle-clock-sound-btn" type="button" title="讀秒最後5秒提示音" class="inline-flex items-center gap-2 text-stone-700 font-medium select-none">
-                  <span>讀秒提示音</span>
+                <button id="toggle-clock-sound-btn" type="button" title="開局語音、讀秒 5-1 倒數與罐頭語音" class="inline-flex items-center gap-2 text-stone-700 font-medium select-none">
+                  <span>語音提示</span>
                   <span id="switch-clock-sound-track" class="relative inline-block w-9 h-5 rounded-full bg-[#1C1917] transition-colors">
                     <span id="switch-clock-sound-dot" class="absolute top-0.5 left-0.5 w-4 h-4 rounded-full bg-white shadow translate-x-4 transition-transform"></span>
                   </span>
@@ -736,12 +736,7 @@
                 <span id="room-chat-header-hint" class="text-[11px] text-stone-400 shrink-0">發言保持活躍</span>
               </div>
 
-              <div class="px-3 py-1.5 bg-white border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
-                <button type="button" data-room-quick="請多指教！" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">請多指教！</button>
-                <button type="button" data-room-quick="好棋！" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">好棋！</button>
-                <button type="button" data-room-quick="謝謝指導！" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">謝謝指導！</button>
-                <button type="button" data-room-quick="這手變化很有趣" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">這手變化很有趣</button>
-              </div>
+              <div id="room-chat-quick-bar" class="px-3 py-1.5 bg-white border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll"></div>
 
               <div id="room-chat-messages" class="p-3.5 h-60 sm:h-72 overflow-y-auto thin-scroll space-y-2.5 text-xs bg-[#FAF8F4]/40"></div>
 
@@ -2803,6 +2798,175 @@
         } catch (e) {}
       }
 
+      // ==================== 2.5 系統文字轉語音播報（對局開始、讀秒 5-1、對弈室語音罐頭句） ====================
+      // 罐頭語音規格（格式：顯示文字|語音文字）
+      const MATCH_VOICE_QUICK_PHRASE_SPECS = [
+        '你好！|你好',
+        '請多指教！|請多指教',
+        '輪到你了！|換你囉',
+        '等我...！|馬上回來',
+        '讓我再想想…|讓我思考一下',
+        '好棋！|下得真好',
+        '這步好厲害！|這一步好厲害',
+        '手滑了！|哎呀，下錯了',
+        '謝謝！|感謝你',
+        '再來一局？|再來一盤吧'
+      ];
+      const STUDY_QUICK_PHRASES = [
+        '請多指教！',
+        '好棋！',
+        '謝謝指導！',
+        '這手變化很有趣'
+      ];
+      const MATCH_VOICE_QUICK_PHRASES = MATCH_VOICE_QUICK_PHRASE_SPECS.map((spec) => {
+        const parts = String(spec).split('|');
+        const text = (parts[0] || '').trim();
+        const voiceText = (parts[1] || parts[0] || '').trim();
+        return { text, voiceText };
+      }).filter((item) => item.text);
+      const MATCH_VOICE_PHRASE_MAP = Object.fromEntries(
+        MATCH_VOICE_QUICK_PHRASES.map((item) => [item.text, item.voiceText])
+      );
+      const COUNTDOWN_VOICE_WORDS = { 5: '五', 4: '四', 3: '三', 2: '二', 1: '一' };
+      const VOICE_PREF_STORAGE_KEY = 'weiqi_voice_sound_enabled_v1';
+
+      let cachedPreferredZhTwVoice = null;
+      let lastVoiceSpokenAt = 0;
+      let lastVoiceSpokenText = '';
+
+      function loadSavedVoiceSoundPref() {
+        try {
+          const raw = localStorage.getItem(VOICE_PREF_STORAGE_KEY);
+          if (raw === '0' || raw === 'false') return false;
+        } catch (e) {}
+        return true;
+      }
+
+      function saveVoiceSoundPref(enabled) {
+        try {
+          localStorage.setItem(VOICE_PREF_STORAGE_KEY, enabled ? '1' : '0');
+        } catch (e) {}
+      }
+
+      function pickPreferredZhTwVoice() {
+        if (typeof window === 'undefined' || !('speechSynthesis' in window)) return null;
+        const voices = window.speechSynthesis.getVoices() || [];
+        if (!voices.length) return null;
+
+        const isZhTw = (v) => /^zh[-_]tw/i.test(v.lang || '');
+        const isZh = (v) => /^zh/i.test(v.lang || '');
+        const zhTwList = voices.filter(isZhTw);
+
+        // 1. 優先挑選台灣自然神經網路語音（Edge Online / Siri / Google 台灣國語）
+        const bestTw = zhTwList.find((v) => /hsiaochen|yunjhe|hsiaoyu|online|natural|meijia|google/i.test(v.name || ''));
+        if (bestTw) return bestTw;
+        if (zhTwList.length) return zhTwList[0];
+
+        // 2. 次選其他繁中／中文語音
+        const zhList = voices.filter(isZh);
+        if (zhList.length) return zhList[0];
+        return null;
+      }
+
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        try {
+          cachedPreferredZhTwVoice = pickPreferredZhTwVoice();
+          window.speechSynthesis.addEventListener?.('voiceschanged', () => {
+            cachedPreferredZhTwVoice = pickPreferredZhTwVoice();
+          });
+        } catch (e) {}
+      }
+
+      function cancelAllVoiceSpeech() {
+        try {
+          if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel();
+          }
+        } catch (e) {}
+      }
+
+      function speakVoiceText(rawText, options = {}) {
+        if (!appState.clockTickSound) return false;
+        const text = String(rawText || '').trim();
+        if (!text) return false;
+        if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+          return false;
+        }
+
+        const now = Date.now();
+        const minGapMs = Number(options.minGapMs) || 0;
+        if (minGapMs > 0 && text === lastVoiceSpokenText && now - lastVoiceSpokenAt < minGapMs) {
+          return false;
+        }
+        lastVoiceSpokenAt = now;
+        lastVoiceSpokenText = text;
+
+        try {
+          const synth = window.speechSynthesis;
+          if (options.interrupt !== false) {
+            synth.cancel();
+          }
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'zh-TW';
+          utter.rate = Number(options.rate) || 1.04;
+          utter.pitch = Number(options.pitch) || 1.0;
+          utter.volume = Number.isFinite(Number(options.volume)) ? Number(options.volume) : 1.0;
+          const voice = cachedPreferredZhTwVoice || pickPreferredZhTwVoice();
+          if (voice) {
+            cachedPreferredZhTwVoice = voice;
+            utter.voice = voice;
+          }
+          synth.speak(utter);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }
+
+      function speakCountdownVoice(sec) {
+        const word = COUNTDOWN_VOICE_WORDS[sec];
+        if (!word) return;
+        speakVoiceText(word, { rate: 1.18, pitch: sec === 1 ? 1.08 : 1.0, interrupt: true });
+      }
+
+      function announceMatchStartVoice(room) {
+        if (!room || room.mode !== 'match' || room.status !== 'playing') return;
+        const round = Math.max(1, Math.floor(Number(room.matchRound) || 1));
+        const key = `${room.id}_r${round}`;
+        if (appState.lastAnnouncedMatchStartKey === key) return;
+        appState.lastAnnouncedMatchStartKey = key;
+        speakVoiceText('對局開始', { rate: 1.02, interrupt: true });
+      }
+
+      function resolveRoomChatVoiceText(msg) {
+        if (!msg || typeof msg !== 'object') return '';
+        if (typeof msg.voiceText === 'string' && msg.voiceText.trim()) {
+          return msg.voiceText.trim().slice(0, 60);
+        }
+        const txt = String(msg.text || '').trim();
+        return MATCH_VOICE_PHRASE_MAP[txt] || '';
+      }
+
+      let renderedQuickChatBarMode = '';
+      function renderRoomChatQuickBar() {
+        const bar = document.getElementById('room-chat-quick-bar');
+        if (!bar || !state) return;
+        const mode = state.mode === 'study' ? 'study' : 'match';
+        if (renderedQuickChatBarMode === mode && bar.childElementCount > 0) return;
+        renderedQuickChatBarMode = mode;
+
+        if (mode === 'study') {
+          bar.innerHTML = STUDY_QUICK_PHRASES.map((txt) =>
+            `<button type="button" data-room-quick="${escapeHtml(txt)}" class="room-quick-btn px-2.5 py-0.5 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] text-stone-700 whitespace-nowrap transition">${escapeHtml(txt)}</button>`
+          ).join('');
+        } else {
+          const speakerSvg = '<svg class="w-3 h-3 text-amber-700 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>';
+          bar.innerHTML = MATCH_VOICE_QUICK_PHRASES.map((item) =>
+            `<button type="button" data-room-quick="${escapeHtml(item.text)}" data-room-voice="${escapeHtml(item.voiceText)}" title="發送並播報語音：${escapeHtml(item.voiceText)}" class="room-quick-btn inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FAF8F4] hover:bg-amber-50 border border-stone-200 hover:border-amber-400 text-[11px] font-medium text-stone-800 whitespace-nowrap shrink-0 transition">${speakerSvg}<span>${escapeHtml(item.text)}</span></button>`
+          ).join('');
+        }
+      }
+
       // ==================== 3. 圍棋規則引擎（提子、打劫、中國數子點目） ====================
       function createEmptyBoard(size) {
         return Array.from({ length: size }, () => Array(size).fill(0));
@@ -3120,8 +3284,9 @@
         loadedRoomMessages: [],
         showMoveNumbers: false,
         showTerritoryOverlay: false,
-        clockTickSound: true,
+        clockTickSound: loadSavedVoiceSoundPref(),
         lastClockTickAudioKey: '',
+        lastAnnouncedMatchStartKey: '',
         pendingMove: null,
         studyToolMode: 'play',
         studySetupColor: 'B',
@@ -4683,11 +4848,24 @@
         }
         if ((incoming.updatedAt || 0) < localVersionTs) return;
         localVersionTs = incoming.updatedAt || Date.now();
+        const prevStatus = state.status;
+        const prevMatchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1));
         const prevMovesLen = (state.moves || []).length;
         const mergedReadBy = { ...(state.readBy || {}), ...(incoming.readBy || {}) };
         state = incoming;
         state.readBy = mergedReadBy;
         let shouldPlayIncomingStone = true;
+
+        const nextMatchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1));
+        const justStartedMatch =
+          state.mode === 'match' &&
+          state.status === 'playing' &&
+          !!state.blackUid &&
+          !!state.whiteUid &&
+          (prevStatus === 'waiting' || (nextMatchRound > prevMatchRound && (state.moves || []).length === 0));
+        if (justStartedMatch) {
+          announceMatchStartVoice(state);
+        }
 
         const incomingSummary = buildRoomSummary(state);
         if (incomingSummary) {
@@ -5958,6 +6136,8 @@
         appState.spectatorLocalStudy = null;
         appState.spectatorLocalMatch = null;
         appState.roomMembers = {};
+        appState.lastAnnouncedMatchStartKey = '';
+        cancelAllVoiceSpeech();
 
         if (studyCursorSyncTimer) {
           clearTimeout(studyCursorSyncTimer);
@@ -6760,10 +6940,11 @@
         }
       }
 
-      function sendRoomChatMessage(rawText) {
+      function sendRoomChatMessage(rawText, options = {}) {
         if (!state) return;
         const text = String(rawText || '').trim().slice(0, 200);
         if (!text) return;
+        const voiceText = typeof options.voiceText === 'string' ? options.voiceText.trim().slice(0, 60) : '';
         if (!useFirebase) {
           showToast('⚠️ Firebase 尚未連線，無法發送訊息');
           return;
@@ -6781,6 +6962,9 @@
           text,
           createdAt: now
         };
+        if (voiceText) {
+          msg.voiceText = voiceText;
+        }
 
         state.lastChatAt = now;
         state.lastChatUid = myUid;
@@ -6792,6 +6976,9 @@
         updateRoomChatUnreadUI();
 
         appendRoomChatMessage(msg, false);
+        if (voiceText && state.mode === 'match') {
+          speakVoiceText(voiceText, { rate: 1.03, interrupt: true, minGapMs: 800 });
+        }
         persistCurrentRoomAndSync(true);
 
         cloudSetDoc(`room_messages/${state.id}`, msg.id, msg).catch((err) => {
@@ -6844,17 +7031,34 @@
             }
           });
         } else {
+          const bubbleVoiceText = state && state.mode === 'match' ? resolveRoomChatVoiceText(msg) : '';
+          const replayBtnHtml = bubbleVoiceText
+            ? `<button type="button" class="chat-voice-replay-btn inline-flex items-center justify-center ml-1.5 align-middle opacity-75 hover:opacity-100 transition" title="重播語音：${escapeHtml(bubbleVoiceText)}" aria-label="重播語音"><svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg></button>`
+            : '';
           wrapper.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
           wrapper.innerHTML = `
             <div class="text-[10px] text-stone-400 mb-0.5 px-1">${escapeHtml(msg.name || '棋友')} · ${timeStr}</div>
             <div class="px-3 py-1.5 rounded-2xl max-w-[88%] break-words ${isMe ? 'bg-stone-800 text-white rounded-tr-xs' : 'bg-white border border-stone-200 text-stone-800 rounded-tl-xs'}">
-              ${escapeHtml(msg.text)}
+              <span>${escapeHtml(msg.text)}</span>${replayBtnHtml}
             </div>`;
+          if (bubbleVoiceText) {
+            wrapper.querySelector('.chat-voice-replay-btn')?.addEventListener('click', (e) => {
+              e.stopPropagation();
+              speakVoiceText(bubbleVoiceText, { rate: 1.03, interrupt: true });
+            });
+          }
         }
         box.appendChild(wrapper);
         box.scrollTop = box.scrollHeight;
 
         const isFreshIncomingUserChat = isIncoming && !isMe && !isSystem;
+        if (isFreshIncomingUserChat && state && state.mode === 'match') {
+          const incomingVoiceText = resolveRoomChatVoiceText(msg);
+          const msgAgeMs = Math.abs(Date.now() - (Number(msg.createdAt) || Date.now()));
+          if (incomingVoiceText && msgAgeMs < 15000) {
+            speakVoiceText(incomingVoiceText, { rate: 1.03, interrupt: false, minGapMs: 1200 });
+          }
+        }
         if (isFreshIncomingUserChat) {
           const isMobileViewport = window.innerWidth < 1024;
           const isMobileChatOpen = isMobileViewport && appState.mobileRoomTab === 'chat';
@@ -6978,6 +7182,7 @@
             postSystemRoomNotice(`${name} 搶先入座${color === 'B' ? '執黑' : '執白'}！`);
             if (updated.status === 'playing') {
               postSystemRoomNotice('黑白雙方皆已就座，對局正式開始！');
+              announceMatchStartVoice(updated);
             }
           })
           .catch((err) => {
@@ -7360,6 +7565,9 @@
         closeAllModals();
         persistCurrentRoomAndSync(true);
         updateAllRoomUI();
+        if (state && state.status === 'playing' && state.blackUid && state.whiteUid) {
+          announceMatchStartVoice(state);
+        }
       }
 
       function respondToMatchRequest(accept) {
@@ -7506,6 +7714,7 @@
                 if (appState.lastClockTickAudioKey !== tickKey) {
                   appState.lastClockTickAudioKey = tickKey;
                   playClockTickSound(byoSecCeil === 1);
+                  speakCountdownVoice(byoSecCeil);
                 }
               }
             } else {
@@ -7519,6 +7728,7 @@
                 if (appState.lastClockTickAudioKey !== tickKey) {
                   appState.lastClockTickAudioKey = tickKey;
                   playClockTickSound(mainSecCeil === 1);
+                  speakCountdownVoice(mainSecCeil);
                 }
               }
             }
@@ -9831,6 +10041,7 @@
 
         const metaEl = document.getElementById('header-room-meta');
         if (metaEl) metaEl.textContent = `${state.boardSize}路 · #${state.code || ''}`;
+        renderRoomChatQuickBar();
 
         const roleDot = document.getElementById('header-role-dot');
         const roleBadge = document.getElementById('header-role-badge');
@@ -11519,8 +11730,10 @@
 
         document.getElementById('toggle-clock-sound-btn')?.addEventListener('click', () => {
           appState.clockTickSound = !appState.clockTickSound;
+          saveVoiceSoundPref(appState.clockTickSound);
+          if (!appState.clockTickSound) cancelAllVoiceSpeech();
           updateMatchPanelUI();
-          showToast(appState.clockTickSound ? '🔔 已開啟讀秒最後 5 秒提示音' : '🔕 已靜音讀秒提示音');
+          showToast(appState.clockTickSound ? '🔔 已開啟語音與倒數提示音' : '🔕 已靜音語音與倒數提示音');
         });
 
         document.getElementById('room-maintime-select')?.addEventListener('change', (e) => {
@@ -11713,8 +11926,12 @@
             inp.value = '';
           }
         });
-        document.querySelectorAll('.room-quick-btn').forEach((btn) => {
-          btn.addEventListener('click', () => sendRoomChatMessage(btn.dataset.roomQuick));
+        document.getElementById('room-chat-quick-bar')?.addEventListener('click', (e) => {
+          const btn = e.target.closest('.room-quick-btn');
+          if (!btn) return;
+          const txt = btn.dataset.roomQuick || '';
+          const voiceTxt = btn.dataset.roomVoice || '';
+          sendRoomChatMessage(txt, voiceTxt ? { voiceText: voiceTxt } : {});
         });
       }
 
