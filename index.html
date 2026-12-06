@@ -18,7 +18,7 @@
     html, body {
       margin: 0;
       padding: 0;
-      background-color: #faf8f4;
+      background-color: #f1ede5;
       color: #1c1917;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
       -webkit-tap-highlight-color: transparent;
@@ -150,29 +150,38 @@
       <button id="retry-firebase-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold shrink-0 transition">重新連線</button>
     </div>
 
-    <!-- 搜尋列 ＋ 主操作按鈕（手機併排省高度，桌機寬裕呈現） -->
+    <!-- 搜尋列 ＋ 主操作按鈕（手機版展開按鈕緊貼搜尋框正下方、位於分頁控制條上方） -->
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 mb-3">
-      <!-- 4 分頁切換（極簡去 Emoji） -->
-      <div class="order-2 sm:order-1 grid grid-cols-4 sm:inline-flex items-center gap-1 bg-stone-200/75 p-1 rounded-xl">
+      <!-- 4 分頁切換（極簡去 Emoji，加強底槽邊界感） -->
+      <div class="order-2 sm:order-1 grid grid-cols-4 sm:inline-flex items-center gap-1 bg-stone-200/90 border border-stone-300/70 p-1 rounded-xl">
         <button type="button" data-lobby-tab="all" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-white text-stone-900 shadow-2xs whitespace-nowrap transition"><span class="sm:hidden">全部</span><span class="hidden sm:inline">全部房間</span></button>
         <button type="button" data-lobby-tab="match" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 whitespace-nowrap transition"><span class="sm:hidden">對弈</span><span class="hidden sm:inline">雙人對弈</span></button>
         <button type="button" data-lobby-tab="study" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 whitespace-nowrap transition"><span class="sm:hidden">擺盤</span><span class="hidden sm:inline">擺盤研究</span></button>
         <button type="button" data-lobby-tab="records" class="lobby-tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-stone-600 hover:text-stone-900 whitespace-nowrap transition"><span class="sm:hidden">棋譜</span><span class="hidden sm:inline">我的棋譜</span></button>
       </div>
 
-      <!-- 單一實心茶金主按鈕 -->
-      <div class="order-1 sm:order-2 flex items-center gap-2">
-        <form id="lobby-search-form" class="flex-1 sm:hidden flex items-center gap-1.5">
-          <div class="relative flex-1">
-            <svg class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-            <input id="lobby-search-input-mobile-proxy" type="text" placeholder="搜尋房名、房號或暱稱..." class="w-full pl-9 pr-7 py-2 rounded-xl bg-white border border-stone-200 focus:border-amber-700 focus:outline-none text-xs" />
-          </div>
-        </form>
-        <button id="open-create-modal-btn" type="button" class="inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white text-xs sm:text-sm font-bold shadow-xs shrink-0 transition">
-          <span>＋</span>
-          <span class="sm:hidden">開房</span>
-          <span class="hidden sm:inline">建立房間</span>
-        </button>
+      <!-- 手機搜尋群組（含緊貼展開鈕） ＋ 單一實心茶金主按鈕 -->
+      <div class="order-1 sm:order-2 flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div class="flex items-center gap-2">
+          <form id="lobby-search-form" class="flex-1 sm:hidden flex items-center gap-1.5">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-stone-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
+              <input id="lobby-search-input-mobile-proxy" type="text" placeholder="搜尋房名、房號或暱稱..." class="w-full pl-9 pr-8 py-2 rounded-xl bg-white border border-stone-300 focus:border-amber-700 focus:outline-none text-xs shadow-2xs" />
+              <button id="clear-search-btn-mobile" type="button" title="清除搜尋" aria-label="清除搜尋" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs font-bold">✕</button>
+            </div>
+          </form>
+          <button id="open-create-modal-btn" type="button" class="inline-flex items-center justify-center gap-1 px-4 py-2 rounded-xl bg-amber-700 hover:bg-amber-800 active:bg-amber-900 text-white text-xs sm:text-sm font-bold shadow-xs shrink-0 transition">
+            <span>＋</span>
+            <span class="sm:hidden">開房</span>
+            <span class="hidden sm:inline">建立房間</span>
+          </button>
+        </div>
+
+        <!-- 手機版搜尋與快速進房列：緊貼搜尋框正下方、位於分頁控制條上方 -->
+        <div id="mobile-quick-enter-row" class="sm:hidden hidden flex items-center gap-2">
+          <button id="mobile-search-submit-btn" type="button" class="flex-1 py-1.5 rounded-xl bg-[#1C1917] hover:bg-stone-800 text-white text-xs font-bold shadow-2xs transition">搜尋雲端</button>
+          <button id="mobile-quick-enter-btn" type="button" class="hidden flex-1 py-1.5 rounded-xl bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold shadow-2xs transition">立即進房 →</button>
+        </div>
       </div>
     </div>
 
@@ -180,18 +189,12 @@
     <form id="lobby-search-form-main" class="hidden sm:flex mb-4 items-center gap-2">
       <div class="relative flex-1">
         <svg class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="M21 21l-4.35-4.35"/></svg>
-        <input id="lobby-search-input" type="text" placeholder="搜尋房名、房號、貼上房間連結或棋友暱稱..." class="w-full pl-10 pr-8 py-2 rounded-xl bg-white border border-stone-200 focus:border-amber-700 focus:outline-none text-xs sm:text-sm" />
+        <input id="lobby-search-input" type="text" placeholder="搜尋房名、房號、貼上房間連結或棋友暱稱..." class="w-full pl-10 pr-8 py-2 rounded-xl bg-white border border-stone-300 focus:border-amber-700 focus:outline-none text-xs sm:text-sm shadow-2xs" />
         <button id="clear-search-btn" type="button" title="清除搜尋" aria-label="清除搜尋" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-700 text-xs font-bold">✕</button>
       </div>
-      <button id="lobby-search-submit-btn" type="submit" class="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 disabled:opacity-60 text-stone-800 text-xs sm:text-sm font-semibold shrink-0 transition">搜尋</button>
+      <button id="lobby-search-submit-btn" type="submit" class="px-4 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-300 disabled:opacity-60 text-stone-800 text-xs sm:text-sm font-semibold shrink-0 shadow-2xs transition">搜尋</button>
       <button id="quick-enter-by-query-btn" type="button" class="hidden px-4 py-2 rounded-xl bg-stone-900 hover:bg-stone-800 text-white text-xs sm:text-sm font-bold shrink-0 transition">立即進房 →</button>
     </form>
-
-    <!-- 手機版快速進房提示鈕（輸入房號／連結時出現） -->
-    <div id="mobile-quick-enter-row" class="sm:hidden hidden mb-3 flex items-center gap-2">
-      <button id="mobile-search-submit-btn" type="button" class="flex-1 py-1.5 rounded-xl bg-white border border-stone-300 text-stone-800 text-xs font-semibold">搜尋雲端</button>
-      <button id="mobile-quick-enter-btn" type="button" class="hidden flex-1 py-1.5 rounded-xl bg-stone-900 text-white text-xs font-bold">立即進房 →</button>
-    </div>
 
     <!-- 大廳雙欄主體 -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
@@ -266,24 +269,27 @@
         </div>
       </div>
 
-      <!-- 右側：大廳線上聊天室（極簡白卡） -->
-      <aside id="lobby-chat-section" class="lg:col-span-5 lg:sticky lg:top-16 bg-white rounded-2xl border border-stone-200 shadow-2xs overflow-hidden flex flex-col">
-        <div class="px-4 py-2.5 bg-white border-b border-stone-100 flex items-center justify-between">
-          <h2 class="font-bold text-xs sm:text-sm text-stone-900">大廳聊天室</h2>
+      <!-- 右側（手機為最下方）：大廳線上聊天室（深墨標題欄與暖宣紙底色，建立明確視覺邊界） -->
+      <aside id="lobby-chat-section" class="lg:col-span-5 lg:sticky lg:top-16 bg-white rounded-2xl border border-stone-300 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-4 py-2.5 bg-[#1C1917] text-[#FAF8F4] border-b border-stone-800 flex items-center justify-between">
+          <h2 class="font-bold text-xs sm:text-sm tracking-wide flex items-center gap-1.5">
+            <svg class="w-3.5 h-3.5 text-amber-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>大廳聊天室</span>
+          </h2>
           <span id="lobby-chat-count" class="text-[11px] font-medium text-stone-400">0 / 300</span>
         </div>
 
-        <div class="px-3 py-2 bg-[#FAF8F4]/70 border-b border-stone-100 flex items-center gap-1.5 overflow-x-auto thin-scroll">
-          <button type="button" data-lobby-quick="大家好！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">大家好！</button>
-          <button type="button" data-lobby-quick="19路求對手！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">19路求對手！</button>
-          <button type="button" data-lobby-quick="13路來一局" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">13路來一局</button>
-          <button type="button" data-lobby-quick="9路快棋！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">9路快棋！</button>
-          <button type="button" data-lobby-quick="歡迎進房研究" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-stone-100 hover:bg-stone-200/80 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">歡迎進房研究</button>
+        <div class="px-3 py-2 bg-[#ECE7DC]/80 border-b border-stone-200 flex items-center gap-1.5 overflow-x-auto thin-scroll">
+          <button type="button" data-lobby-quick="大家好！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-white hover:bg-stone-100 border border-stone-200/90 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">大家好！</button>
+          <button type="button" data-lobby-quick="19路求對手！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-white hover:bg-stone-100 border border-stone-200/90 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">19路求對手！</button>
+          <button type="button" data-lobby-quick="13路來一局" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-white hover:bg-stone-100 border border-stone-200/90 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">13路來一局</button>
+          <button type="button" data-lobby-quick="9路快棋！" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-white hover:bg-stone-100 border border-stone-200/90 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">9路快棋！</button>
+          <button type="button" data-lobby-quick="歡迎進房研究" class="lobby-quick-btn px-2.5 py-1 rounded-full bg-white hover:bg-stone-100 border border-stone-200/90 text-[11px] font-medium text-stone-700 whitespace-nowrap transition">歡迎進房研究</button>
         </div>
 
-        <div id="lobby-chat-messages" class="p-3.5 h-64 sm:h-80 overflow-y-auto thin-scroll space-y-2.5 text-xs sm:text-sm bg-white"></div>
+        <div id="lobby-chat-messages" class="p-3.5 h-64 sm:h-80 overflow-y-auto thin-scroll space-y-2.5 text-xs sm:text-sm bg-[#FAF8F4]"></div>
 
-        <form id="lobby-chat-form" class="p-2.5 bg-white border-t border-stone-100 flex items-center gap-2">
+        <form id="lobby-chat-form" class="p-2.5 bg-white border-t border-stone-200 flex items-center gap-2">
           <input id="lobby-chat-input" type="text" maxlength="200" placeholder="輸入聊天訊息..." class="flex-1 px-3 py-1.5 rounded-xl bg-[#FAF8F4] focus:bg-white border border-stone-200 focus:border-amber-700 focus:outline-none text-xs sm:text-sm" />
           <button type="submit" class="px-4 py-1.5 rounded-xl bg-[#1C1917] hover:bg-stone-800 text-white text-xs font-bold shrink-0 transition">發送</button>
         </form>
@@ -298,7 +304,7 @@
       <!-- 左側主區：狀態／計時列 ＋ 棋盤 ＋ 棋盤正下方極簡操作列 -->
       <div class="lg:col-span-7 flex flex-col items-center">
         <!-- 擺盤研究室棋盤上方極簡狀態列（對弈室改由下方雙人計時列整合呈現，不重複） -->
-        <div id="classic-top-status-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1 rounded-xl bg-white border border-stone-200 flex items-center justify-between gap-2 text-xs">
+        <div id="classic-top-status-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-3 py-1 rounded-xl bg-white border border-stone-300 flex items-center justify-between gap-2 text-xs">
           <div class="flex items-center gap-2 min-w-0">
             <span id="turn-stone-indicator" class="w-3 h-3 rounded-full bg-[#1C1917] border border-stone-400 shrink-0"></span>
             <span id="turn-status-text" class="font-bold text-stone-900 truncate">主線 · 第 0 / 0 手</span>
@@ -307,7 +313,7 @@
         </div>
 
         <!-- 雙人對弈室單排整合計時列（緊湊低高度，確保桌機版完整露出棋盤下方操作按鈕） -->
-        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-2 sm:px-2.5 py-0.5 rounded-xl bg-white border border-stone-200 shadow-2xs items-center justify-between gap-1.5 text-xs">
+        <div id="match-top-hud-bar" class="hidden w-full max-w-[700px] mx-auto mb-1.5 px-2 sm:px-2.5 py-0.5 rounded-xl bg-white border border-stone-300 shadow-2xs items-center justify-between gap-1.5 text-xs">
           <!-- 黑方計時區 -->
           <div id="hud-black-pill" class="flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-transparent text-stone-800 min-w-0 transition-colors">
             <span class="w-2.5 h-2.5 rounded-full bg-[#1C1917] border border-stone-500 shrink-0"></span>
@@ -364,8 +370,8 @@
             </button>
           </div>
 
-          <!-- 狀態 3：對弈者試下與觀戰者共用之本地變化圖導覽列（變化圖選單緊貼棋盤正下方） -->
-          <div id="match-spectator-controls" class="hidden bg-white rounded-2xl border border-stone-200 p-2.5 shadow-2xs space-y-2">
+          <!-- 狀態 3：對弈者試下與觀戰者共用之本地變化圖導覽列（白底＋清晰邊線） -->
+          <div id="match-spectator-controls" class="hidden bg-white rounded-2xl border border-stone-300 p-2.5 shadow-xs space-y-2">
             <div class="flex items-center justify-between gap-2 px-0.5">
               <div class="flex items-center gap-2 min-w-0 flex-1">
                 <span id="match-spec-mode-badge" class="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 shrink-0 whitespace-nowrap">● 同步實況</span>
@@ -388,12 +394,12 @@
             </div>
 
             <!-- 本地變化圖選單橫條 -->
-            <div id="match-spec-branches-row" class="hidden flex items-center gap-1.5 pt-1.5 border-t border-stone-100">
+            <div id="match-spec-branches-row" class="hidden flex items-center gap-1.5 pt-1.5 border-t border-stone-200/80">
               <div id="match-spec-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
               <button id="match-spec-del-branch-btn" type="button" title="刪除此本地變化" class="hidden w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-rose-50 border border-stone-200 text-stone-500 hover:text-rose-600 text-xs font-bold shrink-0 flex items-center justify-center transition">✕</button>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-100">
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-200/80">
               <span id="match-spec-local-hint" class="text-[11px] text-stone-400 truncate">點擊棋盤即可在本端試下變化</span>
               <button id="match-spec-return-live-btn" type="button" class="hidden flex-1 py-1.5 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition flex items-center justify-center">回到對局實況</button>
               <button id="match-spec-add-branch-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-semibold whitespace-nowrap shrink-0 transition">＋ 新變化</button>
@@ -410,8 +416,8 @@
           </div>
         </div>
 
-        <!-- 【擺盤研究室】棋盤正下方統一控制卡片（含唯一變化圖選單，零重複） -->
-        <div id="study-primary-action-bar" class="hidden w-full max-w-[700px] mx-auto mt-2.5 bg-white rounded-2xl border border-stone-200 p-2.5 shadow-2xs space-y-2">
+        <!-- 【擺盤研究室】棋盤正下方統一控制卡片（白底＋清晰邊線） -->
+        <div id="study-primary-action-bar" class="hidden w-full max-w-[700px] mx-auto mt-2.5 bg-white rounded-2xl border border-stone-300 p-2.5 shadow-xs space-y-2">
           <!-- 主講人整合工具（3 排清爽結構） -->
           <div id="study-presenter-quick-controls" class="space-y-2">
             <!-- 第 1 排：手數步進導覽 -->
@@ -425,7 +431,7 @@
             </div>
 
             <!-- 第 2 排：變化圖選單橫條（唯一來源） -->
-            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-100">
+            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-200/80">
               <div id="study-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
               <div class="flex items-center gap-1 pl-1.5 border-l border-stone-200 shrink-0">
                 <button id="study-add-branch-btn" type="button" title="新增變化圖" class="w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-200 text-xs font-bold text-stone-900 flex items-center justify-center transition">＋</button>
@@ -437,7 +443,7 @@
             </div>
 
             <!-- 第 3 排：落子／擺子切換 ＋ 擺子子工具 ＋ 新增註釋 ＋ ⋯ 更多 -->
-            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-100 flex-wrap">
+            <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-stone-200/80 flex-wrap">
               <div class="flex items-center gap-1.5">
                 <div class="inline-flex rounded-lg bg-stone-100 p-0.5 border border-stone-200 shrink-0">
                   <button id="study-mode-play-btn" type="button" class="px-2.5 py-1 rounded-md bg-[#1C1917] text-white text-xs font-bold transition">落子</button>
@@ -483,11 +489,11 @@
             </div>
 
             <!-- 旁觀棋友變化圖切換橫條 -->
-            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-100">
+            <div class="flex items-center gap-1.5 pt-1.5 border-t border-stone-200/80">
               <div id="study-spec-branches-list" class="flex-1 flex items-center gap-1.5 overflow-x-auto thin-scroll py-0.5"></div>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-100">
+            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-200/80">
               <span id="spec-local-hint" class="text-[11px] text-stone-400 truncate">點擊棋盤可在本端自由試下</span>
               <button id="spec-return-live-btn" type="button" class="hidden flex-1 py-1.5 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition flex items-center justify-center">回到主講進度</button>
               <button id="spec-add-branch-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-semibold whitespace-nowrap shrink-0 transition">＋ 本端變化</button>
@@ -496,9 +502,9 @@
         </div>
       </div>
 
-      <!-- 右側（手機為下方）：單一統一極簡分頁卡片（對弈：對局／競猜／聊天；擺盤：聊天與註釋／研究資訊） -->
+      <!-- 右側（手機為下方）：單一統一極簡分頁卡片（白底＋清晰邊線） -->
       <div class="lg:col-span-5 w-full max-w-[700px] mx-auto">
-        <div class="bg-white rounded-2xl border border-stone-200 shadow-2xs overflow-hidden flex flex-col">
+        <div class="bg-white rounded-2xl border border-stone-300 shadow-xs overflow-hidden flex flex-col">
           <!-- 統一分頁切換列（桌機與手機一致，徹底消除整頁垂直堆疊） -->
           <div id="room-side-tabs-bar" class="p-1.5 bg-stone-100/90 border-b border-stone-200 grid grid-cols-3 gap-1 text-xs">
             <button id="mobile-tab-control" type="button" class="py-1.5 rounded-lg bg-white text-stone-900 font-bold shadow-2xs transition">對局</button>
@@ -3805,6 +3811,7 @@
           }
           appState.activeMatchSummaries = nextActive;
           rebuildMergedLobbyRooms();
+          sweepExpiredPlayingMatches();
         };
         activeMatchQuery.on('value', activeMatchHandler, errHandler);
         activeMatchesUnsubscribe = () => activeMatchQuery.off('value', activeMatchHandler);
@@ -4341,6 +4348,33 @@
         return !!(useFirebase && rtdb);
       }
 
+      // Firebase RTDB 雲端伺服器時間偏移校準（防止本機系統時間不準導致誤判超時）
+      let firebaseServerTimeOffsetMs = 0;
+      let hasServerTimeOffset = false;
+      let serverTimeOffsetUnsubscribe = null;
+
+      function getServerNow() {
+        return Date.now() + firebaseServerTimeOffsetMs;
+      }
+
+      function subscribeServerTimeOffset() {
+        if (!rtdb) return;
+        if (serverTimeOffsetUnsubscribe) {
+          serverTimeOffsetUnsubscribe();
+          serverTimeOffsetUnsubscribe = null;
+        }
+        const offsetRef = rtdb.ref('.info/serverTimeOffset');
+        const handler = (snap) => {
+          const off = Number(snap.val());
+          firebaseServerTimeOffsetMs = Number.isFinite(off) ? off : 0;
+          hasServerTimeOffset = true;
+          // 取得精準伺服器時間後，立即檢查大廳與房內是否有已超時的對弈室
+          sweepExpiredPlayingMatches();
+        };
+        offsetRef.on('value', handler);
+        serverTimeOffsetUnsubscribe = () => offsetRef.off('value', handler);
+      }
+
       function initSyncBackend() {
         if (initSyncPromise) return initSyncPromise;
         initSyncPromise = runInitSyncBackend().finally(() => {
@@ -4463,6 +4497,7 @@
           }
 
           rtdb = firebase.database();
+          subscribeServerTimeOffset();
           await withTimeout(getCloudRef('room_summaries').limitToLast(1).once('value'), 6500, 'CONNECTION_TIMEOUT');
 
           useFirebase = true;
@@ -5035,7 +5070,8 @@
           : { main: room.mainTime || 0, byoLeft: room.byoyomiSeconds || 0, periodsLeft: room.byoyomiPeriods || 0, inByo: false };
 
         const isRunning = room.status === 'playing' && room.turn === color && !!room.blackUid && !!room.whiteUid;
-        const elapsed = isRunning ? Math.max(0, (Date.now() - (room.lastTickAt || Date.now())) / 1000) : 0;
+        const nowServer = getServerNow();
+        const elapsed = isRunning ? Math.max(0, (nowServer - (room.lastTickAt || nowServer)) / 1000) : 0;
 
         if (!rawClock.inByo) {
           if (rawClock.main > elapsed) {
@@ -5458,10 +5494,10 @@
               : isBetClosedLobby
                 ? 'room-card cursor-pointer rounded-2xl overflow-hidden bg-amber-50/25 border-[1.5px] border-amber-400 hover:border-amber-500 shadow-xs hover:shadow-sm transition flex flex-col justify-between'
                 : isWaitingMatch
-                  ? 'room-card cursor-pointer rounded-2xl bg-white border border-stone-200 border-l-4 border-l-amber-600 hover:border-stone-300 shadow-2xs hover:shadow-sm p-3.5 transition flex flex-col justify-between gap-2'
+                  ? 'room-card cursor-pointer rounded-2xl bg-white border border-stone-300/90 border-l-4 border-l-amber-600 hover:border-stone-400 shadow-xs hover:shadow-md p-3.5 transition flex flex-col justify-between gap-2'
                   : hasUnreadChat
-                    ? 'room-card cursor-pointer rounded-2xl bg-white border border-rose-300 hover:border-rose-400 p-3.5 shadow-2xs transition flex flex-col justify-between gap-2'
-                    : 'room-card cursor-pointer rounded-2xl bg-white border border-stone-200 hover:border-stone-300 hover:shadow-xs p-3.5 transition flex flex-col justify-between gap-2';
+                    ? 'room-card cursor-pointer rounded-2xl bg-white border border-rose-300 hover:border-rose-400 p-3.5 shadow-xs transition flex flex-col justify-between gap-2'
+                    : 'room-card cursor-pointer rounded-2xl bg-white border border-stone-300/85 hover:border-stone-400 shadow-xs hover:shadow-sm p-3.5 transition flex flex-col justify-between gap-2';
 
           // 棋手資訊列（乾淨純字，無多餘黑底方塊）
           const playersInfo = isStudy
@@ -6050,7 +6086,7 @@
       }
 
       function sweepExpiredWaitingRooms() {
-        const now = Date.now();
+        const now = getServerNow();
         Object.values(appState.rooms || {}).forEach((r) => {
           if (isRoomWaitExpired(r, now)) {
             expireAndRemoveWaitingRoom(r);
@@ -6058,6 +6094,190 @@
         });
         if (state && isRoomWaitExpired(state, now)) {
           expireAndRemoveWaitingRoom(state);
+        }
+      }
+
+      // ==================== 進行中對弈室超時自動判定（不限棋手，旁觀者與大廳皆可透過 Transaction 原子結算） ====================
+      const settlingTimeoutRoomIds = new Set();
+      const timeoutSettlementAttemptAt = {};
+      const TIMEOUT_SETTLE_COOLDOWN_MS = 15000;
+      const NON_PLAYER_TIMEOUT_GRACE_SEC = 3;
+
+      function evaluateMatchClockTimeout(room, nowMs = getServerNow(), graceSeconds = 0) {
+        if (!room || room.mode !== 'match' || room.status !== 'playing') {
+          return { expired: false };
+        }
+        if (!room.blackUid || !room.whiteUid) {
+          return { expired: false };
+        }
+        const mainTime = Math.max(0, Number(room.mainTime) || 0);
+        const byoSec = Math.max(0, Number(room.byoyomiSeconds) || 0);
+        const byoPer = Math.max(0, Number(room.byoyomiPeriods) || 0);
+        if (mainTime === 0 && byoSec === 0) {
+          return { expired: false };
+        }
+        const lastTickAt = Number(room.lastTickAt);
+        if (!Number.isFinite(lastTickAt) || lastTickAt <= 0) {
+          return { expired: false };
+        }
+
+        const col = room.turn === 'W' ? 'W' : 'B';
+        const rawClock = room.clocks && room.clocks[col]
+          ? room.clocks[col]
+          : { main: mainTime, byoLeft: byoSec, periodsLeft: byoPer, inByo: mainTime === 0 && byoSec > 0 };
+
+        const hasByo = byoSec > 0 && byoPer > 0;
+        const periodsLeft = Math.max(0, Number(rawClock.periodsLeft) || 0);
+        const mainLeft = Math.max(0, Number(rawClock.main) || 0);
+        const totalRemainSec = rawClock.inByo
+          ? (hasByo ? periodsLeft * byoSec : 0)
+          : (mainLeft + (hasByo ? periodsLeft * byoSec : 0));
+
+        const elapsedSec = Math.max(0, (nowMs - lastTickAt) / 1000);
+        const grace = Math.max(0, Number(graceSeconds) || 0);
+        if (elapsedSec < totalRemainSec + grace) {
+          return { expired: false, remainingSec: totalRemainSec - elapsedSec };
+        }
+
+        const winnerColor = col === 'B' ? 'W' : 'B';
+        const reason = `${col === 'B' ? '黑方' : '白方'}超時負，${winnerColor === 'B' ? '黑方' : '白方'}勝`;
+        return { expired: true, loserColor: col, winnerColor, reason };
+      }
+
+      async function settleTimedOutMatchRoomAtomically(roomId, options = {}) {
+        if (!roomId || !useFirebase || !rtdb) return false;
+        const graceSeconds = Math.max(0, Number(options.graceSeconds) || 0);
+        const requireServerClock = options.requireServerClock !== false;
+        if (requireServerClock && !hasServerTimeOffset) return false;
+        if (settlingTimeoutRoomIds.has(roomId)) return false;
+
+        const nowAttempt = Date.now();
+        if (nowAttempt - (timeoutSettlementAttemptAt[roomId] || 0) < TIMEOUT_SETTLE_COOLDOWN_MS) {
+          return false;
+        }
+        timeoutSettlementAttemptAt[roomId] = nowAttempt;
+        settlingTimeoutRoomIds.add(roomId);
+
+        try {
+          const roomRef = getCloudRef(`rooms/${roomId}`);
+          let settledRoomObj = null;
+          let settledReason = '';
+
+          const txRes = await withTimeout(
+            roomRef.transaction((raw) => {
+              if (raw === null) return null;
+              const data = normalizeRoomFromRemote(raw);
+              const checkNow = getServerNow();
+              const verdict = evaluateMatchClockTimeout(data, checkNow, graceSeconds);
+              if (!verdict.expired) {
+                settledRoomObj = null;
+                return;
+              }
+
+              const loser = verdict.loserColor;
+              const nextClocks = data.clocks && typeof data.clocks === 'object'
+                ? { B: { ...(data.clocks.B || {}) }, W: { ...(data.clocks.W || {}) } }
+                : {
+                    B: { main: data.mainTime || 0, byoLeft: data.byoyomiSeconds || 0, periodsLeft: data.byoyomiPeriods || 0, inByo: (data.mainTime || 0) === 0 && (data.byoyomiSeconds || 0) > 0 },
+                    W: { main: data.mainTime || 0, byoLeft: data.byoyomiSeconds || 0, periodsLeft: data.byoyomiPeriods || 0, inByo: (data.mainTime || 0) === 0 && (data.byoyomiSeconds || 0) > 0 }
+                  };
+              nextClocks[loser] = {
+                ...(nextClocks[loser] || {}),
+                main: 0,
+                byoLeft: 0,
+                periodsLeft: 0,
+                inByo: !!(data.byoyomiSeconds && data.byoyomiPeriods)
+              };
+
+              data.clocks = nextClocks;
+              data.status = 'finished';
+              data.pendingRequest = null;
+              data.result = {
+                winner: verdict.winnerColor,
+                reason: verdict.reason
+              };
+              data.updatedAt = checkNow;
+              data.lastActivityAt = checkNow;
+
+              settledRoomObj = data;
+              settledReason = verdict.reason;
+              return sanitizeForRtdb(serializeRoomForFirestore(data));
+            }),
+            8000,
+            'WRITE_TIMEOUT'
+          );
+
+          if (!txRes || !txRes.committed || !settledRoomObj) {
+            return false;
+          }
+
+          const summary = buildRoomSummary(settledRoomObj);
+          await cloudSetDoc('room_summaries', roomId, summary).catch(() => {});
+
+          const sysMsg = {
+            id: generateId('sys'),
+            roomId,
+            uid: 'system',
+            name: '系統',
+            text: `終局結果：${settledReason}`,
+            createdAt: getServerNow()
+          };
+          await cloudSetDoc(`room_messages/${roomId}`, sysMsg.id, sysMsg).catch(() => {});
+
+          // 同步更新本機快取（讓大廳或目前房內畫面立刻顯示勝負）
+          if (appState.rooms && appState.rooms[roomId]) {
+            appState.rooms[roomId] = summary;
+          }
+          if (appState.recentRoomSummaries) {
+            appState.recentRoomSummaries[roomId] = summary;
+          }
+          if (appState.activeMatchSummaries && appState.activeMatchSummaries[roomId]) {
+            delete appState.activeMatchSummaries[roomId];
+          }
+          if (appState.myMatchRoomSummaries && appState.myMatchRoomSummaries[roomId]) {
+            appState.myMatchRoomSummaries[roomId] = summary;
+          }
+
+          if (state && state.id === roomId) {
+            appState.spectatorLocalMatch = null;
+            applyIncomingRoomSnapshot(settledRoomObj);
+          } else {
+            rebuildMergedLobbyRooms();
+          }
+          return true;
+        } catch (err) {
+          console.warn('超時自動判定失敗（稍後自動重試）:', roomId, err);
+          return false;
+        } finally {
+          settlingTimeoutRoomIds.delete(roomId);
+        }
+      }
+
+      function sweepExpiredPlayingMatches() {
+        if (!useFirebase || !rtdb || !hasServerTimeOffset) return;
+        const nowMs = getServerNow();
+        const candidates = new Map();
+        Object.values(appState.rooms || {}).forEach((r) => {
+          if (r && r.id) candidates.set(r.id, r);
+        });
+        Object.values(appState.myMatchRoomSummaries || {}).forEach((r) => {
+          if (r && r.id && !candidates.has(r.id)) candidates.set(r.id, r);
+        });
+        if (state && state.id) {
+          candidates.set(state.id, state);
+        }
+
+        let triggered = 0;
+        for (const [rid, room] of candidates.entries()) {
+          if (triggered >= 3) break;
+          const verdict = evaluateMatchClockTimeout(room, nowMs, NON_PLAYER_TIMEOUT_GRACE_SEC);
+          if (verdict.expired) {
+            triggered++;
+            settleTimedOutMatchRoomAtomically(rid, {
+              graceSeconds: NON_PLAYER_TIMEOUT_GRACE_SEC,
+              requireServerClock: true
+            });
+          }
         }
       }
 
@@ -6723,7 +6943,7 @@
               if (isMyBlack) { data.blackUid = null; data.blackVaultCode = null; data.blackName = ''; }
               data.whiteUid = uid; data.whiteVaultCode = vault; data.whiteName = name;
             }
-            const now = Date.now();
+            const now = getServerNow();
             if (data.blackUid && data.whiteUid && data.status === 'waiting') {
               data.status = 'playing';
               data.waitDeadlineAt = 0;
@@ -7131,7 +7351,7 @@
           B: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo: state.mainTime === 0 && state.byoyomiSeconds > 0 },
           W: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo: state.mainTime === 0 && state.byoyomiSeconds > 0 }
         };
-        state.lastTickAt = now;
+        state.lastTickAt = getServerNow();
         appState.pendingMove = null;
         appState.spectatorLocalMatch = null;
         appState.lastFinishedBannerId = '';
@@ -7178,7 +7398,8 @@
           return { ...c, expired: false };
         }
 
-        const elapsed = Math.max(0, (Date.now() - (state.lastTickAt || Date.now())) / 1000);
+        const nowServer = getServerNow();
+        const elapsed = Math.max(0, (nowServer - (state.lastTickAt || nowServer)) / 1000);
         if (!c.inByo) {
           if (c.main > elapsed) {
             c.main -= elapsed;
@@ -7217,7 +7438,7 @@
 
       function commitClockAfterMove(color) {
         if (!state || (state.mainTime === 0 && state.byoyomiSeconds === 0)) {
-          if (state) state.lastTickAt = Date.now();
+          if (state) state.lastTickAt = getServerNow();
           return;
         }
         const live = getLiveClockState(color);
@@ -7227,7 +7448,7 @@
           periodsLeft: live.periodsLeft,
           inByo: live.inByo
         };
-        state.lastTickAt = Date.now();
+        state.lastTickAt = getServerNow();
       }
 
       setInterval(() => {
@@ -7235,9 +7456,14 @@
         updateClockDisplayOnly();
       }, 250);
 
+      let playingTimeoutSweepTick = 0;
       setInterval(() => {
         sweepExpiredWaitingRooms();
         updateWaitCountdownsUI();
+        playingTimeoutSweepTick++;
+        if (playingTimeoutSweepTick % 3 === 0) {
+          sweepExpiredPlayingMatches();
+        }
       }, 1000);
 
       function updateClockDisplayOnly() {
@@ -7297,19 +7523,30 @@
               }
             }
 
-            if (live.expired && state.status === 'playing' && myRole !== 'S') {
-              const winner = col === 'B' ? 'W' : 'B';
-              appState.spectatorLocalMatch = null;
-              state.status = 'finished';
-              state.result = {
-                winner,
-                reason: `${isBlack ? '黑方' : '白方'}超時負，${winner === 'B' ? '黑方' : '白方'}勝`
-              };
-              settleFinishedMatchVaultStats();
-              postSystemRoomNotice(`終局結果：${state.result.reason}`);
-              persistCurrentRoomAndSync(true);
-              updateAllRoomUI();
-              return;
+            if (live.expired && state.status === 'playing') {
+              if (useFirebase && rtdb) {
+                const graceSec = myRole === 'S' ? NON_PLAYER_TIMEOUT_GRACE_SEC : 0;
+                const verdict = evaluateMatchClockTimeout(state, getServerNow(), graceSec);
+                if (verdict.expired) {
+                  settleTimedOutMatchRoomAtomically(state.id, {
+                    graceSeconds: graceSec,
+                    requireServerClock: myRole === 'S'
+                  });
+                }
+              } else if (myRole !== 'S') {
+                const winner = col === 'B' ? 'W' : 'B';
+                appState.spectatorLocalMatch = null;
+                state.status = 'finished';
+                state.result = {
+                  winner,
+                  reason: `${isBlack ? '黑方' : '白方'}超時負，${winner === 'B' ? '黑方' : '白方'}勝`
+                };
+                settleFinishedMatchVaultStats();
+                postSystemRoomNotice(`終局結果：${state.result.reason}`);
+                persistCurrentRoomAndSync(true);
+                updateAllRoomUI();
+                return;
+              }
             }
           }
 
@@ -11027,6 +11264,7 @@
         const searchInp = document.getElementById('lobby-search-input');
         const searchInpMobile = document.getElementById('lobby-search-input-mobile-proxy');
         const clearSearchBtn = document.getElementById('clear-search-btn');
+        const clearSearchBtnMobile = document.getElementById('clear-search-btn-mobile');
         const quickEnterBtn = document.getElementById('quick-enter-by-query-btn');
         const mobileQuickRow = document.getElementById('mobile-quick-enter-row');
         const mobileSearchBtn = document.getElementById('mobile-search-submit-btn');
@@ -11040,6 +11278,7 @@
           if (searchCloudDebounceTimer) clearTimeout(searchCloudDebounceTimer);
           updateLobbySearchSubmitButtonUI();
           clearSearchBtn?.classList.add('hidden');
+          clearSearchBtnMobile?.classList.add('hidden');
           quickEnterBtn?.classList.add('hidden');
           mobileQuickRow?.classList.add('hidden');
           mobileQuickEnterBtn?.classList.add('hidden');
@@ -11055,6 +11294,7 @@
             return;
           }
           clearSearchBtn?.classList.remove('hidden');
+          clearSearchBtnMobile?.classList.remove('hidden');
           const extracted = extractRoomKeyFromInput(rawVal);
           const looksLikeRoomTarget = /^https?:\/\//i.test(rawVal) || /^#?\d{6}$/.test(rawVal) || /^room_/.test(extracted);
           quickEnterBtn?.classList.toggle('hidden', !looksLikeRoomTarget);
@@ -11073,6 +11313,7 @@
           if (searchInpMobile && sourceEl !== searchInpMobile) searchInpMobile.value = rawVal;
           const hasVal = !!rawVal.trim();
           clearSearchBtn?.classList.toggle('hidden', !hasVal);
+          clearSearchBtnMobile?.classList.toggle('hidden', !hasVal);
           mobileQuickRow?.classList.toggle('hidden', !hasVal);
           const extracted = extractRoomKeyFromInput(rawVal);
           const looksLikeRoomTarget = /^https?:\/\//i.test(rawVal.trim()) || /^#?\d{6}$/.test(rawVal.trim()) || /^room_/.test(extracted);
@@ -11107,11 +11348,13 @@
         };
         quickEnterBtn?.addEventListener('click', runQuickEnter);
         mobileQuickEnterBtn?.addEventListener('click', runQuickEnter);
-        clearSearchBtn?.addEventListener('click', () => {
+        const handleClearSearchClick = () => {
           if (searchInp) searchInp.value = '';
           if (searchInpMobile) searchInpMobile.value = '';
           clearLobbySearchState();
-        });
+        };
+        clearSearchBtn?.addEventListener('click', handleClearSearchClick);
+        clearSearchBtnMobile?.addEventListener('click', handleClearSearchClick);
 
         document.getElementById('lobby-rooms-grid')?.addEventListener('click', async (e) => {
           const delBtn = e.target.closest('[data-delete-room-lobby]');
@@ -11482,7 +11725,7 @@
           B: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo },
           W: { main: state.mainTime, byoLeft: state.byoyomiSeconds, periodsLeft: state.byoyomiPeriods, inByo }
         };
-        state.lastTickAt = Date.now();
+        state.lastTickAt = getServerNow();
         persistCurrentRoomAndSync(true);
         updateClockDisplayOnly();
         updateMatchBettingPanelUI();
