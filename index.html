@@ -2798,19 +2798,20 @@
         } catch (e) {}
       }
 
-      // ==================== 2.5 系統文字轉語音播報（對局開始、讀秒 5-1、對弈室語音罐頭句） ====================
-      // 罐頭語音規格（格式：顯示文字|語音文字）
+      // ==================== 2.5 系統語音播報（優先播放預製曉臻 MP3，相容 LINE 內建瀏覽器，備援系統 TTS） ====================
+      // 罐頭語音規格（格式：顯示文字|語音文字|MP3檔名）
+      const VOICE_MP3_BASE_PATH = './audio/zh/';
       const MATCH_VOICE_QUICK_PHRASE_SPECS = [
-        '你好！|你好',
-        '請多指教！|請多指教',
-        '輪到你了！|換你囉',
-        '等我...！|馬上回來',
-        '讓我再想想…|讓我思考一下',
-        '好棋！|下得真好',
-        '這步好厲害！|這一步好厲害',
-        '手滑了！|哎呀，下錯了',
-        '謝謝！|感謝你',
-        '再來一局？|再來一盤吧'
+        '你好！|你好|chat_hello.mp3',
+        '請多指教！|請多指教|chat_guide.mp3',
+        '輪到你了！|換你囉|chat_your_turn.mp3',
+        '等我...！|馬上回來|chat_brb.mp3',
+        '讓我再想想…|讓我思考一下|chat_thinking.mp3',
+        '好棋！|下得真好|chat_good_move.mp3',
+        '這步好厲害！|這一步好厲害|chat_brilliant.mp3',
+        '手滑了！|哎呀，下錯了|chat_misclick.mp3',
+        '謝謝！|感謝你|chat_thanks.mp3',
+        '再來一局？|再來一盤吧|chat_rematch.mp3'
       ];
       const STUDY_QUICK_PHRASES = [
         '請多指教！',
@@ -2822,17 +2823,44 @@
         const parts = String(spec).split('|');
         const text = (parts[0] || '').trim();
         const voiceText = (parts[1] || parts[0] || '').trim();
-        return { text, voiceText };
+        const audioFile = (parts[2] || '').trim();
+        return { text, voiceText, audioFile };
       }).filter((item) => item.text);
       const MATCH_VOICE_PHRASE_MAP = Object.fromEntries(
         MATCH_VOICE_QUICK_PHRASES.map((item) => [item.text, item.voiceText])
       );
       const COUNTDOWN_VOICE_WORDS = { 5: '五', 4: '四', 3: '三', 2: '二', 1: '一' };
+      const VOICE_TEXT_TO_MP3_FILE = {
+        '對局開始': 'match_start.mp3',
+        '五': 'count_5.mp3',
+        '四': 'count_4.mp3',
+        '三': 'count_3.mp3',
+        '二': 'count_2.mp3',
+        '一': 'count_1.mp3',
+        ...Object.fromEntries(
+          MATCH_VOICE_QUICK_PHRASES.filter((item) => item.audioFile).map((item) => [item.voiceText, item.audioFile])
+        )
+      };
+      const CORE_PRELOAD_VOICE_FILES = [
+        'match_start.mp3',
+        'count_5.mp3',
+        'count_4.mp3',
+        'count_3.mp3',
+        'count_2.mp3',
+        'count_1.mp3'
+      ];
       const VOICE_PREF_STORAGE_KEY = 'weiqi_voice_sound_enabled_v1';
 
       let cachedPreferredZhTwVoice = null;
       let lastVoiceSpokenAt = 0;
       let lastVoiceSpokenText = '';
+      let activeVoiceSourceNode = null;
+      let activeVoiceHtmlAudio = null;
+      let voicePlaybackSeq = 0;
+      let coreVoicePreloaded = false;
+      const voiceDecodedBufferCache = new Map();
+      const voiceBufferPendingMap = new Map();
+      const voiceHtmlAudioCache = new Map();
 
       function loadSavedVoiceSoundPref() {
         try {
@@ -2857,12 +2885,10 @@
         const isZh = (v) => /^zh/i.test(v.lang || '');
         const zhTwList = voices.filter(isZhTw);
 
-        // 1. 優先挑選台灣自然神經網路語音（Edge Online / Siri / Google 台灣國語）
         const bestTw = zhTwList.find((v) => /hsiaochen|yunjhe|hsiaoyu|online|natural|meijia|google/i.test(v.name || ''));
         if (bestTw) return bestTw;
         if (zhTwList.length) return zhTwList[0];
 
-        // 2. 次選其他繁中／中文語音
         const zhList = voices.filter(isZh);
         if (zhList.length) return zhList[0];
         return null;
@@ -2877,7 +2903,24 @@
         } catch (e) {}
       }
 
+      function stopActiveMp3Voice() {
+        if (activeVoiceSourceNode) {
+          try { activeVoiceSourceNode.stop(); } catch (e) {}
+          try { activeVoiceSourceNode.disconnect(); } catch (e) {}
+          activeVoiceSourceNode = null;
+        }
+        if (activeVoiceHtmlAudio) {
+          try {
+            activeVoiceHtmlAudio.pause();
+            activeVoiceHtmlAudio.currentTime = 0;
+          } catch (e) {}
+          activeVoiceHtmlAudio = null;
+        }
+      }
+
       function cancelAllVoiceSpeech() {
+        voicePlaybackSeq++;
+        stopActiveMp3Voice();
         try {
           if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
             window.speechSynthesis.cancel();
@@ -2885,22 +2928,62 @@
         } catch (e) {}
       }
 
-      function speakVoiceText(rawText, options = {}) {
-        if (!appState.clockTickSound) return false;
-        const text = String(rawText || '').trim();
-        if (!text) return false;
+      async function fetchAndDecodeVoiceBuffer(audioFile) {
+        if (!audioFile || typeof fetch !== 'function') return null;
+        if (voiceDecodedBufferCache.has(audioFile)) {
+          return voiceDecodedBufferCache.get(audioFile);
+        }
+        if (voiceBufferPendingMap.has(audioFile)) {
+          return voiceBufferPendingMap.get(audioFile);
+        }
+        const url = `${VOICE_MP3_BASE_PATH}${audioFile}`;
+        const task = (async () => {
+          try {
+            ensureAudioContext();
+            if (!audioCtx) return null;
+            const res = await fetch(url, { cache: 'force-cache' });
+            if (!res || !res.ok) return null;
+            const arrBuf = await res.arrayBuffer();
+            const decoded = await audioCtx.decodeAudioData(arrBuf.slice(0));
+            voiceDecodedBufferCache.set(audioFile, decoded);
+            return decoded;
+          } catch (e) {
+            return null;
+          } finally {
+            voiceBufferPendingMap.delete(audioFile);
+          }
+        })();
+        voiceBufferPendingMap.set(audioFile, task);
+        return task;
+      }
+
+      function preloadCoreVoiceAudioFiles() {
+        if (coreVoicePreloaded || !appState.clockTickSound) return;
+        coreVoicePreloaded = true;
+        if (typeof window !== 'undefined' && window.location && window.location.protocol === 'file:') {
+          return;
+        }
+        CORE_PRELOAD_VOICE_FILES.forEach((fn) => {
+          fetchAndDecodeVoiceBuffer(fn).catch(() => {});
+        });
+      }
+
+      // 首次使用者互動時自動喚醒 Web Audio（讓 LINE 內建瀏覽器與 iOS Safari 後續非同步語音也能穩定發聲）
+      if (typeof window !== 'undefined') {
+        const unlockAudioOnFirstGesture = () => {
+          try {
+            ensureAudioContext();
+            preloadCoreVoiceAudioFiles();
+          } catch (e) {}
+        };
+        window.addEventListener('pointerdown', unlockAudioOnFirstGesture, { passive: true, once: true });
+        window.addEventListener('touchstart', unlockAudioOnFirstGesture, { passive: true, once: true });
+      }
+
+      function speakWithBrowserTtsFallback(text, options = {}) {
         if (typeof window === 'undefined' || !('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
           return false;
         }
-
-        const now = Date.now();
-        const minGapMs = Number(options.minGapMs) || 0;
-        if (minGapMs > 0 && text === lastVoiceSpokenText && now - lastVoiceSpokenAt < minGapMs) {
-          return false;
-        }
-        lastVoiceSpokenAt = now;
-        lastVoiceSpokenText = text;
-
         try {
           const synth = window.speechSynthesis;
           if (options.interrupt !== false) {
@@ -2923,10 +3006,111 @@
         }
       }
 
+      function playVoiceMp3Clip(audioFile, fallbackText, options = {}) {
+        const seq = ++voicePlaybackSeq;
+        const interrupt = options.interrupt !== false;
+        const volume = Number.isFinite(Number(options.volume)) ? Math.max(0, Math.min(1, Number(options.volume))) : 1.0;
+        const isFileProtocol = typeof window !== 'undefined' && window.location && window.location.protocol === 'file:';
+
+        const playViaHtmlAudio = () => {
+          if (seq !== voicePlaybackSeq) return;
+          if (typeof Audio === 'undefined') {
+            speakWithBrowserTtsFallback(fallbackText, options);
+            return;
+          }
+          try {
+            if (interrupt) stopActiveMp3Voice();
+            const url = `${VOICE_MP3_BASE_PATH}${audioFile}`;
+            let audioEl = voiceHtmlAudioCache.get(audioFile);
+            if (!audioEl) {
+              audioEl = new Audio(url);
+              audioEl.preload = 'auto';
+              voiceHtmlAudioCache.set(audioFile, audioEl);
+            }
+            audioEl.currentTime = 0;
+            audioEl.volume = volume;
+            activeVoiceHtmlAudio = audioEl;
+            const playPromise = audioEl.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+              playPromise.catch((err) => {
+                if (seq !== voicePlaybackSeq) return;
+                // 僅在音檔無法載入時才退回系統 TTS，若為尚未手勢解鎖則靜默忽略
+                const errName = err && err.name ? String(err.name) : '';
+                if (errName !== 'NotAllowedError' && errName !== 'AbortError') {
+                  speakWithBrowserTtsFallback(fallbackText, options);
+                }
+              });
+            }
+          } catch (e) {
+            speakWithBrowserTtsFallback(fallbackText, options);
+          }
+        };
+
+        // 線上環境優先走 Web Audio API（於 LINE 內建瀏覽器與 iOS WKWebView 表現最穩定、零延遲）
+        if (!isFileProtocol && typeof fetch === 'function') {
+          const playBufferNow = (decoded) => {
+            if (seq !== voicePlaybackSeq || !audioCtx || !decoded) return false;
+            try {
+              if (audioCtx.state === 'suspended') { audioCtx.resume().catch(() => {}); }
+              if (interrupt) stopActiveMp3Voice();
+              const srcNode = audioCtx.createBufferSource();
+              srcNode.buffer = decoded;
+              const gainNode = audioCtx.createGain();
+              gainNode.gain.setValueAtTime(volume, audioCtx.currentTime);
+              srcNode.connect(gainNode);
+              gainNode.connect(audioCtx.destination);
+              activeVoiceSourceNode = srcNode;
+              srcNode.onended = () => {
+                if (activeVoiceSourceNode === srcNode) activeVoiceSourceNode = null;
+              };
+              srcNode.start(0);
+              return true;
+            } catch (e) {
+              return false;
+            }
+          };
+
+          const cached = voiceDecodedBufferCache.get(audioFile);
+          if (cached && playBufferNow(cached)) {
+            return true;
+          }
+          fetchAndDecodeVoiceBuffer(audioFile).then((decoded) => {
+            if (seq !== voicePlaybackSeq) return;
+            if (!decoded || !playBufferNow(decoded)) {
+              playViaHtmlAudio();
+            }
+          });
+          return true;
+        }
+
+        playViaHtmlAudio();
+        return true;
+      }
+
+      function speakVoiceText(rawText, options = {}) {
+        if (!appState.clockTickSound) return false;
+        const text = String(rawText || '').trim();
+        if (!text) return false;
+
+        const now = Date.now();
+        const minGapMs = Number(options.minGapMs) || 0;
+        if (minGapMs > 0 && text === lastVoiceSpokenText && now - lastVoiceSpokenAt < minGapMs) {
+          return false;
+        }
+        lastVoiceSpokenAt = now;
+        lastVoiceSpokenText = text;
+
+        const audioFile = options.audioFile || VOICE_TEXT_TO_MP3_FILE[text] || '';
+        if (audioFile) {
+          return playVoiceMp3Clip(audioFile, text, options);
+        }
+        return speakWithBrowserTtsFallback(text, options);
+      }
+
       function speakCountdownVoice(sec) {
         const word = COUNTDOWN_VOICE_WORDS[sec];
         if (!word) return;
-        speakVoiceText(word, { rate: 1.18, pitch: sec === 1 ? 1.08 : 1.0, interrupt: true });
+        speakVoiceText(word, { audioFile: `count_${sec}.mp3`, rate: 1.18, pitch: sec === 1 ? 1.08 : 1.0, interrupt: true });
       }
 
       function announceMatchStartVoice(room) {
@@ -2935,7 +3119,7 @@
         const key = `${room.id}_r${round}`;
         if (appState.lastAnnouncedMatchStartKey === key) return;
         appState.lastAnnouncedMatchStartKey = key;
-        speakVoiceText('對局開始', { rate: 1.02, interrupt: true });
+        speakVoiceText('對局開始', { audioFile: 'match_start.mp3', rate: 1.02, interrupt: true });
       }
 
       function resolveRoomChatVoiceText(msg) {
@@ -5092,6 +5276,7 @@
         const baseUrl = getDetectableBaseUrl();
         if (!baseUrl) return '';
         baseUrl.searchParams.set('room', roomKey);
+        baseUrl.searchParams.set('openExternalBrowser', '1');
         baseUrl.hash = `room=${encodeURIComponent(roomKey)}`;
         return baseUrl.toString();
       }
