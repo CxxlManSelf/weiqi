@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>棋弈點 — 1 分鐘快速上手指南</title>
+  <meta name="description" content="免下載、免註冊，點開網頁就能與好友線上圍棋對弈、擺盤覆盤、累積棋弈點數與觀棋競猜。一分鐘快速看懂怎麼玩！" />
+  <style>
+    /* ==================== 棋弈點 暖宣紙 3 色設計系統 ==================== */
+    :root {
+      --bg-paper: #f1ede5;
+      --bg-soft: #faf8f4;
+      --bg-muted: #e9e3d7;
+      --card: #ffffff;
+      --ink: #1c1917;
+      --ink-sub: #57534e;
+      --ink-mute: #78716c;
+      --line: #e2dbd0;
+      --line-strong: #d1c7b7;
+      --gold: #b45309;
+      --gold-dark: #92400e;
+      --gold-light: #fef3c7;
+      --gold-bright: #f59e0b;
+      --wood: #d9a45b;
+      --wood-deep: #b8823c;
+      --wood-border: #8c5822;
+      --emerald: #10b981;
+      --emerald-bg: #ecfdf5;
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --shadow-sm: 0 2px 8px rgba(28, 25, 23, 0.05);
+      --shadow-md: 0 10px 28px -6px rgba(68, 42, 14, 0.14), 0 4px 10px -4px rgba(28, 25, 23, 0.06);
+      --shadow-board: 0 14px 32px -6px rgba(68, 42, 14, 0.32), 0 4px 10px -2px rgba(68, 42, 14, 0.18);
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      background-color: var(--bg-paper);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+
+    .container {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 18px;
+    }
+
+    /* ==================== 頂部導覽列 ==================== */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(28, 25, 23, 0.96);
+      backdrop-filter: blur(8px);
+      color: #f5f5f4;
+      border-bottom: 1px solid #292524;
+    }
+
+    .topbar-inner {
+      max-width: 1040px;
+      margin: 0 auto;
+      padding: 0 18px;
+      height: 54px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: 0.03em;
+      color: #faf8f4;
+    }
+
+    .brand-stones {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .brand-stones .s-black {
+      position: absolute;
+      left: 0;
+      top: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #0c0a09;
+      border: 1px solid #78716c;
+    }
+
+    .brand-stones .s-white {
+      position: absolute;
+      right: 0;
+      bottom: 2px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #faf8f4;
+      border: 1px solid #a8a29e;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+    }
+
+    .brand-tag {
+      font-size: 11px;
+      font-weight: 600;
+      color: #d6d3d1;
+      background: rgba(255, 255, 255, 0.1);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .topbar-nav {
+      display: none;
+      align-items: center;
+      gap: 20px;
+      font-size: 13px;
+      color: #d6d3d1;
+    }
+
+    .topbar-nav a:hover {
+      color: #ffffff;
+    }
+
+    .btn-play-sm {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 14px;
+      border-radius: 999px;
+      background: var(--gold);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      transition: background 0.15s ease, transform 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn-play-sm:hover {
+      background: var(--gold-dark);
+      transform: translateY(-1px);
+    }
+
+    @media (min-width: 768px) {
+      .topbar-nav {
+        display: flex;
+      }
+    }
+
+    /* ==================== 主視覺 Hero + 互動試下棋盤 ==================== */
+    .hero {
+      padding: 36px 0 42px;
+    }
+
+    .hero-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 28px;
+      align-items: center;
+    }
+
+    @media (min-width: 860px) {
+      .hero {
+        padding: 52px 0 56px;
+      }
+      .hero-grid {
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 44px;
+      }
+    }
+
+    .hero-badges {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--ink-sub);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .pill .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--emerald);
+    }
+
+    .hero h1 {
+      margin: 0 0 12px;
+      font-size: clamp(30px, 5vw, 44px);
+      font-weight: 900;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .hero h1 .accent {
+      color: var(--gold);
+    }
+
+    .hero-lead {
+      margin: 0 0 24px;
+      font-size: 16px;
+      color: var(--ink-sub);
+      max-width: 480px;
+    }
+
+    .hero-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 13px 24px;
+      border-radius: 14px;
+      background: var(--gold);
+      color: #ffffff;
+      font-size: 15px;
+      font-weight: 800;
+      border: none;
+      box-shadow: 0 8px 18px -6px rgba(180, 83, 9, 0.45);
+      transition: background 0.15s ease, transform 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      background: var(--gold-dark);
+      transform: translateY(-1px);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 13px 20px;
+      border-radius: 14px;
+      background: var(--card);
+      color: var(--ink);
+      font-size: 15px;
+      font-weight: 700;
+      border: 1px solid var(--line-strong);
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-secondary:hover {
+      background: var(--bg-soft);
+      border-color: var(--ink-mute);
+    }
+
+    .hero-note {
+      font-size: 12.5px;
+      color: var(--ink-mute);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* 互動試下迷你棋盤卡片 */
+    .demo-board-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: var(--shadow-md);
+      max-width: 420px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .demo-hud {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      border-radius: 10px;
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .demo-hud-player {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .mini-stone {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+      flex-shrink: 0;
+    }
+
+    .mini-stone.black {
+      background: #1c1917;
+      border: 1px solid #57534e;
+    }
+
+    .mini-stone.white {
+      background: #ffffff;
+      border: 1px solid #a8a29e;
+    }
+
+    .demo-hud-status {
+      color: var(--gold);
+      font-size: 11.5px;
+      white-space: nowrap;
+    }
+
+    .board-wrap {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: var(--shadow-board);
+      background: var(--wood);
+      user-select: none;
+    }
+
+    #demo-go-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: pointer;
+    }
+
+    .board-toast {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(28, 25, 23, 0.92);
+      color: #ffffff;
+      padding: 6px 13px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.25);
+    }
+
+    .board-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .demo-controls {
+      margin-top: 12px;
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .demo-btn {
+      flex: 1;
+      padding: 9px 12px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      border: 1px solid var(--line-strong);
+      background: var(--bg-soft);
+      color: var(--ink);
+      transition: all 0.15s ease;
+    }
+
+    .demo-btn:hover {
+      background: var(--bg-muted);
+    }
+
+    .demo-btn.confirm {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(180, 83, 9, 0.35);
+    }
+
+    .demo-btn.confirm:hover {
+      background: var(--gold-dark);
+    }
+
+    .demo-btn.reset-sm {
+      flex: 0 0 auto;
+      padding: 9px 12px;
+      color: var(--ink-mute);
+      font-size: 12px;
+    }
+
+    .demo-hint {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 12px;
+      color: var(--ink-mute);
+    }
+
+    /* ==================== 通用區塊標題 ==================== */
+    .section {
+      padding: 40px 0;
+    }
+
+    .section-head {
+      text-align: center;
+      margin-bottom: 26px;
+    }
+
+    .section-eyebrow {
+      display: inline-block;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      background: var(--gold-light);
+      padding: 3px 11px;
+      border-radius: 999px;
+      margin-bottom: 8px;
+    }
+
+    .section-head h2 {
+      margin: 0 0 6px;
+      font-size: clamp(22px, 3.6vw, 28px);
+      font-weight: 900;
+      color: var(--ink);
+    }
+
+    .section-head p {
+      margin: 0;
+      font-size: 14.5px;
+      color: var(--ink-sub);
+    }
+
+    /* ==================== 3 步驟快速上手 ==================== */
+    .steps-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 16px;
+    }
+
+    @media (min-width: 720px) {
+      .steps-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .step-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 22px 20px;
+      box-shadow: var(--shadow-sm);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .step-num {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--ink);
+      color: #faf8f4;
+      font-size: 15px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .step-card h3 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .step-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink-sub);
+    }
+
+    .step-visual {
+      margin-top: auto;
+      padding: 11px 12px;
+      border-radius: 12px;
+      background: var(--bg-soft);
+      border: 1px dashed var(--line-strong);
+      font-size: 12px;
+      color: var(--ink-sub);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .mock-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 11.5px;
+      font-weight: 700;
+    }
+
+    .mock-chip.gold {
+      background: var(--gold);
+    }
+
+    .mock-chip.outline {
+      background: #ffffff;
+      color: var(--ink);
+      border: 1px solid var(--line-strong);
+    }
+
+    /* ==================== 4 大玩法互動切換區 ==================== */
+    .tabs-bar {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      background: var(--bg-muted);
+      padding: 6px;
+      border-radius: 16px;
+      border: 1px solid var(--line);
+      max-width: 740px;
+      margin: 0 auto 20px;
+    }
+
+    @media (min-width: 640px) {
+      .tabs-bar {
+        grid-template-columns: repeat(4, 1fr);
+      }
+    }
+
+    .tab-btn {
+      border: none;
+      background: transparent;
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--ink-sub);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+    }
+
+    .tab-btn:hover {
+      color: var(--ink);
+    }
+
+    .tab-btn.active {
+      background: var(--card);
+      color: var(--ink);
+      box-shadow: 0 2px 8px rgba(28, 25, 23, 0.1);
+    }
+
+    .feature-stage {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-md);
+    }
+
+    .feature-panel {
+      display: none;
+      grid-template-columns: 1fr;
+      gap: 24px;
+      align-items: center;
+    }
+
+    .feature-panel.active {
+      display: grid;
+      animation: fadeUp 0.22s ease;
+    }
+
+    @media (min-width: 780px) {
+      .feature-panel.active {
+        grid-template-columns: 1.05fr 0.95fr;
+        gap: 32px;
+      }
+    }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .feature-copy h3 {
+      margin: 0 0 8px;
+      font-size: 21px;
+      font-weight: 900;
+    }
+
+    .feature-copy .sub {
+      margin: 0 0 16px;
+      font-size: 14px;
+      color: var(--ink-sub);
+    }
+
+    .check-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .check-list li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--ink);
+    }
+
+    .check-icon {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--gold-light);
+      color: var(--gold-dark);
+      font-size: 12px;
+      font-weight: 900;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    /* 右側互動小玩具容器 */
+    .playground-box {
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 18px;
+    }
+
+    .playground-label {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--ink-mute);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    /* 語音試聽鈕 */
+    .voice-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+
+    .voice-btn {
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--line-strong);
+      background: var(--card);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.15s ease;
+    }
+
+    .voice-btn:hover {
+      border-color: var(--gold);
+      color: var(--gold-dark);
+      transform: translateY(-1px);
+    }
+
+    .voice-btn.playing {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+    }
+
+    .mini-bar-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-top: 12px;
+    }
+
+    .mini-action-pill {
+      text-align: center;
+      padding: 7px 6px;
+      border-radius: 10px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-sub);
+    }
+
+    /* 擺盤分支互動預覽 */
+    .branch-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 12px;
+    }
+
+    .branch-pill {
+      padding: 6px 11px;
+      border-radius: 999px;
+      border: 1px solid var(--line-strong);
+      background: var(--card);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--ink-sub);
+      transition: all 0.15s ease;
+    }
+
+    .branch-pill.active {
+      background: var(--ink);
+      border-color: var(--ink);
+      color: #ffffff;
+    }
+
+    .note-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      cursor: pointer;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .note-card:last-child {
+      margin-bottom: 0;
+    }
+
+    .note-card:hover {
+      border-color: var(--gold);
+      transform: translateX(2px);
+    }
+
+    .note-card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--gold-dark);
+      margin-bottom: 3px;
+    }
+
+    .note-card-body {
+      font-size: 13px;
+      color: var(--ink);
+    }
+
+    /* 有效勝績 & 點數模擬器 */
+    .kpi-strip {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .kpi-box {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      text-align: center;
+    }
+
+    .kpi-box .k-label {
+      font-size: 11px;
+      color: var(--ink-mute);
+      font-weight: 600;
+    }
+
+    .kpi-box .k-val {
+      font-size: 22px;
+      font-weight: 900;
+      color: var(--ink);
+      margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .kpi-box .k-val.gold {
+      color: var(--gold);
+    }
+
+    .dots-progress {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin: 12px 0 14px;
+    }
+
+    .win-dot {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      border: 2px solid var(--line-strong);
+      background: var(--card);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 900;
+      color: transparent;
+      transition: all 0.2s ease;
+    }
+
+    .win-dot.filled {
+      background: var(--gold);
+      border-color: var(--gold);
+      color: #ffffff;
+      transform: scale(1.08);
+    }
+
+    .sim-btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 11px;
+      border: none;
+      background: var(--ink);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 800;
+      transition: background 0.15s ease;
+    }
+
+    .sim-btn:hover {
+      background: #292524;
+    }
+
+    .rule-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+      justify-content: center;
+    }
+
+    .rule-chip {
+      font-size: 11.5px;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: var(--card);
+      border: 1px solid var(--line);
+      color: var(--ink-sub);
+      font-weight: 600;
+    }
+
+    /* 觀棋競猜迷你卡片 */
+    .bet-banner {
+      background: linear-gradient(135deg, #1c1917 0%, #292524 100%);
+      color: #fef3c7;
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 800;
+      margin-bottom: 12px;
+      border: 1px solid #44403c;
+    }
+
+    .bet-badge {
+      background: #f59e0b;
+      color: #1c1917;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 900;
+    }
+
+    .ratio-bar {
+      height: 12px;
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      background: #e7e5e4;
+      margin: 8px 0 6px;
+      border: 1px solid var(--line-strong);
+    }
+
+    .ratio-black {
+      background: #1c1917;
+      transition: width 0.25s ease;
+    }
+
+    .ratio-white {
+      background: #ffffff;
+      transition: width 0.25s ease;
+    }
+
+    .ratio-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 700;
+      margin-bottom: 12px;
+    }
+
+    .bet-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .bet-btn {
+      padding: 9px 10px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 800;
+      transition: transform 0.12s ease;
+    }
+
+    .bet-btn:active {
+      transform: scale(0.97);
+    }
+
+    .bet-btn.dark {
+      background: #1c1917;
+      color: #ffffff;
+      border: 1px solid #1c1917;
+    }
+
+    .bet-btn.light {
+      background: #ffffff;
+      color: #1c1917;
+      border: 1px solid #a8a29e;
+    }
+
+    /* ==================== 讓你一直想回來玩的 4 個貼心設計 ==================== */
+    .love-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    @media (min-width: 680px) {
+      .love-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+    }
+
+    .love-card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      display: flex;
+      align-items: flex-start;
+      gap: 14px;
+      box-shadow: var(--shadow-sm);
+    }
+
+    .love-icon {
+      width: 42px;
+      height: 42px;
+      border-radius: 12px;
+      background: var(--bg-soft);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .love-card h3 {
+      margin: 0 0 4px;
+      font-size: 15.5px;
+      font-weight: 800;
+    }
+
+    .love-card p {
+      margin: 0;
+      font-size: 13.5px;
+      color: var(--ink-sub);
+    }
+
+    /* ==================== 3 條輕鬆小提醒 ==================== */
+    .tips-strip {
+      background: #faf6ee;
+      border: 1px solid #e5d8c0;
+      border-radius: var(--radius-lg);
+      padding: 20px 22px;
+    }
+
+    .tips-title {
+      font-size: 15px;
+      font-weight: 800;
+      margin: 0 0 12px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--gold-dark);
+    }
+
+    .tips-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    @media (min-width: 720px) {
+      .tips-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .tip-item {
+      background: rgba(255, 255, 255, 0.8);
+      border: 1px solid #ece3d3;
+      border-radius: 12px;
+      padding: 12px 14px;
+      font-size: 13px;
+      color: var(--ink-sub);
+    }
+
+    .tip-item strong {
+      display: block;
+      color: var(--ink);
+      font-size: 13.5px;
+      margin-bottom: 3px;
+    }
+
+    /* ==================== 精簡折疊 FAQ ==================== */
+    .faq-list {
+      max-width: 740px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    details.faq-item {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      padding: 0;
+      overflow: hidden;
+      box-shadow: var(--shadow-sm);
+    }
+
+    details.faq-item summary {
+      list-style: none;
+      padding: 15px 18px;
+      font-size: 14.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    details.faq-item summary::-webkit-details-marker {
+      display: none;
+    }
+
+    details.faq-item summary::after {
+      content: "＋";
+      font-size: 16px;
+      color: var(--ink-mute);
+      transition: transform 0.2s ease;
+    }
+
+    details.faq-item[open] summary::after {
+      content: "－";
+      color: var(--gold);
+    }
+
+    .faq-body {
+      padding: 0 18px 16px;
+      font-size: 13.5px;
+      color: var(--ink-sub);
+      border-top: 1px solid #f3efe8;
+      padding-top: 12px;
+    }
+
+    /* ==================== 底部邀請與大 CTA ==================== */
+    .cta-box {
+      background: var(--ink);
+      color: #faf8f4;
+      border-radius: 24px;
+      padding: 34px 24px;
+      text-align: center;
+      box-shadow: var(--shadow-md);
+      margin-top: 16px;
+    }
+
+    .cta-box h2 {
+      margin: 0 0 8px;
+      font-size: clamp(22px, 4vw, 30px);
+      font-weight: 900;
+    }
+
+    .cta-box p {
+      margin: 0 auto 22px;
+      max-width: 480px;
+      font-size: 14.5px;
+      color: #d6d3d1;
+    }
+
+    .cta-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .btn-ghost-dark {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 13px 20px;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.1);
+      color: #faf8f4;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      font-size: 14.5px;
+      font-weight: 700;
+      transition: background 0.15s ease;
+    }
+
+    .btn-ghost-dark:hover {
+      background: rgba(255, 255, 255, 0.18);
+    }
+
+    footer {
+      padding: 28px 0 42px;
+      text-align: center;
+      font-size: 12.5px;
+      color: var(--ink-mute);
+    }
+
+    footer a {
+      color: var(--gold-dark);
+      font-weight: 700;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    footer .footer-links {
+      margin-top: 8px;
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 14px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== 頂部導覽列 ==================== -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a href="../index.html" class="brand" aria-label="前往棋弈點大廳">
+        <span class="brand-stones" aria-hidden="true">
+          <span class="s-black"></span>
+          <span class="s-white"></span>
+        </span>
+        <span>棋弈點</span>
+        <span class="brand-tag">1 分鐘指南</span>
+      </a>
+
+      <nav class="topbar-nav" aria-label="頁面快速導覽">
+        <a href="#steps">三步開玩</a>
+        <a href="#features">四大玩法</a>
+        <a href="#keep-playing">貼心功能</a>
+        <a href="#faq">常見疑問</a>
+      </nav>
+
+      <a href="../index.html" class="btn-play-sm">
+        <span>立即下棋</span>
+        <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== Hero：3 秒看懂 ＋ 親手試下一子 ==================== -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="hero-badges">
+            <span class="pill"><span class="dot"></span>免下載・免註冊</span>
+            <span class="pill">📱 手機電腦同步</span>
+            <span class="pill">🆓 完全免費</span>
+          </div>
+
+          <h1>打開網頁，<br /><span class="accent">三秒</span>就能開一盤圍棋</h1>
+
+          <p class="hero-lead">
+            不用背規則書、也不用辦帳號。跟朋友對弈、線上擺盤覆盤、累積棋弈點數幫高手下注加油，全部在一個清爽畫面裡完成。
+          </p>
+
+          <div class="hero-actions">
+            <a href="../index.html" class="btn-primary">
+              <span>進入棋弈點大廳</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <a href="#steps" class="btn-secondary">
+              <span>1 分鐘看懂怎麼玩</span>
+              <span aria-hidden="true">↓</span>
+            </a>
+          </div>
+
+          <div class="hero-note">
+            <span>👆 試試看旁邊的迷你棋盤！點交叉點體驗「防手滑確認落子」</span>
+          </div>
+        </div>
+
+        <!-- 互動體驗：迷你 9 路棋盤 -->
+        <div class="demo-board-card" aria-label="互動式迷你九路棋盤體驗">
+          <div class="demo-hud">
+            <span class="demo-hud-player">
+              <span class="mini-stone black"></span>
+              <span>你（執黑）</span>
+            </span>
+            <span id="demo-status-text" class="demo-hud-status">點擊棋盤試下一手</span>
+            <span class="demo-hud-player">
+              <span>陪練白棋</span>
+              <span class="mini-stone white"></span>
+            </span>
+          </div>
+
+          <div class="board-wrap">
+            <canvas id="demo-go-canvas" width="380" height="380"></canvas>
+            <div id="demo-toast" class="board-toast" role="status" aria-live="polite"></div>
+          </div>
+
+          <div class="demo-controls">
+            <button id="demo-confirm-btn" type="button" class="demo-btn confirm" style="display:none;">確認落子</button>
+            <button id="demo-cancel-btn" type="button" class="demo-btn" style="display:none;">取消</button>
+            <div id="demo-idle-label" class="demo-btn" style="cursor:default; text-align:center; color:#78716c;">
+              點棋盤任一空點預覽位置
+            </div>
+            <button id="demo-reset-btn" type="button" class="demo-btn reset-sm" title="重新擺盤">重來</button>
+          </div>
+          <div class="demo-hint">手機螢幕再小也不怕點錯，預覽滿意再按確認！</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 一、只要 3 步，馬上開玩 ==================== -->
+    <section id="steps" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">超簡單入門</span>
+          <h2>不用看長篇說明，只要 3 步</h2>
+          <p>第一次進來照著做，不到 30 秒就能和棋友開局</p>
+        </div>
+
+        <div class="steps-grid">
+          <article class="step-card">
+            <span class="step-num">1</span>
+            <h3>點開就玩，順手改暱稱</h3>
+            <p>一進網站就會自動配發你的專屬「雲端識別碼」，點右上角暱稱就能改名，完全免註冊。</p>
+            <div class="step-visual">
+              <span>右上角點這裡</span>
+              <span class="mock-chip"><span style="color:#34d399;">●</span> 棋友 ✎</span>
+            </div>
+          </article>
+
+          <article class="step-card">
+            <span class="step-num">2</span>
+            <h3>挑一間房，或開一間</h3>
+            <p>大廳最上方「等待應戰」點了直接坐下開打；也可以按「＋ 建立房間」，任選 9／13／19 路與快慢棋。</p>
+            <div class="step-visual">
+              <span>想自己開局</span>
+              <span class="mock-chip gold">＋ 建立房間</span>
+            </div>
+          </article>
+
+          <article class="step-card">
+            <span class="step-num">3</span>
+            <h3>複製連結丟 LINE，秒進房</h3>
+            <p>進房後按一下頂部「分享圖示」，把網址傳給好友，對方點開立刻入座，不用手動找房號！</p>
+            <div class="step-visual">
+              <span>一鍵邀請好友</span>
+              <span class="mock-chip outline">🔗 複製房間連結</span>
+            </div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 二、你想怎麼玩？4 大玩法分頁體驗 ==================== -->
+    <section id="features" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">點一點就懂</span>
+          <h2>你想怎麼玩？選一個看就夠了</h2>
+          <p>不用一次全記住，點選有興趣的玩法直接試玩看看</p>
+        </div>
+
+        <!-- 4 分頁按鈕 -->
+        <div class="tabs-bar" role="tablist" aria-label="平台四大玩法">
+          <button type="button" class="tab-btn active" role="tab" aria-selected="true" data-tab="match">⚔️ 雙人對弈</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="study">📖 擺盤研究</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="points">⭐ 賺棋弈點數</button>
+          <button type="button" class="tab-btn" role="tab" aria-selected="false" data-tab="bet">🎰 觀棋競猜</button>
+        </div>
+
+        <div class="feature-stage">
+          <!-- 分頁 1：雙人對弈 -->
+          <div class="feature-panel active" id="panel-match" role="tabpanel">
+            <div class="feature-copy">
+              <h3>⚔️ 雙人對弈：快棋、通信慢棋都順手</h3>
+              <p class="sub">棋盤下方只留 3 顆按鈕，清爽不分心；讀秒與聊天都有人聲語音！</p>
+              <ul class="check-list">
+                <li><span class="check-icon">✓</span><span><strong>彈性時間：</strong>從 1 分鐘快棋，到「1 天／1 週一手」的上班族慢棋都能開。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>本端「試下」：</strong>對局中或觀戰都能偷偷算變化，不干擾實戰棋盤。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>人聲語音互動：</strong>開局喊「對局開始」、讀秒最後 5 秒倒數，聊天還能按出語音罐頭！</span></li>
+                <li><span class="check-icon">✓</span><span><strong>「⋯ 更多」收納進階功能：</strong>悔棋、認輸、局勢評估、存棋譜都收在這裡。</span></li>
+              </ul>
+            </div>
+
+            <div class="playground-box">
+              <div class="playground-label">
+                <span>🔊 點擊試聽房內真實語音</span>
+                <span id="voice-status" style="color:var(--gold);">點按鈕聽看看</span>
+              </div>
+              <div class="voice-grid">
+                <button type="button" class="voice-btn" data-audio="match_start.mp3" data-text="對局開始">🔊 對局開始</button>
+                <button type="button" class="voice-btn" data-audio="chat_guide.mp3" data-text="請多指教！">🔊 請多指教！</button>
+                <button type="button" class="voice-btn" data-audio="chat_good_move.mp3" data-text="好棋！">🔊 好棋！</button>
+                <button type="button" class="voice-btn" data-audio="chat_brilliant.mp3" data-text="這步好厲害！">🔊 這步好厲害！</button>
+              </div>
+              <div class="mini-bar-row" aria-hidden="true">
+                <div class="mini-action-pill">虛手 Pass</div>
+                <div class="mini-action-pill">試下推演</div>
+                <div class="mini-action-pill">⋯ 更多</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分頁 2：擺盤研究 -->
+          <div class="feature-panel" id="panel-study" role="tabpanel">
+            <div class="feature-copy">
+              <h3>📖 擺盤研究：老師教學、棋友覆盤神器</h3>
+              <p class="sub">一人擺、全房同步看，隨時能交棒給別人，也能建立多條變化圖。</p>
+              <ul class="check-list">
+                <li><span class="check-icon">✓</span><span><strong>多線程變化圖：</strong>棋盤下方一鍵新增分支，不同下法切來切去超方便。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>中盤隨時自由擺子：</strong>定石、死活題直接擺黑白子，不破壞原本手數。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>點「盤面註釋」秒跳手數：</strong>留下講解筆記，大家點卡片就會自動跳回那一手！</span></li>
+                <li><span class="check-icon">✓</span><span><strong>標準樹狀 SGF：</strong>完整支援匯入與匯出 `.sgf` 棋譜，所有分支不遺失。</span></li>
+              </ul>
+            </div>
+
+            <div class="playground-box">
+              <div class="playground-label">
+                <span>🎯 點卡片體驗「註釋跳轉」</span>
+                <span id="study-jump-badge" style="color:var(--gold);">目前：主線 · 第 42 手</span>
+              </div>
+              <div class="branch-pills">
+                <button type="button" class="branch-pill active" data-branch="主線 · 第 42 手">主線</button>
+                <button type="button" class="branch-pill" data-branch="變化圖 A · 第 45 手">變化圖 A</button>
+                <button type="button" class="branch-pill" data-branch="變化圖 B · 第 48 手">變化圖 B</button>
+              </div>
+              <div class="note-card" data-jump="主線 · 第 42 手">
+                <div class="note-card-top"><span>📌 主線 · 第 42 手</span><span>點擊跳轉 →</span></div>
+                <div class="note-card-body">這裡黑棋先打吃再長出，外勢厚實很多！</div>
+              </div>
+              <div class="note-card" data-jump="變化圖 A · 第 45 手">
+                <div class="note-card-top"><span>📌 變化圖 A · 第 45 手</span><span>點擊跳轉 →</span></div>
+                <div class="note-card-body">如果白棋直接斷上來，黑方可以這樣反擊。</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分頁 3：賺棋弈點數 -->
+          <div class="feature-panel" id="panel-points" role="tabpanel">
+            <div class="feature-copy">
+              <h3>⭐ 賺棋弈點數：認真下棋就有成就感</h3>
+              <p class="sub">每累積滿 <strong>5 次有效勝績</strong>，雲端自動發放 <strong>+100 點</strong>，已得點數永久保留、絕不倒扣！</p>
+              <ul class="check-list">
+                <li><span class="check-icon">✓</span><span><strong>真對弈才算有效：</strong>雙方不同識別碼，且對手開局前已下滿 3 盤、勝率 ≥ 30%。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>手數達標（不含虛手）：</strong>9 路滿 20 手、13 路滿 40 手、19 路滿 60 手。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>未達標也沒關係：</strong>你的「總勝場」一樣會 +1，只是不列入這 5 次進度。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>雲端自動結算：</strong>公開透明防作弊，在「我的棋譜」一眼就能看進度。</span></li>
+              </ul>
+            </div>
+
+            <div class="playground-box">
+              <div class="playground-label">
+                <span>✨ 點按鈕模擬集滿 5 勝領點數</span>
+                <span id="sim-progress-label" style="color:var(--gold);">進度 3 / 5</span>
+              </div>
+              <div class="kpi-strip">
+                <div class="kpi-box">
+                  <div class="k-label">累計有效勝績</div>
+                  <div id="sim-wins-val" class="k-val">3</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="k-label">⭐ 棋弈點數</div>
+                  <div id="sim-points-val" class="k-val gold">100</div>
+                </div>
+              </div>
+              <div class="dots-progress" id="sim-dots" aria-label="有效勝績進度">
+                <span class="win-dot filled">✓</span>
+                <span class="win-dot filled">✓</span>
+                <span class="win-dot filled">✓</span>
+                <span class="win-dot">✓</span>
+                <span class="win-dot">✓</span>
+              </div>
+              <button id="sim-add-win-btn" type="button" class="sim-btn">🏆 模擬贏一盤有效對局（＋1）</button>
+              <div class="rule-chips">
+                <span class="rule-chip">9路 ≥ 20手</span>
+                <span class="rule-chip">13路 ≥ 40手</span>
+                <span class="rule-chip">19路 ≥ 60手</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 分頁 4：觀棋競猜 -->
+          <div class="feature-panel" id="panel-bet" role="tabpanel">
+            <div class="feature-copy">
+              <h3>🎰 觀棋競猜：用點數幫高手局助威！</h3>
+              <p class="sub">在大廳看到醒目的 <strong>墨黑金「賭盤」徽章</strong>，代表這局開放旁觀者下注！</p>
+              <ul class="check-list">
+                <li><span class="check-icon">✓</span><span><strong>高手局限定：</strong>19 路有限時對弈，且黑白雙方皆已下滿 50 盤。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>前 60 手自由押注：</strong>切到房內「競猜」分頁，最低 1 點就能押黑或押白，可多次加碼。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>未滿 60 手全額退點：</strong>提早結束或和局流局，系統自動退回全部點數。</span></li>
+                <li><span class="check-icon">✓</span><span><strong>賽後自動派彩：</strong>押中者依比例瓜分敗方彩池，勝方棋手還能獲得 5% 獎金！</span></li>
+              </ul>
+            </div>
+
+            <div class="playground-box">
+              <div class="bet-banner">
+                <span>🏆 競猜下注開放中 · 剩餘 18 手封盤</span>
+                <span class="bet-badge">賭盤</span>
+              </div>
+              <div class="playground-label" style="margin-bottom:4px;">
+                <span>試押看看彩池變化（不扣真實點數）</span>
+                <span id="bet-pool-total" style="color:var(--ink);">總彩池 500 點</span>
+              </div>
+              <div class="ratio-bar" aria-hidden="true">
+                <div id="bet-bar-black" class="ratio-black" style="width:60%;"></div>
+                <div id="bet-bar-white" class="ratio-white" style="width:40%;"></div>
+              </div>
+              <div class="ratio-labels">
+                <span id="bet-label-black">● 押黑 300 點 (60%)</span>
+                <span id="bet-label-white">○ 押白 200 點 (40%)</span>
+              </div>
+              <div class="bet-actions">
+                <button id="bet-black-btn" type="button" class="bet-btn dark">● 押黑 ＋50</button>
+                <button id="bet-white-btn" type="button" class="bet-btn light">○ 押白 ＋50</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 三、讓你越下越順手的 4 個貼心設計 ==================== -->
+    <section id="keep-playing" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">長久陪伴</span>
+          <h2>為什麼棋友會一直回來用？</h2>
+          <p>把麻煩的帳號與找房流程都拿掉，只留下專心下棋的樂趣</p>
+        </div>
+
+        <div class="love-grid">
+          <div class="love-card">
+            <div class="love-icon" aria-hidden="true">🔑</div>
+            <div>
+              <h3>換手機不掉資料：一組識別碼帶著走</h3>
+              <p>到「我的棋譜」或點右上角暱稱，把識別碼改成好記的代號並加上 4～6 位 PIN 碼。換電腦或手機一輸入，戰績、點數與棋譜秒回來。</p>
+            </div>
+          </div>
+
+          <div class="love-card">
+            <div class="love-icon" aria-hidden="true">⚔️</div>
+            <div>
+              <h3>同時下好幾盤慢棋，不怕漏掉任何一局</h3>
+              <p>頂部「我的對戰」雙刀按鈕會亮起<strong>綠色數字徽章</strong>，提醒你有幾盤正輪到你落子，點一下就能直達棋盤。</p>
+            </div>
+          </div>
+
+          <div class="love-card">
+            <div class="love-icon" aria-hidden="true">☁️</div>
+            <div>
+              <h3>好棋一鍵存雲端，隨時開擺盤覆盤</h3>
+              <p>對局結束按「⋯ 更多」→「儲存棋譜 (SGF)」，永久收進你的雲端棋譜庫，日後一鍵打開覆盤或下載備份。</p>
+            </div>
+          </div>
+
+          <div class="love-card">
+            <div class="love-icon" aria-hidden="true">💬</div>
+            <div>
+              <h3>大廳隨時揪人，搜尋秒找舊研究室</h3>
+              <p>大廳聊天室點一下「19路求對手！」馬上約戰；輸入房名片段、房號或棋友暱稱按搜尋，歷史擺盤室也找得到。</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 四、只要記住這 3 條小提醒 ==================== -->
+    <section class="section" style="padding-top:12px;">
+      <div class="container">
+        <div class="tips-strip">
+          <h3 class="tips-title">💡 輕鬆記住 3 個小提醒（進行中的慢棋都安心保留）</h3>
+          <div class="tips-grid">
+            <div class="tip-item">
+              <strong>⏱️ 24 小時沒動 → 先從大廳隱藏</strong>
+              擺盤室與已結束房間會先收起來不佔版面，但用搜尋或原連結都進得去。
+            </div>
+            <div class="tip-item">
+              <strong>💾 15 天沒動 → 已結束對弈室清除</strong>
+              好棋記得在「⋯ 更多」點<strong>「儲存棋譜 (SGF)」</strong>存進雲端棋譜庫！
+            </div>
+            <div class="tip-item">
+              <strong>🔐 2 年沒登入 → 清理閒置識別碼</strong>
+              只要偶爾回來逛逛就會一直保留；過去建立的擺盤研究室則永久留存。
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 五、超精簡常見問題（需要才點開） ==================== -->
+    <section id="faq" class="section">
+      <div class="container">
+        <div class="section-head">
+          <span class="section-eyebrow">快速解惑</span>
+          <h2>碰到小問題？點開看 1 句解答</h2>
+        </div>
+
+        <div class="faq-list">
+          <details class="faq-item">
+            <summary>不小心關掉網頁，怎麼回到剛剛下到一半的棋？</summary>
+            <div class="faq-body">
+              點畫面右上角帶有雙刀圖示的<strong>「我的對戰」</strong>（房間內手機版是雙刀小圓鈕），你所有進行中的對局都在裡面，點一下直接回去。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>為什麼贏了一盤，總勝場＋1 但「有效勝績」沒動？</summary>
+            <div class="faq-body">
+              需同時符合：① 雙方不同識別碼、② 實際落子手數達標（9路 20 手／13路 40 手／19路 60 手，不含虛手）、③ 對手開局前已滿 3 盤且勝率 ≥ 30%。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>為什麼這間對弈室不能下注，或我的點數被退回了？</summary>
+            <div class="faq-body">
+              下注僅開放給「19 路、有限時、雙方皆滿 50 盤、前 60 手內」的高手局（棋手本人不可押）。若該局未滿 60 手就結束或和局，點數會自動全額退還。
+            </div>
+          </details>
+
+          <details class="faq-item">
+            <summary>換新手機或清瀏覽器快取後，點數跟棋譜還在嗎？</summary>
+            <div class="faq-body">
+              都在雲端！只要事前記下你的<strong>「雲端識別碼」</strong>（建議自訂好記代號＋設 PIN 碼），在新裝置點右上角暱稱 →「切換角色」就能完整找回。
+            </div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 底部行動號召 ==================== -->
+    <section class="section" style="padding-top:12px;">
+      <div class="container">
+        <div class="cta-box">
+          <h2>準備好來一盤了嗎？</h2>
+          <p>免安裝、免註冊，點開就能下棋；也可以複製邀請文案，現在就揪朋友進房切磋！</p>
+          <div class="cta-buttons">
+            <a href="../index.html" class="btn-primary">
+              <span>立即進入棋弈點大廳</span>
+              <span aria-hidden="true">→</span>
+            </a>
+            <button id="copy-invite-btn" type="button" class="btn-ghost-dark">
+              <span>📋 複製邀請文案給朋友</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      <div>⚫⚪ 棋弈點 — 免費線上圍棋對弈與擺盤研究平台</div>
+      <div class="footer-links">
+        <a href="../index.html">進入大廳</a>
+        <a href="../USER_GUIDE/">想看完整規則細節？查看詳細說明書 →</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* ==================== 1. 互動迷你 9 路棋盤（體驗防手滑確認落子） ==================== */
+      const canvas = document.getElementById('demo-go-canvas');
+      const ctx = canvas.getContext('2d');
+      const confirmBtn = document.getElementById('demo-confirm-btn');
+      const cancelBtn = document.getElementById('demo-cancel-btn');
+      const idleLabel = document.getElementById('demo-idle-label');
+      const resetBtn = document.getElementById('demo-reset-btn');
+      const statusText = document.getElementById('demo-status-text');
+      const toastEl = document.getElementById('demo-toast');
+
+      const SIZE = 9;
+      let board = [];
+      let pending = null; // { r, c }
+      let lastMove = null;
+      let moveCount = 0;
+      let isBotThinking = false;
+      let hasCelebrated = false;
+      let toastTimer = null;
+
+      // 輕柔模擬木質落子聲（Web Audio API，不需額外音檔）
+      function playStoneSound() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const actx = new AudioCtx();
+          const osc = actx.createOscillator();
+          const gain = actx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(520, actx.currentTime);
+          osc.frequency.exponentialRampToValueAtTime(140, actx.currentTime + 0.045);
+          gain.gain.setValueAtTime(0.18, actx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, actx.currentTime + 0.05);
+          osc.connect(gain);
+          gain.connect(actx.destination);
+          osc.start();
+          osc.stop(actx.currentTime + 0.055);
+        } catch (e) {
+          // 瀏覽器阻擋音效時靜默略過
+        }
+      }
+
+      function showBoardToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () {
+          toastEl.classList.remove('show');
+        }, 2400);
+      }
+
+      function initBoard() {
+        board = Array.from({ length: SIZE }, function () {
+          return Array(SIZE).fill(0);
+        });
+        // 預先擺上 4 子開局，畫面一看就是圍棋
+        board[2][2] = 1; // 黑
+        board[6][6] = 2; // 白
+        board[6][2] = 1; // 黑
+        board[2][6] = 2; // 白
+        pending = null;
+        lastMove = { r: 2, c: 6 };
+        moveCount = 4;
+        isBotThinking = false;
+        statusText.textContent = '點擊棋盤試下一手';
+        syncControls();
+        drawBoard();
+      }
+
+      function syncControls() {
+        if (pending) {
+          confirmBtn.style.display = 'block';
+          cancelBtn.style.display = 'block';
+          idleLabel.style.display = 'none';
+          statusText.textContent = '確認要下在這裡嗎？';
+        } else {
+          confirmBtn.style.display = 'none';
+          cancelBtn.style.display = 'none';
+          idleLabel.style.display = 'block';
+          statusText.textContent = isBotThinking ? '白棋應手中...' : ('第 ' + (moveCount + 1) + ' 手 · 輪到你落黑');
+        }
+      }
+
+      function drawBoard() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const cssSize = canvas.clientWidth || 360;
+        if (canvas.width !== Math.round(cssSize * dpr)) {
+          canvas.width = Math.round(cssSize * dpr);
+          canvas.height = Math.round(cssSize * dpr);
+        }
+        ctx.save();
+        ctx.scale(dpr, dpr);
+
+        const w = cssSize;
+        const pad = w * 0.095;
+        const step = (w - pad * 2) / (SIZE - 1);
+
+        // 榧木棋盤底色漸層
+        const grad = ctx.createLinearGradient(0, 0, w, w);
+        grad.addColorStop(0, '#e0b069');
+        grad.addColorStop(1, '#cf9448');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, w);
+
+        // 細微木紋
+        ctx.strokeStyle = 'rgba(120, 72, 22, 0.06)';
+        ctx.lineWidth = 1;
+        for (let y = 12; y < w; y += 14) {
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(w, y + 3);
+          ctx.stroke();
+        }
+
+        // 棋盤格線
+        ctx.strokeStyle = '#5c3a17';
+        ctx.lineWidth = 1.1;
+        for (let i = 0; i < SIZE; i++) {
+          const pos = pad + i * step;
+          ctx.beginPath();
+          ctx.moveTo(pad, pos);
+          ctx.lineTo(w - pad, pos);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.moveTo(pos, pad);
+          ctx.lineTo(pos, w - pad);
+          ctx.stroke();
+        }
+
+        // 九路星位（天元與四角星）
+        const stars = [[2, 2], [2, 6], [4, 4], [6, 2], [6, 6]];
+        ctx.fillStyle = '#4a2e12';
+        stars.forEach(function (pt) {
+          ctx.beginPath();
+          ctx.arc(pad + pt[1] * step, pad + pt[0] * step, 3.2, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        // 繪製實子
+        const radius = step * 0.44;
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            const val = board[r][c];
+            if (!val) continue;
+            drawStone(pad + c * step, pad + r * step, radius, val, 1);
+          }
+        }
+
+        // 標示最後一手紅點
+        if (lastMove && board[lastMove.r][lastMove.c]) {
+          const lx = pad + lastMove.c * step;
+          const ly = pad + lastMove.r * step;
+          ctx.beginPath();
+          ctx.arc(lx, ly, radius * 0.25, 0, Math.PI * 2);
+          ctx.fillStyle = board[lastMove.r][lastMove.c] === 1 ? '#f59e0b' : '#b45309';
+          ctx.fill();
+        }
+
+        // 繪製半透明預覽黑子與茶金確認圈
+        if (pending) {
+          const px = pad + pending.c * step;
+          const py = pad + pending.r * step;
+          drawStone(px, py, radius, 1, 0.58);
+          ctx.beginPath();
+          ctx.arc(px, py, radius + 3, 0, Math.PI * 2);
+          ctx.strokeStyle = '#fef3c7';
+          ctx.lineWidth = 2.2;
+          ctx.stroke();
+        }
+
+        ctx.restore();
+      }
+
+      function drawStone(x, y, r, color, alpha) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.shadowColor = 'rgba(28, 25, 23, 0.32)';
+        ctx.shadowBlur = 4;
+        ctx.shadowOffsetX = 1.2;
+        ctx.shadowOffsetY = 2;
+
+        const g = ctx.createRadialGradient(x - r * 0.32, y - r * 0.32, r * 0.12, x, y, r);
+        if (color === 1) {
+          g.addColorStop(0, '#57534e');
+          g.addColorStop(0.35, '#1c1917');
+          g.addColorStop(1, '#09090b');
+        } else {
+          g.addColorStop(0, '#ffffff');
+          g.addColorStop(0.75, '#f5f5f4');
+          g.addColorStop(1, '#d6d3d1');
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // 簡單提子邏輯，讓體驗更逼真
+      function getGroup(r, c, color, visited) {
+        const key = r + ',' + c;
+        if (visited.has(key)) return { stones: [], liberties: 0 };
+        visited.add(key);
+        let stones = [{ r: r, c: c }];
+        let liberties = 0;
+        const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+        dirs.forEach(function (d) {
+          const nr = r + d[0];
+          const nc = c + d[1];
+          if (nr < 0 || nr >= SIZE || nc < 0 || nc >= SIZE) return;
+          if (board[nr][nc] === 0) {
+            liberties++;
+          } else if (board[nr][nc] === color) {
+            const sub = getGroup(nr, nc, color, visited);
+            stones = stones.concat(sub.stones);
+            liberties += sub.liberties;
+          }
+        });
+        return { stones: stones, liberties: liberties };
+      }
+
+      function removeDead(opponentColor) {
+        let captured = 0;
+        const checked = new Set();
+        for (let r = 0; r < SIZE; r++) {
+          for (let c = 0; c < SIZE; c++) {
+            if (board[r][c] === opponentColor && !checked.has(r + ',' + c)) {
+              const g = getGroup(r, c, opponentColor, new Set());
+              g.stones.forEach(function (s) { checked.add(s.r + ',' + s.c); });
+              if (g.liberties === 0) {
+                g.stones.forEach(function (s) {
+                  board[s.r][s.c] = 0;
+                  captured++;
+                });
+              }
+            }
+          }
+        }
+        return captured;
+      }
+
+      canvas.addEventListener('click', function (evt) {
+        if (isBotThinking) return;
+        const rect = canvas.getBoundingClientRect();
+        const x = evt.clientX - rect.left;
+        const y = evt.clientY - rect.top;
+        const w = rect.width;
+        const pad = w * 0.095;
+        const step = (w - pad * 2) / (SIZE - 1);
+        const c = Math.round((x - pad) / step);
+        const r = Math.round((y - pad) / step);
+        if (r < 0 || r >= SIZE || c < 0 || c >= SIZE) return;
+        if (board[r][c] !== 0) {
+          showBoardToast('這裡已經有棋子囉，換個空點試試！');
+          return;
+        }
+        pending = { r: r, c: c };
+        syncControls();
+        drawBoard();
+      });
+
+      confirmBtn.addEventListener('click', function () {
+        if (!pending || isBotThinking) return;
+        const { r, c } = pending;
+        board[r][c] = 1;
+        const cap = removeDead(2);
+        // 避免自殺手
+        if (getGroup(r, c, 1, new Set()).liberties === 0) {
+          board[r][c] = 0;
+          showBoardToast('這手沒有氣喔，換個位置試試！');
+          pending = null;
+          syncControls();
+          drawBoard();
+          return;
+        }
+
+        lastMove = { r: r, c: c };
+        pending = null;
+        moveCount++;
+        playStoneSound();
+
+        if (!hasCelebrated) {
+          hasCelebrated = true;
+          showBoardToast('✓ 很順手吧！實戰就是這樣防手滑');
+        } else if (cap > 0) {
+          showBoardToast('漂亮！提掉白棋 ' + cap + ' 子！');
+        }
+
+        isBotThinking = true;
+        syncControls();
+        drawBoard();
+
+        // 陪練白棋於 380ms 後在附近應一手
+        setTimeout(function () {
+          const candidates = [];
+          for (let rr = 1; rr < SIZE - 1; rr++) {
+            for (let cc = 1; cc < SIZE - 1; cc++) {
+              if (board[rr][cc] === 0) {
+                const dist = Math.abs(rr - r) + Math.abs(cc - c);
+                candidates.push({ r: rr, c: cc, score: dist <= 2 ? 0 : dist });
+              }
+            }
+          }
+          if (candidates.length > 0) {
+            candidates.sort(function (a, b) { return a.score - b.score; });
+            const pool = candidates.slice(0, Math.min(6, candidates.length));
+            const pick = pool[Math.floor(Math.random() * pool.length)];
+            board[pick.r][pick.c] = 2;
+            removeDead(1);
+            if (getGroup(pick.r, pick.c, 2, new Set()).liberties === 0) {
+              board[pick.r][pick.c] = 0;
+            } else {
+              lastMove = { r: pick.r, c: pick.c };
+              moveCount++;
+              playStoneSound();
+            }
+          }
+          isBotThinking = false;
+          syncControls();
+          drawBoard();
+        }, 380);
+      });
+
+      cancelBtn.addEventListener('click', function () {
+        pending = null;
+        syncControls();
+        drawBoard();
+      });
+
+      resetBtn.addEventListener('click', function () {
+        initBoard();
+        showBoardToast('已重新擺好開局！');
+      });
+
+      window.addEventListener('resize', drawBoard);
+      initBoard();
+
+      /* ==================== 2. 四大玩法分頁切換 ==================== */
+      const tabBtns = document.querySelectorAll('.tab-btn');
+      const panels = document.querySelectorAll('.feature-panel');
+
+      tabBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const target = btn.getAttribute('data-tab');
+          tabBtns.forEach(function (b) {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          panels.forEach(function (p) {
+            p.classList.toggle('active', p.id === 'panel-' + target);
+          });
+        });
+      });
+
+      /* ==================== 3. 房內真實語音試聽（MP3 ＋ 瀏覽器語音備援） ==================== */
+      const voiceBtns = document.querySelectorAll('.voice-btn');
+      const voiceStatus = document.getElementById('voice-status');
+      let currentAudio = null;
+
+      voiceBtns.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          const file = btn.getAttribute('data-audio');
+          const text = btn.getAttribute('data-text');
+
+          voiceBtns.forEach(function (b) { b.classList.remove('playing'); });
+          btn.classList.add('playing');
+          voiceStatus.textContent = '播放中：「' + text + '」';
+
+          if (currentAudio) {
+            currentAudio.pause();
+            currentAudio = null;
+          }
+
+          const finish = function () {
+            btn.classList.remove('playing');
+            voiceStatus.textContent = '點按鈕聽看看';
+          };
+
+          const fallbackSpeech = function () {
+            if ('speechSynthesis' in window) {
+              try {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = 'zh-TW';
+                u.onend = finish;
+                u.onerror = finish;
+                window.speechSynthesis.speak(u);
+                return;
+              } catch (e) {}
+            }
+            setTimeout(finish, 900);
+          };
+
+          try {
+            const audio = new Audio('../audio/zh/' + file);
+            currentAudio = audio;
+            audio.onended = finish;
+            audio.onerror = fallbackSpeech;
+            const playPromise = audio.play();
+            if (playPromise && typeof playPromise.catch === 'function') {
+              playPromise.catch(fallbackSpeech);
+            }
+          } catch (e) {
+            fallbackSpeech();
+          }
+        });
+      });
+
+      /* ==================== 4. 擺盤分支與註釋跳轉預覽 ==================== */
+      const branchPills = document.querySelectorAll('.branch-pill');
+      const noteCards = document.querySelectorAll('.note-card');
+      const studyJumpBadge = document.getElementById('study-jump-badge');
+
+      function updateStudyState(label) {
+        studyJumpBadge.textContent = '已跳轉：' + label;
+        branchPills.forEach(function (p) {
+          p.classList.toggle('active', p.getAttribute('data-branch') === label);
+        });
+      }
+
+      branchPills.forEach(function (p) {
+        p.addEventListener('click', function () {
+          updateStudyState(p.getAttribute('data-branch'));
+        });
+      });
+
+      noteCards.forEach(function (card) {
+        card.addEventListener('click', function () {
+          updateStudyState(card.getAttribute('data-jump'));
+        });
+      });
+
+      /* ==================== 5. 有效勝績 → 領取 +100 點數互動模擬 ==================== */
+      let simWins = 3;
+      let simPoints = 100;
+      const simWinsVal = document.getElementById('sim-wins-val');
+      const simPointsVal = document.getElementById('sim-points-val');
+      const simProgressLabel = document.getElementById('sim-progress-label');
+      const simDots = document.querySelectorAll('#sim-dots .win-dot');
+      const simAddWinBtn = document.getElementById('sim-add-win-btn');
+
+      simAddWinBtn.addEventListener('click', function () {
+        simWins++;
+        const mod = simWins % 5;
+        if (mod === 0) {
+          simPoints += 100;
+          simDots.forEach(function (d) { d.classList.add('filled'); });
+          simProgressLabel.textContent = '🎉 滿 5 勝！自動發放 ＋100 點！';
+        } else {
+          simDots.forEach(function (d, idx) {
+            d.classList.toggle('filled', idx < mod);
+          });
+          simProgressLabel.textContent = '進度 ' + mod + ' / 5';
+        }
+        simWinsVal.textContent = String(simWins);
+        simPointsVal.textContent = String(simPoints);
+      });
+
+      /* ==================== 6. 觀棋競猜彩池模擬 ==================== */
+      let betBlack = 300;
+      let betWhite = 200;
+      const betPoolTotal = document.getElementById('bet-pool-total');
+      const betBarBlack = document.getElementById('bet-bar-black');
+      const betBarWhite = document.getElementById('bet-bar-white');
+      const betLabelBlack = document.getElementById('bet-label-black');
+      const betLabelWhite = document.getElementById('bet-label-white');
+
+      function renderBetPool() {
+        const total = betBlack + betWhite;
+        const pctB = Math.round((betBlack / total) * 100);
+        const pctW = 100 - pctB;
+        betPoolTotal.textContent = '總彩池 ' + total + ' 點';
+        betBarBlack.style.width = pctB + '%';
+        betBarWhite.style.width = pctW + '%';
+        betLabelBlack.textContent = '● 押黑 ' + betBlack + ' 點 (' + pctB + '%)';
+        betLabelWhite.textContent = '○ 押白 ' + betWhite + ' 點 (' + pctW + '%)';
+      }
+
+      document.getElementById('bet-black-btn').addEventListener('click', function () {
+        betBlack += 50;
+        renderBetPool();
+      });
+
+      document.getElementById('bet-white-btn').addEventListener('click', function () {
+        betWhite += 50;
+        renderBetPool();
+      });
+
+      /* ==================== 7. 一鍵複製好友邀請文案 ==================== */
+      const copyInviteBtn = document.getElementById('copy-invite-btn');
+      const inviteText =
+        '來「棋弈點」下一盤圍棋吧！免下載免註冊，手機電腦打開就能直接對弈或擺盤覆盤，還能集點數幫高手下注加油：\n' +
+        '👉 立即開玩：https://cxxlmanself.github.io/weiqi/\n' +
+        '📖 1 分鐘快速指南：https://cxxlmanself.github.io/weiqi/doc/';
+
+      copyInviteBtn.addEventListener('click', function () {
+        const done = function () {
+          copyInviteBtn.innerHTML = '<span>✓ 已複製！快貼到 LINE 揪棋友</span>';
+          setTimeout(function () {
+            copyInviteBtn.innerHTML = '<span>📋 複製邀請文案給朋友</span>';
+          }, 2400);
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(inviteText).then(done).catch(function () {
+            fallbackCopy(inviteText);
+            done();
+          });
+        } else {
+          fallbackCopy(inviteText);
+          done();
+        }
+      });
+
+      function fallbackCopy(str) {
+        const ta = document.createElement('textarea');
+        ta.value = str;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        document.body.removeChild(ta);
+      }
+    })();
+  </script>
+</body>
+</html>
