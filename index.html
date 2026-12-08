@@ -406,6 +406,38 @@
             </div>
           </div>
 
+          <!-- 狀態 3.5：雙方連續虛手後之死棋確認（點目確認）操作卡片 -->
+          <div id="match-scoring-bar" class="hidden bg-white rounded-2xl border-2 border-amber-600/80 p-3 shadow-sm space-y-2.5">
+            <div class="flex items-start justify-between gap-2 flex-wrap">
+              <div class="space-y-0.5 min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[11px] font-bold shrink-0">死棋確認中</span>
+                  <span id="scoring-hint-text" class="text-[11px] text-stone-600 font-medium">點擊盤面死棋標記／取消（計時暫停）</span>
+                </div>
+                <div id="scoring-score-summary" class="text-xs sm:text-sm font-bold text-stone-900">計算目數中...</div>
+              </div>
+              <span id="scoring-dead-count" class="text-[11px] font-semibold text-stone-500 shrink-0">死子：黑 0 · 白 0</span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2 text-[11px] py-1.5 px-2.5 rounded-xl bg-[#FAF8F4] border border-stone-200">
+              <div class="flex items-center justify-between gap-1">
+                <span class="inline-flex items-center gap-1 font-semibold text-stone-800"><span class="w-2.5 h-2.5 rounded-full bg-[#1C1917] inline-block"></span>黑方</span>
+                <span id="scoring-agree-b-badge" class="font-bold text-stone-400">待確認</span>
+              </div>
+              <div class="flex items-center justify-between gap-1 pl-2 border-l border-stone-200">
+                <span class="inline-flex items-center gap-1 font-semibold text-stone-800"><span class="w-2.5 h-2.5 rounded-full bg-white border border-stone-400 inline-block"></span>白方</span>
+                <span id="scoring-agree-w-badge" class="font-bold text-stone-400">待確認</span>
+              </div>
+            </div>
+
+            <div id="scoring-player-actions" class="grid grid-cols-4 gap-1.5">
+              <button id="scoring-agree-btn" type="button" class="col-span-2 py-2 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs sm:text-sm shadow-xs transition">同意點目結果</button>
+              <button id="scoring-clear-dead-btn" type="button" class="col-span-1 py-2 px-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-300 text-stone-700 font-semibold text-xs transition">清除標記</button>
+              <button id="scoring-resume-btn" type="button" class="col-span-1 py-2 px-2 rounded-xl bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 font-semibold text-xs transition">恢復對弈</button>
+            </div>
+            <div id="scoring-spectator-note" class="hidden text-[11px] text-stone-500 text-center py-0.5">雙方棋手正在標記死棋並確認目數，雙方同意後將自動判定勝負</div>
+          </div>
+
           <!-- 狀態 4：空席等待快速入座條（僅等待對手階段出現，開局後即隱藏） -->
           <div id="match-open-seats-bar" class="hidden bg-white border border-amber-700/40 rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
             <span id="match-open-seats-label" class="text-xs font-semibold text-stone-700">席位開放中，點擊即可入座</span>
@@ -2834,6 +2866,8 @@
       const COUNTDOWN_VOICE_WORDS = { 5: '五', 4: '四', 3: '三', 2: '二', 1: '一' };
       const VOICE_TEXT_TO_MP3_FILE = {
         '對局開始': 'match_start.mp3',
+        '黑方虛手': 'pass_b.mp3',
+        '白方虛手': 'pass_w.mp3',
         '五': 'count_5.mp3',
         '四': 'count_4.mp3',
         '三': 'count_3.mp3',
@@ -2845,6 +2879,8 @@
       };
       const CORE_PRELOAD_VOICE_FILES = [
         'match_start.mp3',
+        'pass_b.mp3',
+        'pass_w.mp3',
         'count_5.mp3',
         'count_4.mp3',
         'count_3.mp3',
@@ -3124,6 +3160,13 @@
         speakVoiceText('對局開始', { audioFile: 'match_start.mp3', rate: 1.02, interrupt: true });
       }
 
+      function speakPassVoice(color) {
+        const isBlack = color === 'B';
+        const text = isBlack ? '黑方虛手' : '白方虛手';
+        const audioFile = isBlack ? 'pass_b.mp3' : 'pass_w.mp3';
+        speakVoiceText(text, { audioFile, rate: 1.04, interrupt: true, minGapMs: 800 });
+      }
+
       function resolveRoomChatVoiceText(msg) {
         if (!msg || typeof msg !== 'object') return '';
         if (typeof msg.voiceText === 'string' && msg.voiceText.trim()) {
@@ -3243,19 +3286,37 @@
         return { ok: true, board: next, captured: capturedCount, hash: nextHash };
       }
 
-      function computeChineseScore(board, komi = 7.5) {
+      function computeChineseScore(board, komi = 7.5, deadStonesMap = null) {
         const size = board.length;
-        let blackArea = 0;
-        let whiteArea = 0;
+        const dead = deadStonesMap && typeof deadStonesMap === 'object' ? deadStonesMap : {};
+        const effectiveBoard = Array.from({ length: size }, (_, y) =>
+          Array.from({ length: size }, (_, x) => (dead[`${x},${y}`] ? 0 : (board[y][x] || 0)))
+        );
+        let deadBlackCount = 0;
+        let deadWhiteCount = 0;
+        for (let y = 0; y < size; y++) {
+          for (let x = 0; x < size; x++) {
+            if (dead[`${x},${y}`]) {
+              if (board[y][x] === 1) deadBlackCount++;
+              else if (board[y][x] === 2) deadWhiteCount++;
+            }
+          }
+        }
+
+        let blackStones = 0;
+        let whiteStones = 0;
+        let blackTerritory = 0;
+        let whiteTerritory = 0;
         const visited = Array.from({ length: size }, () => Array(size).fill(false));
+        const territoryMap = Array.from({ length: size }, () => Array(size).fill(0));
 
         for (let y = 0; y < size; y++) {
           for (let x = 0; x < size; x++) {
-            const v = board[y][x];
+            const v = effectiveBoard[y][x];
             if (v === 1) {
-              blackArea++;
+              blackStones++;
             } else if (v === 2) {
-              whiteArea++;
+              whiteStones++;
             } else if (!visited[y][x]) {
               const region = [];
               const borders = new Set();
@@ -3265,7 +3326,7 @@
                 const [cx, cy] = stack.pop();
                 region.push([cx, cy]);
                 for (const [nx, ny] of getNeighbors(cx, cy, size)) {
-                  const nv = board[ny][nx];
+                  const nv = effectiveBoard[ny][nx];
                   if (nv === 0 && !visited[ny][nx]) {
                     visited[ny][nx] = true;
                     stack.push([nx, ny]);
@@ -3275,16 +3336,29 @@
                 }
               }
               if (borders.size === 1) {
-                if (borders.has(1)) blackArea += region.length;
-                else if (borders.has(2)) whiteArea += region.length;
+                const owner = borders.has(1) ? 1 : 2;
+                for (const [rx, ry] of region) {
+                  territoryMap[ry][rx] = owner;
+                }
+                if (owner === 1) blackTerritory += region.length;
+                else whiteTerritory += region.length;
               }
             }
           }
         }
 
+        const blackArea = blackStones + blackTerritory;
+        const whiteArea = whiteStones + whiteTerritory;
         const whiteTotal = whiteArea + komi;
         const diff = blackArea - whiteTotal;
         return {
+          blackStones,
+          whiteStones,
+          blackTerritory,
+          whiteTerritory,
+          deadBlackCount,
+          deadWhiteCount,
+          territoryMap,
           blackArea,
           whiteArea,
           komi,
@@ -4601,6 +4675,18 @@
         copy.lastChatUid = copy.lastChatUid || null;
         copy.lastChatVaultCode = copy.lastChatVaultCode || null;
         copy.readBy = copy.readBy && typeof copy.readBy === 'object' ? copy.readBy : {};
+        if (copy.status === 'scoring') {
+          const sc = copy.scoringState && typeof copy.scoringState === 'object' ? copy.scoringState : {};
+          copy.scoringState = {
+            deadStones: sc.deadStones && typeof sc.deadStones === 'object' ? { ...sc.deadStones } : {},
+            agreedB: !!sc.agreedB,
+            agreedW: !!sc.agreedW,
+            updatedBy: sc.updatedBy || null,
+            updatedAt: Number(sc.updatedAt) || 0
+          };
+        } else {
+          copy.scoringState = null;
+        }
 
         if (copy.studyBranches && typeof copy.studyBranches === 'object') {
           Object.values(copy.studyBranches).forEach((br) => {
@@ -5509,6 +5595,9 @@
           } else if (!r.blackUid || !r.whiteUid || r.status === 'waiting') {
             category = 'waiting_seat';
             priority = 3;
+          } else if (r.status === 'scoring' && !isCurrentRoom) {
+            category = 'my_turn';
+            priority = 1;
           } else if (r.turn === myColor && !isCurrentRoom) {
             category = 'my_turn';
             priority = 1;
@@ -5731,7 +5820,7 @@
         grid.innerHTML = list.map((r) => {
           const isStudy = r.mode === 'study';
           const isWaitingMatch = isWaitingMatchRoom(r);
-          const isMatchPlaying = !isStudy && r.status === 'playing';
+          const isMatchPlaying = !isStudy && (r.status === 'playing' || r.status === 'scoring');
           const isHost = isRoomHost(r);
           const isStale = isRoomHiddenStale(r, now);
           const hasUnreadChat = hasRoomUnreadChat(r);
@@ -5835,6 +5924,8 @@
                 ? '<span class="w-2.5 h-2.5 rounded-full bg-white border border-stone-400 inline-block shrink-0"></span>'
                 : '';
             topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-stone-600 shrink-0">${winDot}<span>${winLbl}</span></span>`;
+          } else if (r.status === 'scoring') {
+            topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 shrink-0">${swordsIconSvg}<span>死棋確認中</span></span>`;
           } else if (isBetClosedLobby) {
             topLeftStatus = `<span class="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-900 shrink-0">${swordsIconSvg}<span>高手對弈中</span></span>`;
           } else {
@@ -6372,7 +6463,7 @@
           showToast('僅房主可刪除房間');
           return;
         }
-        if (state.mode === 'match' && state.status === 'playing') {
+        if (state.mode === 'match' && (state.status === 'playing' || state.status === 'scoring')) {
           showToast('對局進行中不可刪除房間');
           return;
         }
@@ -6389,7 +6480,7 @@
           showToast('僅房主可刪除此房間');
           return;
         }
-        if (target.mode === 'match' && target.status === 'playing') {
+        if (target.mode === 'match' && (target.status === 'playing' || target.status === 'scoring')) {
           showToast('對局進行中不可刪除房間');
           return;
         }
@@ -7408,7 +7499,11 @@
           return;
         }
         if (state.status === 'finished') {
-          showToast('本局已結束（可點擊下方「🌿 本地變化圖」進行覆盤推演）');
+          showToast('本局已結束（可點擊下方「試下」進行覆盤推演）');
+          return;
+        }
+        if (state.status === 'scoring') {
+          toggleScoringDeadStoneGroup(x, y);
           return;
         }
         if (!state.blackUid || !state.whiteUid) {
@@ -7442,7 +7537,7 @@
         const { x, y } = appState.pendingMove;
         appState.pendingMove = null;
         const role = getMyRole();
-        if (role === 'S' || appState.spectatorLocalMatch || state.turn !== role || state.status === 'finished') {
+        if (role === 'S' || appState.spectatorLocalMatch || state.turn !== role || state.status === 'finished' || state.status === 'scoring') {
           updateMatchPrimaryActionBar();
           drawBoard();
           return;
@@ -7495,7 +7590,7 @@
           showToast('請先點選「回到對局實況」再執行虛手');
           return;
         }
-        if (state.status === 'finished') return;
+        if (state.status === 'finished' || state.status === 'scoring') return;
         if (!state.blackUid || !state.whiteUid) {
           showToast('等待雙方入座後才可進行對弈');
           return;
@@ -7513,25 +7608,209 @@
         state.turn = role === 'B' ? 'W' : 'B';
 
         const who = role === 'B' ? '黑方' : '白方';
-        showBoardFloatingBubble(`✋ ${who}選擇虛手 (Pass)`);
         postSystemRoomNotice(`${who}虛手 (Pass)`);
 
         if (state.consecutivePasses >= 2) {
-          finishMatchByScoring();
+          enterMatchScoringPhase();
         } else {
+          showBoardFloatingBubble(`✋ ${who}選擇虛手 (Pass)`);
+          appState.lastNotifiedPassCount = state.consecutivePasses;
+          speakPassVoice(role);
           persistCurrentRoomAndSync(true);
           updateAllRoomUI();
         }
       }
 
-      function finishMatchByScoring() {
+      function enterMatchScoringPhase() {
+        if (!state || state.mode !== 'match') return;
+        const now = getServerNow();
+        appState.pendingMove = null;
+        appState.spectatorLocalMatch = null;
+        state.status = 'scoring';
+        state.pendingRequest = null;
+        state.scoringState = {
+          deadStones: {},
+          agreedB: false,
+          agreedW: false,
+          updatedBy: getMyRole() !== 'S' ? getMyRole() : null,
+          updatedAt: now
+        };
+        appState.lastNotifiedPassCount = state.consecutivePasses || 2;
+        showBoardFloatingBubble('雙方連續虛手，請點擊標記死棋並確認目數');
+        postSystemRoomNotice('雙方連續虛手，進入死棋確認階段（點擊死棋標記，雙方皆同意後正式判定勝負）');
+        persistCurrentRoomAndSync(true);
+        updateAllRoomUI();
+      }
+
+      function toggleScoringDeadStoneGroup(x, y) {
+        if (!state || state.mode !== 'match' || state.status !== 'scoring') return;
+        const role = getMyRole();
+        if (role === 'S') return;
+        if (!state.board || !state.board[y] || !state.board[y][x]) {
+          showToast('請點擊盤面上的死棋進行標記／取消');
+          return;
+        }
+        const grp = getGroupAndLiberties(state.board, x, y);
+        const stones = grp && Array.isArray(grp.stones) ? grp.stones : [[x, y]];
+        const sc = state.scoringState && typeof state.scoringState === 'object'
+          ? state.scoringState
+          : { deadStones: {}, agreedB: false, agreedW: false, updatedBy: null, updatedAt: 0 };
+        const nextDead = { ...(sc.deadStones || {}) };
+        const keyClicked = `${x},${y}`;
+        const markAsDead = !nextDead[keyClicked];
+        for (const [sx, sy] of stones) {
+          const k = `${sx},${sy}`;
+          if (markAsDead) nextDead[k] = true;
+          else delete nextDead[k];
+        }
+        const now = getServerNow();
+        state.scoringState = {
+          deadStones: nextDead,
+          agreedB: false,
+          agreedW: false,
+          updatedBy: role,
+          updatedAt: now
+        };
+        persistCurrentRoomAndSync(true);
+        updateAllRoomUI();
+      }
+
+      function clearScoringDeadStones() {
+        if (!state || state.mode !== 'match' || state.status !== 'scoring') return;
+        const role = getMyRole();
+        if (role === 'S') return;
+        state.scoringState = {
+          deadStones: {},
+          agreedB: false,
+          agreedW: false,
+          updatedBy: role,
+          updatedAt: getServerNow()
+        };
+        showToast('已清除所有死棋標記');
+        persistCurrentRoomAndSync(true);
+        updateAllRoomUI();
+      }
+
+      function resumeMatchFromScoring() {
+        if (!state || state.mode !== 'match' || state.status !== 'scoring') return;
+        const role = getMyRole();
+        if (role === 'S') return;
+        openCustomConfirm('對死活有爭議？確定要退出死棋確認並恢復對弈嗎？', () => {
+          if (!state || state.status !== 'scoring') return;
+          const who = role === 'B' ? '黑方' : '白方';
+          state.status = 'playing';
+          state.consecutivePasses = 0;
+          state.scoringState = null;
+          state.lastTickAt = getServerNow();
+          appState.lastNotifiedPassCount = 0;
+          postSystemRoomNotice(`${who}要求恢復對弈，請繼續下完爭議處`);
+          persistCurrentRoomAndSync(true);
+          updateAllRoomUI();
+        }, '恢復對弈');
+      }
+
+      async function toggleScoringAgreement() {
+        if (!state || state.mode !== 'match' || state.status !== 'scoring') return;
+        const role = getMyRole();
+        if (role === 'S') return;
+        const agreeKey = role === 'B' ? 'agreedB' : 'agreedW';
+        const curSc = state.scoringState && typeof state.scoringState === 'object'
+          ? state.scoringState
+          : { deadStones: {}, agreedB: false, agreedW: false };
+        const wantAgree = !curSc[agreeKey];
+
+        // 線上模式使用 RTDB Transaction 合併雙方同意狀態，防止同時點擊互相覆蓋
+        if (useFirebase && rtdb) {
+          const roomRef = getCloudRef(`rooms/${state.id}`);
+          let committedRoom = null;
+          let finalizedReason = '';
+          let didFinalize = false;
+          try {
+            const txRes = await withTimeout(
+              roomRef.transaction((raw) => {
+                if (raw === null) return null;
+                const data = normalizeRoomFromRemote(raw);
+                if (!data || data.mode !== 'match' || data.status !== 'scoring') {
+                  committedRoom = null;
+                  return;
+                }
+                const sc = data.scoringState && typeof data.scoringState === 'object'
+                  ? { ...data.scoringState, deadStones: { ...(data.scoringState.deadStones || {}) } }
+                  : { deadStones: {}, agreedB: false, agreedW: false, updatedBy: null, updatedAt: 0 };
+                sc[agreeKey] = wantAgree;
+                const now = getServerNow();
+                sc.updatedAt = now;
+
+                if (sc.agreedB && sc.agreedW) {
+                  const komi = data.boardSize === 19 ? 7.5 : 5.5;
+                  const score = computeChineseScore(data.board, komi, sc.deadStones);
+                  data.status = 'finished';
+                  data.scoringState = null;
+                  data.pendingRequest = null;
+                  const deadNote = (score.deadBlackCount + score.deadWhiteCount) > 0
+                    ? `（去除死子 黑${score.deadBlackCount}/白${score.deadWhiteCount}）`
+                    : '';
+                  data.result = {
+                    winner: score.winner,
+                    reason: `雙方確認數子${deadNote}：黑 ${score.blackArea} 子 vs 白 ${score.whiteArea} + 貼目 ${komi} = ${score.whiteTotal} 子，${score.winner === 'B' ? '黑勝' : '白勝'} ${score.margin} 子`
+                  };
+                  didFinalize = true;
+                  finalizedReason = data.result.reason;
+                } else {
+                  data.scoringState = sc;
+                  didFinalize = false;
+                }
+                data.updatedAt = now;
+                data.lastActivityAt = now;
+                committedRoom = data;
+                return sanitizeForRtdb(serializeRoomForFirestore(data));
+              }),
+              8000,
+              'WRITE_TIMEOUT'
+            );
+
+            if (!txRes || !txRes.committed || !committedRoom) return;
+            const summary = buildRoomSummary(committedRoom);
+            if (summary) {
+              cloudSetDoc('room_summaries', committedRoom.id, summary).catch(() => {});
+            }
+            if (didFinalize) {
+              settleFinishedMatchVaultStats();
+              postSystemRoomNotice(`終局結果：${finalizedReason}`);
+            } else {
+              const who = role === 'B' ? '黑方' : '白方';
+              showToast(wantAgree ? '已送出同意，等待對手確認點目結果' : '已取消同意');
+              postSystemRoomNotice(wantAgree ? `${who}已同意目前點目結果` : `${who}取消了點目同意`);
+            }
+            applyIncomingRoomSnapshot(committedRoom);
+          } catch (err) {
+            showToast(`操作失敗：${formatFirebaseError(err)}`);
+          }
+          return;
+        }
+
+        // 離線本機模式備援
+        const nextSc = { ...curSc, [agreeKey]: wantAgree, updatedAt: getServerNow() };
+        if (nextSc.agreedB && nextSc.agreedW) {
+          finishMatchByScoring(nextSc.deadStones);
+        } else {
+          state.scoringState = nextSc;
+          updateAllRoomUI();
+        }
+      }
+
+      function finishMatchByScoring(deadStonesMap = null) {
         if (!state) return;
         const komi = state.boardSize === 19 ? 7.5 : 5.5;
-        const score = computeChineseScore(state.board, komi);
+        const score = computeChineseScore(state.board, komi, deadStonesMap);
         state.status = 'finished';
+        state.scoringState = null;
+        const deadNote = (score.deadBlackCount + score.deadWhiteCount) > 0
+          ? `（去除死子 黑${score.deadBlackCount}/白${score.deadWhiteCount}）`
+          : '';
         state.result = {
           winner: score.winner,
-          reason: `雙方連續虛手數子：黑 ${score.blackArea} 子 vs 白 ${score.whiteArea} + 貼目 ${komi} = ${score.whiteTotal} 子，${score.winner === 'B' ? '黑勝' : '白勝'} ${score.margin} 子`
+          reason: `雙方確認數子${deadNote}：黑 ${score.blackArea} 子 vs 白 ${score.whiteArea} + 貼目 ${komi} = ${score.whiteTotal} 子，${score.winner === 'B' ? '黑勝' : '白勝'} ${score.margin} 子`
         };
         settleFinishedMatchVaultStats();
         postSystemRoomNotice(`終局結果：${state.result.reason}`);
@@ -7553,6 +7832,7 @@
           const loserName = role === 'B' ? '黑方' : '白方';
           appState.spectatorLocalMatch = null;
           state.status = 'finished';
+          state.scoringState = null;
           state.result = {
             winner,
             reason: `${loserName}中盤認輸，${winner === 'B' ? '黑方' : '白方'}勝`
@@ -7591,6 +7871,10 @@
         }
         if (state.status === 'finished') {
           showToast('對局已結束');
+          return;
+        }
+        if (state.status === 'scoring') {
+          showToast('死棋確認階段請直接點擊「恢復對弈」');
           return;
         }
         if (!(state.moves || []).length) {
@@ -7729,6 +8013,7 @@
         state.consecutivePasses = 0;
         state.turn = 'B';
         state.result = null;
+        state.scoringState = null;
         state.statsRecorded = false;
         state.matchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1)) + 1;
         state.pendingRequest = null;
@@ -9996,13 +10281,22 @@
 
         const showNum = isStudy ? true : appState.showMoveNumbers;
 
-        // 7. 立體黑白棋子繪製
+        const isScoringVisual = !isStudy && !isMatchLocal && state.status === 'scoring';
+        const scoringDeadMap = isScoringVisual && state.scoringState && state.scoringState.deadStones
+          ? state.scoringState.deadStones
+          : null;
+
+        // 7. 立體黑白棋子繪製（死棋確認階段中已標記之死子呈現半透明與紅色 ✕）
         for (let y = 0; y < size; y++) {
           for (let x = 0; x < size; x++) {
             const val = board[y][x];
             if (!val) continue;
             const cx = padding + x * cellSize;
             const cy = padding + y * cellSize;
+            const isDeadMarked = !!(scoringDeadMap && scoringDeadMap[`${x},${y}`]);
+
+            ctx.save();
+            if (isDeadMarked) ctx.globalAlpha = 0.38;
 
             ctx.beginPath();
             ctx.arc(cx + stoneR * 0.08, cy + stoneR * 0.11, stoneR * 0.99, 0, Math.PI * 2);
@@ -10040,12 +10334,59 @@
             }
 
             const num = moveNumMap.get(`${x},${y}`);
-            if (showNum && num) {
+            if (showNum && num && !isDeadMarked) {
               ctx.fillStyle = val === 1 ? '#fafafa' : '#18181b';
               ctx.font = `700 ${Math.max(8, Math.floor(stoneR * 0.84))}px -apple-system, BlinkMacSystemFont, sans-serif`;
               ctx.textAlign = 'center';
               ctx.textBaseline = 'middle';
               ctx.fillText(String(num), cx, cy + 0.5);
+            }
+            ctx.restore();
+
+            if (isDeadMarked) {
+              const xr = stoneR * 0.46;
+              ctx.save();
+              ctx.strokeStyle = '#dc2626';
+              ctx.lineWidth = Math.max(2, stoneR * 0.18);
+              ctx.lineCap = 'round';
+              ctx.beginPath();
+              ctx.moveTo(cx - xr, cy - xr);
+              ctx.lineTo(cx + xr, cy + xr);
+              ctx.moveTo(cx + xr, cy - xr);
+              ctx.lineTo(cx - xr, cy + xr);
+              ctx.stroke();
+              ctx.restore();
+            }
+          }
+        }
+
+        // 7.5 死棋確認階段：即時繪製黑白實地小方塊（含已移除死子佔位）
+        if (isScoringVisual) {
+          const komiSc = size === 19 ? 7.5 : 5.5;
+          const scRes = computeChineseScore(board, komiSc, scoringDeadMap);
+          const boxSize = cellSize * 0.34;
+          const half = boxSize / 2;
+          for (let y = 0; y < size; y++) {
+            for (let x = 0; x < size; x++) {
+              const owner = scRes.territoryMap[y][x];
+              if (!owner) continue;
+              const cx = padding + x * cellSize;
+              const cy = padding + y * cellSize;
+              ctx.save();
+              if (owner === 1) {
+                ctx.fillStyle = 'rgba(17, 24, 39, 0.82)';
+                ctx.fillRect(cx - half, cy - half, boxSize, boxSize);
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.7)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(cx - half, cy - half, boxSize, boxSize);
+              } else {
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.92)';
+                ctx.fillRect(cx - half, cy - half, boxSize, boxSize);
+                ctx.strokeStyle = 'rgba(28, 25, 23, 0.65)';
+                ctx.lineWidth = 1;
+                ctx.strokeRect(cx - half, cy - half, boxSize, boxSize);
+              }
+              ctx.restore();
             }
           }
         }
@@ -10254,7 +10595,7 @@
         const studyMetaEl = document.getElementById('study-panel-meta');
         const delBtn = document.getElementById('delete-room-btn');
         const delHint = document.getElementById('delete-room-disabled-hint');
-        const isMatchPlaying = !isStudy && state.status === 'playing';
+        const isMatchPlaying = !isStudy && (state.status === 'playing' || state.status === 'scoring');
         if (titleEl) titleEl.textContent = state.title || '圍棋對弈室';
         if (studyTitleEl) studyTitleEl.textContent = state.title || '擺盤研究室';
         if (studyMetaEl) studyMetaEl.textContent = `${state.boardSize || 19}路擺盤研究 · #${state.code || ''}`;
@@ -10371,7 +10712,12 @@
         if (!isStudy && (state.consecutivePasses || 0) > appState.lastNotifiedPassCount) {
           const lastM = (state.moves || [])[state.moves.length - 1];
           if (lastM && lastM.pass) {
-            showBoardFloatingBubble(`✋ ${lastM.color === 'B' ? '黑方' : '白方'}選擇虛手 (Pass)`);
+            if ((state.consecutivePasses || 0) === 1 && state.status === 'playing') {
+              showBoardFloatingBubble(`✋ ${lastM.color === 'B' ? '黑方' : '白方'}選擇虛手 (Pass)`);
+              speakPassVoice(lastM.color);
+            } else if (state.status === 'scoring') {
+              showBoardFloatingBubble('雙方連續虛手，進入死棋確認階段');
+            }
           }
         }
         appState.lastNotifiedPassCount = state.consecutivePasses || 0;
@@ -10434,9 +10780,11 @@
               ? (isMyTurnNow ? `🔔輪到您 · 推演${specRender.cursor}/${specRender.totalMoves}` : `推演 ${specRender.cursor}/${specRender.totalMoves}`)
               : isFinished
                 ? getMatchFinishedLabel(state)
-                : (!state.blackUid || !state.whiteUid)
-                  ? '等待入座'
-                  : `第 ${moveCount + 1} 手`;
+                : state.status === 'scoring'
+                  ? '死棋確認中'
+                  : (!state.blackUid || !state.whiteUid)
+                    ? '等待入座'
+                    : `第 ${moveCount + 1} 手`;
           }
         } else {
           const dotColor = (isFinished && (winColor === 'B' || winColor === 'W')) ? winColor : (state.turn || 'B');
@@ -10446,10 +10794,62 @@
           if (centerTextEl) {
             centerTextEl.textContent = isFinished
               ? getMatchFinishedLabel(state)
-              : (!state.blackUid || !state.whiteUid)
-                ? '等待入座'
-                : `第 ${moveCount + 1} 手`;
+              : state.status === 'scoring'
+                ? '死棋確認中'
+                : (!state.blackUid || !state.whiteUid)
+                  ? '等待入座'
+                  : `第 ${moveCount + 1} 手`;
           }
+        }
+      }
+
+      function updateMatchScoringBarUI() {
+        const scoringBar = document.getElementById('match-scoring-bar');
+        if (!scoringBar || !state || state.mode !== 'match' || state.status !== 'scoring') {
+          scoringBar?.classList.add('hidden');
+          return;
+        }
+        scoringBar.classList.remove('hidden');
+        const role = getMyRole();
+        const isPlayer = role === 'B' || role === 'W';
+        const sc = state.scoringState && typeof state.scoringState === 'object'
+          ? state.scoringState
+          : { deadStones: {}, agreedB: false, agreedW: false };
+        const komi = state.boardSize === 19 ? 7.5 : 5.5;
+        const score = computeChineseScore(state.board, komi, sc.deadStones);
+
+        const summaryEl = document.getElementById('scoring-score-summary');
+        if (summaryEl) {
+          summaryEl.textContent = `黑 ${score.blackArea} 子 vs 白 ${score.whiteArea} + ${komi} = ${score.whiteTotal} 子 · ${score.winner === 'B' ? '黑勝' : '白勝'} ${score.margin} 子`;
+        }
+        const deadCountEl = document.getElementById('scoring-dead-count');
+        if (deadCountEl) {
+          deadCountEl.textContent = `死子：黑 ${score.deadBlackCount} · 白 ${score.deadWhiteCount}`;
+        }
+        const hintEl = document.getElementById('scoring-hint-text');
+        if (hintEl) {
+          hintEl.textContent = isPlayer ? '點擊盤面死棋標記／取消（計時暫停）' : '雙方確認死棋中（計時暫停）';
+        }
+        const agreeBEl = document.getElementById('scoring-agree-b-badge');
+        if (agreeBEl) {
+          agreeBEl.textContent = sc.agreedB ? '已同意 ✓' : '待確認';
+          agreeBEl.className = sc.agreedB ? 'font-bold text-emerald-700' : 'font-bold text-stone-400';
+        }
+        const agreeWEl = document.getElementById('scoring-agree-w-badge');
+        if (agreeWEl) {
+          agreeWEl.textContent = sc.agreedW ? '已同意 ✓' : '待確認';
+          agreeWEl.className = sc.agreedW ? 'font-bold text-emerald-700' : 'font-bold text-stone-400';
+        }
+
+        document.getElementById('scoring-player-actions')?.classList.toggle('hidden', !isPlayer);
+        document.getElementById('scoring-spectator-note')?.classList.toggle('hidden', isPlayer);
+        const agreeBtn = document.getElementById('scoring-agree-btn');
+        if (agreeBtn && isPlayer) {
+          const myAgreed = role === 'B' ? !!sc.agreedB : !!sc.agreedW;
+          agreeBtn.textContent = myAgreed ? '已同意（點擊取消）' : '同意點目結果';
+          agreeBtn.className = myAgreed
+            ? 'col-span-2 py-2 px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs sm:text-sm shadow-xs transition'
+            : 'col-span-2 py-2 px-3 rounded-xl bg-amber-700 hover:bg-amber-800 text-white font-bold text-xs sm:text-sm shadow-xs transition';
         }
       }
 
@@ -10457,6 +10857,7 @@
         if (!state || state.mode !== 'match') return;
         const passBar = document.getElementById('match-pass-bar');
         const confirmBar = document.getElementById('match-confirm-bar');
+        const scoringBar = document.getElementById('match-scoring-bar');
         const specControls = document.getElementById('match-spectator-controls');
         const openSeatsBar = document.getElementById('match-open-seats-bar');
 
@@ -10473,6 +10874,15 @@
         } else {
           openSeatsBar?.classList.add('hidden');
         }
+
+        if (state.status === 'scoring' && !appState.spectatorLocalMatch) {
+          passBar?.classList.add('hidden');
+          confirmBar?.classList.add('hidden');
+          specControls?.classList.add('hidden');
+          updateMatchScoringBarUI();
+          return;
+        }
+        scoringBar?.classList.add('hidden');
 
         if (isLocalVarMode) {
           passBar?.classList.add('hidden');
@@ -10809,6 +11219,9 @@
 
         if (room.status === 'finished') {
           return { state: 'finished', actualMoves, blackGames, whiteGames, minGames, cutoffMoves };
+        }
+        if (room.status === 'scoring') {
+          return { state: 'closed', actualMoves, blackGames, whiteGames, minGames, cutoffMoves, reason: '對局進入死棋確認階段，已停止下注' };
         }
 
         // 等待入席階段：只要已入席那方已滿 50 盤，即標記為 waiting_candidate
@@ -11759,7 +12172,7 @@
             e.stopPropagation();
             const rid = delBtn.dataset.deleteRoomLobby;
             const targetRoom = appState.rooms[rid];
-            if (delBtn.disabled || (targetRoom && targetRoom.mode === 'match' && targetRoom.status === 'playing')) {
+            if (delBtn.disabled || (targetRoom && targetRoom.mode === 'match' && (targetRoom.status === 'playing' || targetRoom.status === 'scoring'))) {
               showToast('對局進行中不可刪除房間');
               return;
             }
@@ -11880,6 +12293,9 @@
 
         // 對弈室快捷操作列、本地變化圖導覽列與選手卡事件
         document.getElementById('board-pass-btn')?.addEventListener('click', handleMatchPass);
+        document.getElementById('scoring-agree-btn')?.addEventListener('click', toggleScoringAgreement);
+        document.getElementById('scoring-clear-dead-btn')?.addEventListener('click', clearScoringDeadStones);
+        document.getElementById('scoring-resume-btn')?.addEventListener('click', resumeMatchFromScoring);
         document.getElementById('player-open-local-var-btn')?.addEventListener('click', openPlayerMatchLocalVariation);
         document.getElementById('confirm-move-btn')?.addEventListener('click', confirmPendingMatchMove);
         document.getElementById('cancel-move-btn')?.addEventListener('click', cancelPendingMatchMove);
