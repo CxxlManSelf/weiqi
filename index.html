@@ -309,7 +309,15 @@
             <span id="turn-stone-indicator" class="w-3 h-3 rounded-full bg-[#1C1917] border border-stone-400 shrink-0"></span>
             <span id="turn-status-text" class="font-bold text-stone-900 truncate">主線 · 第 0 / 0 手</span>
           </div>
-          <span id="turn-sub-hint" class="text-[11px] text-stone-500 shrink-0">點擊交叉點研究</span>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="turn-sub-hint" class="hidden sm:inline text-[11px] text-stone-500">點擊交叉點研究</span>
+            <button id="study-toggle-move-numbers-btn" type="button" title="僅切換本機棋盤手數顯示，不影響房內其他棋友" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-[#FAF8F4] hover:bg-stone-100 border border-stone-300/90 text-[11px] font-semibold text-stone-800 select-none transition">
+              <span>手數</span>
+              <span id="study-switch-move-num-track" class="relative inline-block w-7 h-4 rounded-full bg-[#1C1917] transition-colors">
+                <span id="study-switch-move-num-dot" class="absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow translate-x-3 transition-transform"></span>
+              </span>
+            </button>
+          </div>
         </div>
 
         <!-- 雙人對弈室單排整合計時列（緊湊低高度，確保桌機版完整露出棋盤下方操作按鈕） -->
@@ -3544,6 +3552,13 @@
         unreadRoomChatCount: 0,
         loadedRoomMessages: [],
         showMoveNumbers: false,
+        showStudyMoveNumbers: (() => {
+          try {
+            const raw = localStorage.getItem('weiqi_study_show_move_numbers_v1');
+            if (raw === '0' || raw === 'false') return false;
+          } catch (e) {}
+          return true;
+        })(),
         showTerritoryOverlay: false,
         clockTickSound: loadSavedVoiceSoundPref(),
         lastClockTickAudioKey: '',
@@ -10564,7 +10579,7 @@
             : (state.moves || []);
         const moveNumMap = computeMoveNumberMap(movesList, offset);
 
-        const showNum = isStudy ? true : appState.showMoveNumbers;
+        const showNum = isStudy ? !!appState.showStudyMoveNumbers : !!appState.showMoveNumbers;
 
         const isScoringVisual = !isStudy && !isMatchLocal && state.status === 'scoring';
         const scoringDeadMap = isScoringVisual && state.scoringState && state.scoringState.deadStones
@@ -11960,8 +11975,19 @@
         }
       }
 
+      function updateStudyMoveNumbersToggleUI() {
+        const on = !!appState.showStudyMoveNumbers;
+        const track = document.getElementById('study-switch-move-num-track');
+        const dot = document.getElementById('study-switch-move-num-dot');
+        if (track && dot) {
+          track.className = `relative inline-block w-7 h-4 rounded-full transition-colors ${on ? 'bg-[#1C1917]' : 'bg-stone-300'}`;
+          dot.className = `absolute top-0.5 left-0.5 w-3 h-3 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-3' : ''}`;
+        }
+      }
+
       function updateStudyPanelUI() {
         if (!state || state.mode !== 'study') return;
+        updateStudyMoveNumbersToggleUI();
         const renderInfo = getStudyRenderState();
         const branch = renderInfo.branch;
         const isPresenter = isStudyPresenter();
@@ -12627,6 +12653,15 @@
         document.getElementById('toggle-move-numbers-btn')?.addEventListener('click', () => {
           appState.showMoveNumbers = !appState.showMoveNumbers;
           updateMatchPanelUI();
+          drawBoard();
+        });
+
+        document.getElementById('study-toggle-move-numbers-btn')?.addEventListener('click', () => {
+          appState.showStudyMoveNumbers = !appState.showStudyMoveNumbers;
+          try {
+            localStorage.setItem('weiqi_study_show_move_numbers_v1', appState.showStudyMoveNumbers ? '1' : '0');
+          } catch (e) {}
+          updateStudyMoveNumbersToggleUI();
           drawBoard();
         });
 
