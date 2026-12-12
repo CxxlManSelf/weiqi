@@ -399,9 +399,10 @@
               <button id="match-spec-del-branch-btn" type="button" title="刪除此本地變化" class="hidden w-7 h-7 rounded-lg bg-[#FAF8F4] hover:bg-rose-50 border border-stone-200 text-stone-500 hover:text-rose-600 text-xs font-bold shrink-0 flex items-center justify-center transition">✕</button>
             </div>
 
-            <div class="flex items-center justify-between gap-2 pt-1 border-t border-stone-200/80">
+            <div class="flex items-center justify-between gap-1.5 pt-1 border-t border-stone-200/80 flex-wrap sm:flex-nowrap">
               <span id="match-spec-local-hint" class="text-[11px] text-stone-400 truncate">點擊棋盤即可在本端試下變化</span>
-              <button id="match-spec-return-live-btn" type="button" class="hidden flex-1 py-1.5 px-3 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition flex items-center justify-center">回到對局實況</button>
+              <button id="match-spec-return-live-btn" type="button" class="hidden flex-1 py-1.5 px-2.5 rounded-lg bg-amber-700 hover:bg-amber-800 text-white text-xs font-bold whitespace-nowrap transition flex items-center justify-center">回到對局實況</button>
+              <button id="match-spec-share-chat-btn" type="button" class="hidden px-2.5 py-1.5 rounded-lg bg-[#1C1917] hover:bg-stone-800 text-white text-xs font-bold whitespace-nowrap shrink-0 transition">貼到聊天室</button>
               <button id="match-spec-add-branch-btn" type="button" class="px-2.5 py-1.5 rounded-lg bg-white hover:bg-stone-50 border border-stone-300 text-stone-800 text-xs font-semibold whitespace-nowrap shrink-0 transition">＋ 新變化</button>
             </div>
           </div>
@@ -6414,6 +6415,7 @@
         appState.spectatorLocalMatch = null;
         appState.roomMembers = {};
         appState.lastAnnouncedMatchStartKey = '';
+        lastChatVisibilitySignature = '';
         cancelAllVoiceSpeech();
 
         if (studyCursorSyncTimer) {
@@ -7017,6 +7019,42 @@
       });
 
       // ==================== 7. 房內即時聊天室、持續型未讀標示與盤面註釋連動 ====================
+      let lastChatVisibilitySignature = '';
+
+      // 檢查房內聊天訊息（特別是對弈室分享的變化圖）對目前角色是否可見：
+      // - 非變化圖訊息：全員可見
+      // - 終局後（status === 'finished'）：全員可見
+      // - 對弈未結束前：觀棋者全部可見；黑方／白方對弈者僅可見自己貼出的變化圖（其餘完全隱形）
+      function isRoomChatMessageVisibleToMe(msg, room = state) {
+        if (!msg || typeof msg !== 'object') return false;
+        if (msg.type !== 'variation') return true;
+        if (!room || room.mode !== 'match') return true;
+        if (room.status === 'finished') return true;
+
+        const myUid = getMyUid();
+        const myVault = getMyVaultCode();
+        const isBlack = doesSeatMatchMe(room, 'B');
+        const isWhite = doesSeatMatchMe(room, 'W');
+        if (!isBlack && !isWhite) {
+          // 觀棋者全部都看得見
+          return true;
+        }
+        const msgVault = normalizeVaultCode(msg.vaultCode || '');
+        if (msgVault && myVault && msgVault === myVault) return true;
+        if (!msgVault && msg.uid && msg.uid === myUid) return true;
+        return false;
+      }
+
+      function rerenderVisibleRoomChatMessages() {
+        const box = document.getElementById('room-chat-messages');
+        if (!box) return;
+        box.innerHTML = '';
+        renderedRoomChatIds.clear();
+        const list = (appState.loadedRoomMessages || []).slice().sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+        list.forEach((m) => appendRoomChatMessage(m, false));
+        recomputeRoomUnreadFromStateAndMessages();
+      }
+
       function recomputeRoomUnreadFromStateAndMessages() {
         if (!state) return;
         const myReadAt = getMyRoomReadAt(state);
@@ -7025,6 +7063,7 @@
 
         const unreadMsgs = (appState.loadedRoomMessages || []).filter((m) => {
           if (!m || m.uid === 'system') return false;
+          if (!isRoomChatMessageVisibleToMe(m, state)) return false;
           const mVault = normalizeVaultCode(m.vaultCode || '');
           if (mVault && myVault && mVault === myVault) return false;
           if (!mVault && m.uid === myUid) return false;
@@ -7265,6 +7304,8 @@
 
       function appendRoomChatMessage(msg, isIncoming = true) {
         if (!msg || !msg.id || renderedRoomChatIds.has(msg.id)) return;
+        // 對弈中不可見的變化圖完全隱形（不渲染、不標記已渲染、不觸發未讀提醒），待終局後自動解鎖浮現
+        if (!isRoomChatMessageVisibleToMe(msg, state)) return;
         renderedRoomChatIds.add(msg.id);
 
         if (state && msg.createdAt && msg.createdAt > (state.lastActivityAt || 0)) {
@@ -7287,6 +7328,32 @@
         if (isSystem) {
           wrapper.className = 'text-center my-1';
           wrapper.innerHTML = `<span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-100/80 text-amber-900 text-[11px] font-medium">${escapeHtml(msg.text)}</span>`;
+        } else if (msg.type === 'variation') {
+          const varName = String(msg.variationName || `${msg.name || '棋友'}變化圖`).trim();
+          const forkStep = Math.max(0, Number(msg.forkStep) || 0);
+          const totalMoves = Array.isArray(msg.moves) ? msg.moves.length : (Number(msg.totalMoves) || 0);
+          const addedCount = Math.max(1, Number(msg.addedCount) || Math.max(1, totalMoves - forkStep));
+          const roleTag = msg.senderRole === 'B' ? '黑方' : msg.senderRole === 'W' ? '白方' : '觀棋';
+          const hiddenHint = state && state.mode === 'match' && state.status !== 'finished' && isMe
+            ? (msg.senderRole === 'B' || msg.senderRole === 'W' ? ' · 對手終局後可見' : ' · 棋手終局後可見')
+            : '';
+          wrapper.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
+          wrapper.innerHTML = `
+            <div class="text-[10px] text-stone-400 mb-0.5 px-1">${escapeHtml(msg.name || '棋友')}（${roleTag}）· ${timeStr}${hiddenHint}</div>
+            <div class="p-2.5 rounded-2xl max-w-[92%] space-y-1.5 shadow-2xs ${isMe ? 'bg-[#1C1917] text-white rounded-tr-xs' : 'bg-amber-50/90 border border-amber-300 text-stone-900 rounded-tl-xs'}">
+              <div class="flex items-center justify-between gap-2 text-xs font-bold ${isMe ? 'text-amber-300' : 'text-amber-900'}">
+                <span class="truncate">🌿 ${escapeHtml(varName)}</span>
+              </div>
+              <div class="text-[11px] ${isMe ? 'text-stone-300' : 'text-stone-600'}">第 ${forkStep} 手起 · 推演 ${addedCount} 手（共 ${totalMoves} 手）</div>
+              <button type="button" class="var-load-btn w-full py-1.5 px-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-1 ${isMe ? 'bg-amber-700 hover:bg-amber-600 text-white' : 'bg-white hover:bg-amber-100 border border-amber-300 text-amber-900'}">
+                在棋盤查看此變化圖
+              </button>
+            </div>`;
+          wrapper.querySelector('.var-load-btn')?.addEventListener('click', () => {
+            if (state && state.mode === 'match') {
+              loadSharedVariationIntoLocalMatch(msg);
+            }
+          });
         } else if (msg.type === 'note') {
           const bindLabel = `🌿 ${escapeHtml(msg.branchName || '主線')} · 第 ${Number(msg.cursor) || 0} 手`;
           wrapper.className = `flex flex-col ${isMe ? 'items-end' : 'items-start'}`;
@@ -8531,6 +8598,169 @@
         showToast('已刪除此本地變化圖');
       }
 
+      function moveStepSignature(m) {
+        if (!m || typeof m !== 'object') return '';
+        const col = m.color === 'W' ? 'W' : 'B';
+        if (m.pass || Number(m.x) < 0 || Number(m.y) < 0) return `${col}:PASS`;
+        return `${col}:${Number(m.x)},${Number(m.y)}`;
+      }
+
+      function computeVariationDiffFromLive(branchMoves, liveMoves) {
+        const bList = Array.isArray(branchMoves) ? branchMoves : [];
+        const lList = Array.isArray(liveMoves) ? liveMoves : [];
+        let common = 0;
+        const minLen = Math.min(bList.length, lList.length);
+        while (common < minLen && moveStepSignature(bList[common]) === moveStepSignature(lList[common])) {
+          common++;
+        }
+        return {
+          forkStep: common,
+          addedCount: bList.length - common,
+          hasNewMoves: bList.length > common
+        };
+      }
+
+      function computeNextSenderVariationName(senderName, senderVault, senderUid, matchRound) {
+        const cleanName = String(senderName || '棋友').trim() || '棋友';
+        const targetRound = Math.max(1, Math.floor(Number(matchRound) || 1));
+        const normVault = normalizeVaultCode(senderVault || '');
+        const existingCount = (appState.loadedRoomMessages || []).filter((m) => {
+          if (!m || m.type !== 'variation') return false;
+          const mRound = Math.max(1, Math.floor(Number(m.matchRound) || 1));
+          if (mRound !== targetRound) return false;
+          const mv = normalizeVaultCode(m.vaultCode || '');
+          if (normVault && mv) return mv === normVault;
+          if (senderUid && m.uid) return m.uid === senderUid;
+          return String(m.name || '').trim() === cleanName;
+        }).length;
+        return `${cleanName}變化圖${existingCount + 1}`;
+      }
+
+      function shareActiveMatchVariationToChat() {
+        if (!state || state.mode !== 'match' || !appState.spectatorLocalMatch) return;
+        if (!useFirebase) {
+          showToast('⚠️ Firebase 尚未連線，無法分享變化圖');
+          return;
+        }
+        const loc = appState.spectatorLocalMatch;
+        const br = loc.branches[loc.activeBranchId];
+        if (!br || br.id === 'live_main') {
+          showToast('請先在棋盤試下建立本地變化圖，再貼到聊天室');
+          return;
+        }
+        const diff = computeVariationDiffFromLive(br.moves, state.moves || []);
+        if (!diff.hasNewMoves) {
+          showToast('此變化圖尚未推演新招（與實戰主線相同），請先落子推演後再分享');
+          return;
+        }
+
+        const now = Date.now();
+        const myUid = getMyUid();
+        const myVault = getMyVaultCode();
+        const myName = getMyNickname();
+        const myRole = getMyRole();
+        const matchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1));
+        const variationName = computeNextSenderVariationName(myName, myVault, myUid, matchRound);
+        const size = state.boardSize || 19;
+        const compactMoves = (br.moves || []).map((m) => {
+          const isPass = !m || m.pass || Number(m.x) < 0 || Number(m.y) < 0;
+          return {
+            color: m && m.color === 'W' ? 'W' : 'B',
+            x: isPass ? -1 : Number(m.x),
+            y: isPass ? -1 : Number(m.y),
+            pass: isPass,
+            coord: isPass ? '虛手' : getCoordLabel(Number(m.x), Number(m.y), size)
+          };
+        });
+
+        const msg = {
+          id: generateId('var'),
+          roomId: state.id,
+          type: 'variation',
+          matchRound,
+          uid: myUid,
+          vaultCode: myVault,
+          name: myName,
+          senderRole: myRole,
+          variationName,
+          forkStep: diff.forkStep,
+          addedCount: diff.addedCount,
+          totalMoves: compactMoves.length,
+          moves: compactMoves,
+          text: `分享了「${variationName}」（第 ${diff.forkStep} 手起，推演 ${diff.addedCount} 手）`,
+          createdAt: now
+        };
+
+        // 同步寫入本機已載入清單，確保立即計數與立即可存進 SGF
+        if (!Array.isArray(appState.loadedRoomMessages)) appState.loadedRoomMessages = [];
+        appState.loadedRoomMessages.push(msg);
+        appendRoomChatMessage(msg, false);
+
+        // 僅在已終局（全員皆可見）時才更新 lastChatAt；對弈中不更新 lastChatAt 以免對局雙方出現未讀紅點
+        if (state.status === 'finished') {
+          const myVaultKey = encodeRtdbKey(myVault);
+          state.lastChatAt = now;
+          state.lastChatUid = myUid;
+          state.lastChatVaultCode = myVault;
+          if (!state.readBy || typeof state.readBy !== 'object') state.readBy = {};
+          state.readBy[myVaultKey] = now;
+          persistCurrentRoomAndSync(true);
+        }
+
+        cloudSetDoc(`room_messages/${state.id}`, msg.id, msg).catch((err) => {
+          showToast(`⚠️ 變化圖發送失敗：${formatFirebaseError(err)}`);
+        });
+
+        const privacyNote = state.status === 'finished'
+          ? ''
+          : (myRole === 'S' ? '（對局雙方將於終局後可見）' : '（對手將於終局後可見）');
+        showToast(`已將「${variationName}」貼到聊天室${privacyNote}`, 3200);
+      }
+
+      function loadSharedVariationIntoLocalMatch(msg) {
+        if (!state || state.mode !== 'match' || !msg) return;
+        const rawMoves = normalizeArrayFromRtdb(msg.moves);
+        if (!rawMoves.length) {
+          showToast('此變化圖沒有有效著法');
+          return;
+        }
+        const size = state.boardSize || 19;
+        const cleanedMoves = rawMoves.map((m) => {
+          const isPass = !m || m.pass || Number(m.x) < 0 || Number(m.y) < 0;
+          return {
+            color: m && m.color === 'W' ? 'W' : 'B',
+            x: isPass ? -1 : Number(m.x),
+            y: isPass ? -1 : Number(m.y),
+            pass: isPass,
+            coord: isPass ? '虛手' : (m.coord || getCoordLabel(Number(m.x), Number(m.y), size))
+          };
+        });
+
+        activateSpectatorLocalMatch('live_main', (state.moves || []).length, getMyRole() !== 'S');
+        const loc = appState.spectatorLocalMatch;
+        const branchId = `shared_${msg.id}`;
+        const varName = String(msg.variationName || `${msg.name || '棋友'}變化圖`).trim();
+        if (!loc.branches[branchId]) {
+          loc.branches[branchId] = {
+            id: branchId,
+            name: varName,
+            isLiveClone: false,
+            isSharedFromChat: true,
+            moves: cleanedMoves,
+            cursor: cleanedMoves.length
+          };
+        } else {
+          loc.branches[branchId].cursor = cleanedMoves.length;
+        }
+        loc.activeBranchId = branchId;
+        updateAllRoomUI();
+        const forkStep = Math.max(0, Number(msg.forkStep) || 0);
+        showToast(`已載入「${varName}」（第 ${forkStep} 手起，共 ${cleanedMoves.length} 手），可用 ◀ ▶ 步進瀏覽`, 3200);
+        if (window.innerWidth < 1024) {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+      }
+
       function handleMatchSpectatorBoardTap(x, y) {
         if (!state || state.mode !== 'match') return;
         const role = getMyRole();
@@ -9398,7 +9628,7 @@
         return `S:B=${(node.addB || []).join(',')}|W=${(node.addW || []).join(',')}|E=${(node.addE || []).join(',')}|PL=${node.nextTurn || ''}`;
       }
 
-      function formatSgfNodeProps(node, nodeName = '') {
+      function formatSgfNodeProps(node, nodeName = '', includeNameComment = false) {
         let out = '';
         if (node) {
           if (node.kind === 'move') {
@@ -9414,7 +9644,11 @@
           }
         }
         if (nodeName) {
-          out += `N[${escapeSgfText(nodeName)}]`;
+          const esc = escapeSgfText(nodeName);
+          out += `N[${esc}]`;
+          if (includeNameComment && nodeName !== '主線') {
+            out += `C[${esc}]`;
+          }
         }
         return out;
       }
@@ -9429,33 +9663,54 @@
       }
 
       // 將多條變化圖以前綴樹合併為標準樹狀 SGF（共同前綴只輸出一次，僅於分岔節點展開子樹）
+      // 當 meta.dedupeSubsets === true 時：完全相同或僅為先前變化圖／主線前半段子集者直接略過，保留第一個標示；
+      // 若在同前綴後延伸出新招，前段保留第一個標示，延伸出的首個新節點則標示後者名稱。
       function buildSgfFromBranches(branches, meta = {}) {
         const size = Math.min(19, Math.max(9, Number(meta.boardSize) || 19));
         const dateStr = meta.dateStr || new Date().toISOString().slice(0, 10);
         const pb = escapeSgfText(meta.pb || '黑方');
         const pw = escapeSgfText(meta.pw || '白方');
         const re = meta.re ? escapeSgfText(meta.re) : '';
+        const dedupeSubsets = !!meta.dedupeSubsets;
+        const includeNameComment = !!meta.includeNameComment;
         let rootHeader = `GM[1]FF[4]CA[UTF-8]SZ[${size}]DT[${dateStr}]PB[${pb}]PW[${pw}]`;
         if (re) rootHeader += `RE[${re}]`;
 
         const ordered = orderBranchesForSgf(branches);
         if (!ordered.length) return `(;${rootHeader})`;
 
-        const converted = ordered.map((b) => branchToSgfNodeSequence(b, size));
-        const firstRootKey = sgfNodeKey(converted[0].rootSetup);
-        const shareRootSetup = converted.every((c) => sgfNodeKey(c.rootSetup) === firstRootKey);
+        const rawConverted = ordered.map((b) => branchToSgfNodeSequence(b, size));
+        const firstRootKey = sgfNodeKey(rawConverted[0].rootSetup);
+        const shareRootSetup = rawConverted.every((c) => sgfNodeKey(c.rootSetup) === firstRootKey);
 
         if (shareRootSetup) {
-          rootHeader += formatSgfNodeProps(converted[0].rootSetup, '');
+          rootHeader += formatSgfNodeProps(rawConverted[0].rootSetup, '', false);
+        }
+
+        // 嚴格去重（依先後順序：若完全相同或為先前路徑的前半段子集，略過並保留第一個標示）
+        const converted = [];
+        const acceptedKeySeqs = [];
+        for (let idx = 0; idx < rawConverted.length; idx++) {
+          const item = rawConverted[idx];
+          const seq = shareRootSetup ? item.steps : [item.rootSetup, ...item.steps];
+          const keys = seq.map(sgfNodeKey);
+          if (dedupeSubsets && idx > 0) {
+            const isDuplicateOrSubset = acceptedKeySeqs.some((prevKeys) =>
+              keys.length <= prevKeys.length && keys.every((k, i) => k === prevKeys[i])
+            );
+            if (isDuplicateOrSubset) continue;
+          }
+          converted.push({ item, seq });
+          acceptedKeySeqs.push(keys);
         }
 
         const trieRoot = { key: '__ROOT__', node: null, children: [], childrenByKey: new Map(), nodeName: '' };
         const branchRecords = [];
 
-        for (const item of converted) {
-          const seq = shareRootSetup ? item.steps : [item.rootSetup, ...item.steps];
+        for (const { item, seq } of converted) {
           let cur = trieRoot;
           const path = [trieRoot];
+          let firstNewNode = null;
           for (const node of seq) {
             const key = sgfNodeKey(node);
             let child = cur.childrenByKey.get(key);
@@ -9463,14 +9718,15 @@
               child = { key, node, children: [], childrenByKey: new Map(), nodeName: '' };
               cur.childrenByKey.set(key, child);
               cur.children.push(child);
+              if (!firstNewNode) firstNewNode = child;
             }
             cur = child;
             path.push(cur);
           }
-          branchRecords.push({ name: item.name, path });
+          branchRecords.push({ name: item.name, path, firstNewNode });
         }
 
-        // 為每條變化圖在其最後一個分岔點後的首個專屬節點標記 N[變化圖名稱]
+        // 為每條變化圖標記名稱：優先標記於最後分岔後首節點，若已被較早變化圖佔用（同前綴延伸），則標記於延伸出的首個新節點
         if (branchRecords.length === 1) {
           const singleName = branchRecords[0].name;
           if (singleName && singleName !== '主線') {
@@ -9488,6 +9744,8 @@
             }
             if (forkTarget && !forkTarget.nodeName) {
               forkTarget.nodeName = rec.name;
+            } else if (rec.firstNewNode && !rec.firstNewNode.nodeName) {
+              rec.firstNewNode.nodeName = rec.name;
             }
           }
         }
@@ -9496,14 +9754,40 @@
           if (!trieNode.children.length) return '';
           if (trieNode.children.length === 1) {
             const ch = trieNode.children[0];
-            return `;${formatSgfNodeProps(ch.node, ch.nodeName)}${emitChildren(ch)}`;
+            return `;${formatSgfNodeProps(ch.node, ch.nodeName, includeNameComment)}${emitChildren(ch)}`;
           }
           return trieNode.children
-            .map((ch) => `(;${formatSgfNodeProps(ch.node, ch.nodeName)}${emitChildren(ch)})`)
+            .map((ch) => `(;${formatSgfNodeProps(ch.node, ch.nodeName, includeNameComment)}${emitChildren(ch)})`)
             .join('');
         }
 
         return `(;${rootHeader}${emitChildren(trieRoot)})`;
+      }
+
+      function collectVisibleSharedVariationsForSgf(room = state) {
+        if (!room || room.mode !== 'match') return [];
+        const curRound = Math.max(1, Math.floor(Number(room.matchRound) || 1));
+        const msgs = (appState.loadedRoomMessages || [])
+          .filter((m) => {
+            if (!m || m.type !== 'variation') return false;
+            const mRound = Math.max(1, Math.floor(Number(m.matchRound) || 1));
+            if (mRound !== curRound) return false;
+            return isRoomChatMessageVisibleToMe(m, room);
+          })
+          .sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
+
+        return msgs.map((m, idx) => {
+          const rawMoves = normalizeArrayFromRtdb(m.moves);
+          const name = String(m.variationName || `${m.name || '棋友'}變化圖${idx + 1}`).trim();
+          return {
+            id: `shared_var_${m.id || idx}`,
+            name,
+            moves: rawMoves,
+            setupStones: [],
+            rezeroOffset: 0,
+            initialTurn: 'B'
+          };
+        }).filter((b) => Array.isArray(b.moves) && b.moves.length > 0);
       }
 
       function buildSgfFromCurrentRoom() {
@@ -9522,19 +9806,20 @@
           return buildSgfFromBranches(branches, meta);
         }
 
-        if (appState.spectatorLocalMatch) {
-          const branches = Object.values(appState.spectatorLocalMatch.branches);
-          return buildSgfFromBranches(branches, meta);
-        }
-
-        return buildSgfFromBranches([{
+        const mainBranch = {
           id: 'branch_main',
           name: '主線',
           moves: Array.isArray(state.moves) ? state.moves : [],
           setupStones: [],
           rezeroOffset: 0,
           initialTurn: 'B'
-        }], meta);
+        };
+        const sharedVariations = collectVisibleSharedVariationsForSgf(state);
+        return buildSgfFromBranches([mainBranch, ...sharedVariations], {
+          ...meta,
+          dedupeSubsets: true,
+          includeNameComment: true
+        });
       }
 
       // 標準 SGF FF[4] 遞迴下降語法解析器（支援任意深度巢狀分岔、跳脫字元，並向下相容舊版缺分號寫法）
@@ -10569,6 +10854,14 @@
         const metaEl = document.getElementById('header-room-meta');
         if (metaEl) metaEl.textContent = `${state.boardSize}路 · #${state.code || ''}`;
         renderRoomChatQuickBar();
+        const curVisSig = `${state.id}|${state.mode}|${state.status}|${getMyRole()}`;
+        if (lastChatVisibilitySignature !== curVisSig) {
+          const hadPrevSameRoom = lastChatVisibilitySignature.startsWith(`${state.id}|`);
+          lastChatVisibilitySignature = curVisSig;
+          if (hadPrevSameRoom) {
+            rerenderVisibleRoomChatMessages();
+          }
+        }
 
         const roleDot = document.getElementById('header-role-dot');
         const roleBadge = document.getElementById('header-role-badge');
@@ -10926,6 +11219,7 @@
         const delBranchBtn = document.getElementById('match-spec-del-branch-btn');
         const localHint = document.getElementById('match-spec-local-hint');
         const returnLiveBtn = document.getElementById('match-spec-return-live-btn');
+        const shareChatBtn = document.getElementById('match-spec-share-chat-btn');
 
         const isMyTurnAlert =
           role !== 'S' &&
@@ -10959,6 +11253,10 @@
           returnLiveBtn?.classList.remove('hidden');
 
           const loc = appState.spectatorLocalMatch;
+          const activeBr = loc && loc.branches[loc.activeBranchId];
+          const canShareVar = !!(activeBr && activeBr.id !== 'live_main' && computeVariationDiffFromLive(activeBr.moves, state.moves || []).hasNewMoves);
+          shareChatBtn?.classList.toggle('hidden', !canShareVar);
+
           const allBranches = loc ? Object.values(loc.branches) : [];
           if (allBranches.length > 1 && branchesRow && branchesList) {
             branchesRow.classList.remove('hidden');
@@ -10981,6 +11279,7 @@
           branchesRow?.classList.add('hidden');
           localHint?.classList.remove('hidden');
           returnLiveBtn?.classList.add('hidden');
+          shareChatBtn?.classList.add('hidden');
         }
       }
 
@@ -12305,6 +12604,7 @@
         document.getElementById('match-spec-nav-end')?.addEventListener('click', () => stepMatchSpectatorCursor(9999));
         document.getElementById('match-spec-undo-btn')?.addEventListener('click', undoMatchSpectatorLocalMove);
         document.getElementById('match-spec-add-branch-btn')?.addEventListener('click', createMatchSpectatorLocalBranch);
+        document.getElementById('match-spec-share-chat-btn')?.addEventListener('click', shareActiveMatchVariationToChat);
         document.getElementById('match-spec-return-live-btn')?.addEventListener('click', returnMatchSpectatorToLive);
         document.getElementById('match-spec-del-branch-btn')?.addEventListener('click', deleteActiveMatchSpectatorBranch);
         document.getElementById('match-spec-move-num-btn')?.addEventListener('click', () => {
@@ -12361,6 +12661,11 @@
         document.getElementById('decline-request-btn')?.addEventListener('click', () => respondToMatchRequest(false));
 
         document.getElementById('gameover-save-sgf-btn')?.addEventListener('click', () => {
+          // 若仍在同一間已終局的房間，即時重組最新 SGF 以確保包含最新載入／賽後貼出的所有變化圖
+          if (state && state.status === 'finished' && appState.lastFinishedGameSnapshot?.roomId === state.id) {
+            openSaveSgfModal(null);
+            return;
+          }
           const snap =
             appState.lastFinishedGameSnapshot &&
             (!state || state.status !== 'finished' || appState.lastFinishedGameSnapshot.roomId === state.id)
