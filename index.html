@@ -2503,6 +2503,21 @@
         return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
       }
 
+      function formatChatDateTime(ts) {
+        const d = new Date(Number(ts) || Date.now());
+        const now = new Date();
+        const y = d.getFullYear();
+        const m = d.getMonth() + 1;
+        const day = d.getDate();
+        const hh = String(d.getHours()).padStart(2, '0');
+        const mm = String(d.getMinutes()).padStart(2, '0');
+        const isSameYear = y === now.getFullYear();
+        const isSameDay = isSameYear && d.getMonth() === now.getMonth() && day === now.getDate();
+        if (isSameDay) return `${hh}:${mm}`;
+        if (isSameYear) return `${m}/${day} ${hh}:${mm}`;
+        return `${y}/${m}/${day} ${hh}:${mm}`;
+      }
+
       function formatByoyomiShortLabel(sec) {
         if (sec === 604800) return '1週';
         if (sec === 86400) return '1天';
@@ -6081,7 +6096,7 @@
         const atBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 48;
         box.innerHTML = list.map((m) => {
           const isMe = m.uid === myUid;
-          const timeStr = new Date(m.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          const timeStr = formatChatDateTime(m.createdAt || Date.now());
           return `
             <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
               <div class="text-[10px] text-stone-400 mb-0.5 px-1">${escapeHtml(m.name || '棋友')} · ${timeStr}</div>
@@ -7337,7 +7352,7 @@
         const msgVault = normalizeVaultCode(msg.vaultCode || '');
         const isMe = (msgVault && myVault && msgVault === myVault) || msg.uid === myUid;
         const isSystem = msg.uid === 'system';
-        const timeStr = new Date(msg.createdAt || Date.now()).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        const timeStr = formatChatDateTime(msg.createdAt || Date.now());
 
         const wrapper = document.createElement('div');
         if (isSystem) {
