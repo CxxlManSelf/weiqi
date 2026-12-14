@@ -2892,6 +2892,8 @@
         '對局開始': 'match_start.mp3',
         '黑方虛手': 'pass_b.mp3',
         '白方虛手': 'pass_w.mp3',
+        '請求悔棋': 'undo_request.mp3',
+        '悔棋成功': 'undo_success.mp3',
         '五': 'count_5.mp3',
         '四': 'count_4.mp3',
         '三': 'count_3.mp3',
@@ -2905,6 +2907,8 @@
         'match_start.mp3',
         'pass_b.mp3',
         'pass_w.mp3',
+        'undo_request.mp3',
+        'undo_success.mp3',
         'count_5.mp3',
         'count_4.mp3',
         'count_3.mp3',
@@ -3189,6 +3193,23 @@
         const text = isBlack ? '黑方虛手' : '白方虛手';
         const audioFile = isBlack ? 'pass_b.mp3' : 'pass_w.mp3';
         speakVoiceText(text, { audioFile, rate: 1.04, interrupt: true, minGapMs: 800 });
+      }
+
+      function announceUndoRequestVoice(room) {
+        if (!room || room.mode !== 'match' || !room.pendingRequest || room.pendingRequest.type !== 'undo') return;
+        const req = room.pendingRequest;
+        const key = `${room.id}_${req.fromUid || ''}_${req.createdAt || (room.moves || []).length}`;
+        if (appState.lastAnnouncedUndoReqKey === key) return;
+        appState.lastAnnouncedUndoReqKey = key;
+        speakVoiceText('請求悔棋', { audioFile: 'undo_request.mp3', rate: 1.02, interrupt: true, minGapMs: 800 });
+      }
+
+      function announceUndoSuccessVoice(room) {
+        if (!room || room.mode !== 'match') return;
+        const key = `${room.id}_${Number(room.lastUndoAt) || (room.moves || []).length}`;
+        if (appState.lastAnnouncedUndoSuccessKey === key) return;
+        appState.lastAnnouncedUndoSuccessKey = key;
+        speakVoiceText('悔棋成功', { audioFile: 'undo_success.mp3', rate: 1.02, interrupt: true, minGapMs: 800 });
       }
 
       function resolveRoomChatVoiceText(msg) {
@@ -3578,6 +3599,8 @@
         clockTickSound: loadSavedVoiceSoundPref(),
         lastClockTickAudioKey: '',
         lastAnnouncedMatchStartKey: '',
+        lastAnnouncedUndoReqKey: '',
+        lastAnnouncedUndoSuccessKey: '',
         pendingMove: null,
         studyToolMode: 'play',
         studySetupColor: 'B',
@@ -5154,6 +5177,8 @@
         const prevStatus = state.status;
         const prevMatchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1));
         const prevMovesLen = (state.moves || []).length;
+        const prevPendingReq = state.pendingRequest || null;
+        const prevLastUndoAt = Number(state.lastUndoAt) || 0;
         const mergedReadBy = { ...(state.readBy || {}), ...(incoming.readBy || {}) };
         state = incoming;
         state.readBy = mergedReadBy;
@@ -5168,6 +5193,28 @@
           (prevStatus === 'waiting' || (nextMatchRound > prevMatchRound && (state.moves || []).length === 0));
         if (justStartedMatch) {
           announceMatchStartVoice(state);
+        }
+
+        // 偵測遠端新的「請求悔棋」與「悔棋成功」事件並即時播報語音
+        if (state.mode === 'match' && nextMatchRound === prevMatchRound) {
+          const curReq = state.pendingRequest || null;
+          if (
+            curReq &&
+            curReq.type === 'undo' &&
+            (!prevPendingReq ||
+              prevPendingReq.type !== 'undo' ||
+              prevPendingReq.fromUid !== curReq.fromUid ||
+              (Number(prevPendingReq.createdAt) || 0) !== (Number(curReq.createdAt) || 0))
+          ) {
+            announceUndoRequestVoice(state);
+          }
+          const nextLastUndoAt = Number(state.lastUndoAt) || 0;
+          const didRemoteUndo =
+            nextLastUndoAt > prevLastUndoAt ||
+            (prevPendingReq && prevPendingReq.type === 'undo' && !curReq && (state.moves || []).length < prevMovesLen);
+          if (didRemoteUndo) {
+            announceUndoSuccessVoice(state);
+          }
         }
 
         const incomingSummary = buildRoomSummary(state);
@@ -6445,6 +6492,8 @@
         appState.spectatorLocalMatch = null;
         appState.roomMembers = {};
         appState.lastAnnouncedMatchStartKey = '';
+        appState.lastAnnouncedUndoReqKey = '';
+        appState.lastAnnouncedUndoSuccessKey = '';
         lastChatVisibilitySignature = '';
         cancelAllVoiceSpeech();
 
@@ -7982,8 +8031,10 @@
           type: 'undo',
           fromRole: role,
           fromUid: getMyUid(),
-          fromName: getMyNickname()
+          fromName: getMyNickname(),
+          createdAt: Date.now()
         };
+        announceUndoRequestVoice(state);
         persistCurrentRoomAndSync(true);
         updateAllRoomUI();
         showToast('已向對手發送悔棋請求，等待對方同意');
@@ -8154,6 +8205,8 @@
 
         if (req.type === 'undo') {
           executeUndoMove();
+          state.lastUndoAt = Date.now();
+          announceUndoSuccessVoice(state);
           postSystemRoomNotice(`${getMyNickname()} 同意了悔棋請求`);
           persistCurrentRoomAndSync(true);
           updateAllRoomUI();
