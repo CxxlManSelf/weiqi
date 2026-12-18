@@ -3618,7 +3618,10 @@
       };
 
       let state = null;
-      let localVersionTs = 0;
+      let localSyncRev = 0;
+      let inFlightRoomWriteCount = 0;
+      let lastRoomResyncAt = 0;
+      let rtdbConnectedUnsubscribe = null;
 
       let rtdb = null;
       let auth = null;
@@ -4013,8 +4016,9 @@
           hostVaultCode: room.hostVaultCode || null,
           hostName: hostStr,
           hostNameLower: hostStr.toLowerCase(),
-          createdAt: room.createdAt || Date.now(),
-          updatedAt: room.updatedAt || Date.now(),
+          syncRev: Math.max(0, Math.floor(Number(room.syncRev) || 0)),
+          createdAt: room.createdAt || getServerNow(),
+          updatedAt: room.updatedAt || getServerNow(),
           lastActivityAt: room.lastActivityAt || room.createdAt || Date.now(),
           lastChatAt: Number(room.lastChatAt) || 0,
           lastChatUid: room.lastChatUid || null,
@@ -4064,6 +4068,7 @@
         if (!raw || typeof raw !== 'object' || !raw.id) return null;
         return {
           ...raw,
+          syncRev: Math.max(0, Math.floor(Number(raw.syncRev) || 0)),
           moveCount: Number(raw.moveCount) || (Array.isArray(raw.moves) ? raw.moves.length : 0),
           lastChatAt: Number(raw.lastChatAt) || 0,
           lastChatUid: raw.lastChatUid || null,
@@ -4093,7 +4098,14 @@
               return;
             }
             const existing = merged[item.id];
-            if (!existing || (item.updatedAt || 0) >= (existing.updatedAt || 0)) {
+            const itemRev = Number(item.syncRev) || 0;
+            const existingRev = existing ? (Number(existing.syncRev) || 0) : -1;
+            const isNewerSummary =
+              !existing ||
+              (itemRev !== existingRev
+                ? itemRev > existingRev
+                : (item.updatedAt || 0) >= (existing.updatedAt || 0));
+            if (isNewerSummary) {
               merged[item.id] = item;
             } else if (existing) {
               merged[item.id] = {
@@ -4720,6 +4732,7 @@
         if (!Array.isArray(copy.board)) {
           copy.board = createEmptyBoard(size);
         }
+        copy.syncRev = Math.max(0, Math.floor(Number(copy.syncRev) || 0));
         copy.moves = normalizeArrayFromRtdb(copy.moves);
         copy.captures = copy.captures && typeof copy.captures === 'object'
           ? { B: Number(copy.captures.B) || 0, W: Number(copy.captures.W) || 0 }
@@ -4864,6 +4877,45 @@
         };
         offsetRef.on('value', handler);
         serverTimeOffsetUnsubscribe = () => offsetRef.off('value', handler);
+
+        // 監聽 RTDB 連線恢復：手機鎖屏、切背景或換網重連時主動補拉最新盤面
+        if (rtdbConnectedUnsubscribe) {
+          rtdbConnectedUnsubscribe();
+          rtdbConnectedUnsubscribe = null;
+        }
+        let hasSeenConnectedState = false;
+        const connectedRef = rtdb.ref('.info/connected');
+        const connHandler = (snap) => {
+          if (snap.val() === true) {
+            if (hasSeenConnectedState && state && state.id) {
+              resyncCurrentRoomFromCloud(true);
+            }
+            hasSeenConnectedState = true;
+          }
+        };
+        connectedRef.on('value', connHandler);
+        rtdbConnectedUnsubscribe = () => connectedRef.off('value', connHandler);
+      }
+
+      // 主動從雲端補拉當前房間快照（避免行動裝置休眠／切換網路後畫面停留於舊盤面）
+      async function resyncCurrentRoomFromCloud(force = false) {
+        if (!state || !state.id || !useFirebase || !rtdb) return;
+        if (inFlightRoomWriteCount > 0) return;
+        const now = Date.now();
+        if (!force && now - lastRoomResyncAt < 1500) return;
+        lastRoomResyncAt = now;
+        const targetRoomId = state.id;
+        try {
+          const remoteDoc = await cloudGetDoc('rooms', targetRoomId);
+          if (!state || state.id !== targetRoomId) return;
+          if (!remoteDoc) {
+            handleRemoteRoomDeleted();
+            return;
+          }
+          applyIncomingRoomSnapshot(remoteDoc);
+        } catch (err) {
+          // 靜默容錯，交由即時訂閱或下次重試處理
+        }
       }
 
       function initSyncBackend() {
@@ -4929,17 +4981,28 @@
           if (!networkListenersBound) {
             networkListenersBound = true;
             window.addEventListener('online', () => {
-              if (!useFirebase) initSyncBackend();
+              if (!useFirebase) {
+                initSyncBackend();
+              } else if (state && state.id) {
+                resyncCurrentRoomFromCloud(true);
+              }
             });
             window.addEventListener('offline', () => {
               useFirebase = false;
               updateFirebaseStatusUI('error', '網路已中斷，恢復連線後將自動重新連接 RTDB');
             });
             document.addEventListener('visibilitychange', () => {
-              if (document.visibilityState === 'visible' && useFirebase) {
+              if (document.visibilityState === 'visible') {
+                if (!useFirebase) {
+                  initSyncBackend();
+                  return;
+                }
                 const stats = getVaultStats(getMyVaultCode());
                 if (!stats.lastLoginAt || Date.now() - stats.lastLoginAt > 30 * 60 * 1000) {
                   syncProfileNicknameToCloud(getMyUid(), getMyNickname());
+                }
+                if (state && state.id) {
+                  resyncCurrentRoomFromCloud(false);
                 }
               }
             });
@@ -5014,6 +5077,9 @@
 
           if (appState.pendingAutoJoinRoom) {
             fetchAndJoinRemoteRoomByParam(appState.pendingAutoJoinRoom);
+          } else if (state && state.id) {
+            subscribeToRoomRealtime(state.id);
+            resyncCurrentRoomFromCloud(true);
           }
 
           lobbyChatUnsubscribe = cloudSubscribeCollection(
@@ -5114,8 +5180,11 @@
 
       function persistCurrentRoomAndSync(bumpActivity = true) {
         if (!state) return;
-        const now = Date.now();
-        localVersionTs = now;
+        // 使用純整數遞增版本號 syncRev 管理同步順序，完全不依賴任何裝置時間
+        const nextRev = Math.max(Math.floor(Number(state.syncRev) || 0), localSyncRev) + 1;
+        state.syncRev = nextRev;
+        localSyncRev = nextRev;
+        const now = getServerNow();
         state.updatedAt = now;
         if (bumpActivity) {
           state.lastActivityAt = now;
@@ -5144,10 +5213,15 @@
         }
 
         const cloudDoc = serializeRoomForFirestore(clean);
-        cloudSetDoc('rooms', state.id, cloudDoc).catch((err) => {
-          console.error('RTDB 寫入房間失敗:', err);
-          showToast(`⚠️ 雲端同步失敗：${formatFirebaseError(err)}`, 4000);
-        });
+        inFlightRoomWriteCount += 1;
+        cloudSetDoc('rooms', state.id, cloudDoc)
+          .catch((err) => {
+            console.error('RTDB 寫入房間失敗:', err);
+            showToast(`⚠️ 雲端同步失敗：${formatFirebaseError(err)}`, 4000);
+          })
+          .finally(() => {
+            inFlightRoomWriteCount = Math.max(0, inFlightRoomWriteCount - 1);
+          });
         if (summary) {
           cloudSetDoc('room_summaries', state.id, summary).catch(() => {});
           if (hasSearchIndexChanged(prevSummary, summary)) {
@@ -5168,12 +5242,15 @@
           handleRemoteRoomDeleted();
           return;
         }
-        if (isRoomWaitExpired(incoming, Date.now())) {
+        if (isRoomWaitExpired(incoming, getServerNow())) {
           expireAndRemoveWaitingRoom(incoming);
           return;
         }
-        if ((incoming.updatedAt || 0) < localVersionTs) return;
-        localVersionTs = incoming.updatedAt || Date.now();
+        const incomingRev = Math.max(0, Math.floor(Number(incoming.syncRev) || 0));
+        // 僅在本機剛送出的寫入尚未完成回傳前，才略過較舊版本號的回音（避免畫面瞬間閃回）；
+        // 其餘時刻一律以 Firebase 雲端推播為準，完全不依賴裝置時間做決定
+        if (inFlightRoomWriteCount > 0 && incomingRev < localSyncRev) return;
+        localSyncRev = incomingRev;
         const prevStatus = state.status;
         const prevMatchRound = Math.max(1, Math.floor(Number(state.matchRound) || 1));
         const prevMovesLen = (state.moves || []).length;
@@ -6225,7 +6302,7 @@
           const myUid = getMyUid();
           const myVault = getMyVaultCode();
           const myName = getMyNickname();
-          const now = Date.now();
+          const now = getServerNow();
           const roomId = generateId('room');
           const code = String(Math.floor(100000 + Math.random() * 900000));
           const waitDeadlineAt = !isStudy && waitTimeoutSeconds > 0 ? now + waitTimeoutSeconds * 1000 : 0;
@@ -6242,6 +6319,7 @@
             hostUid: myUid,
             hostVaultCode: myVault,
             hostName: myName,
+            syncRev: 1,
             createdAt: now,
             updatedAt: now,
             lastActivityAt: now,
@@ -6312,7 +6390,8 @@
             }
           }
           state = newRoom;
-          localVersionTs = now;
+          localSyncRev = 1;
+          inFlightRoomWriteCount = 0;
           appState.pendingMove = null;
           isFreshlyGeneratedVaultCode = false;
           safeSetStorage(STORAGE_KEYS.VAULT_CODE, myVault, true);
@@ -6378,7 +6457,7 @@
           showToast('找不到該房間或房間已被刪除');
           return;
         }
-        if (isRoomWaitExpired(fullRoom, Date.now())) {
+        if (isRoomWaitExpired(fullRoom, getServerNow())) {
           expireAndRemoveWaitingRoom(fullRoom);
           showToast('此對弈室已超過等待入席時限並自動刪除');
           return;
@@ -6398,7 +6477,8 @@
         }
 
         state = fullRoom;
-        localVersionTs = state.updatedAt || Date.now();
+        inFlightRoomWriteCount = 0;
+        localSyncRev = Math.max(0, Math.floor(Number(state.syncRev) || 0));
         appState.pendingMove = null;
         appState.pendingAutoJoinRoom = '';
         appState.mobileRoomTab = state.mode === 'study' ? 'chat' : 'control';
@@ -6511,6 +6591,8 @@
         }
         unsubscribeMatchBetPool();
         renderedRoomChatIds.clear();
+        inFlightRoomWriteCount = 0;
+        localSyncRev = 0;
         state = null;
         appState.pendingMove = null;
         appState.pendingAutoJoinRoom = '';
@@ -6734,6 +6816,7 @@
                 winner: verdict.winnerColor,
                 reason: verdict.reason
               };
+              data.syncRev = Math.max(0, Math.floor(Number(data.syncRev) || 0)) + 1;
               data.updatedAt = checkNow;
               data.lastActivityAt = checkNow;
 
@@ -7526,7 +7609,7 @@
           showToast('本局已結束，請先點擊「開新棋局」開放席位');
           return;
         }
-        if (isRoomWaitExpired(state, Date.now())) {
+        if (isRoomWaitExpired(state, getServerNow())) {
           expireAndRemoveWaitingRoom(state);
           return;
         }
@@ -7576,6 +7659,7 @@
               data.waitDeadlineAt = 0;
               data.lastTickAt = now;
             }
+            data.syncRev = Math.max(0, Math.floor(Number(data.syncRev) || 0)) + 1;
             data.updatedAt = now;
             data.lastActivityAt = now;
             return sanitizeForRtdb(serializeRoomForFirestore(data));
@@ -7906,6 +7990,7 @@
                   data.scoringState = sc;
                   didFinalize = false;
                 }
+                data.syncRev = Math.max(0, Math.floor(Number(data.syncRev) || 0)) + 1;
                 data.updatedAt = now;
                 data.lastActivityAt = now;
                 committedRoom = data;
