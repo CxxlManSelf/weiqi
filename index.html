@@ -9141,7 +9141,7 @@
       function returnSpectatorToPresenterLive() {
         appState.spectatorLocalStudy = null;
         updateAllRoomUI();
-        showToast('已同步回到主講人最新進度');
+        showToast(state && state.studyControllerUid ? '已同步回到主講人最新進度' : '已回到房間公共盤面');
       }
 
       function getStudyRenderState() {
@@ -9262,14 +9262,8 @@
 
       function handleStudyBoardTap(x, y) {
         if (!state || state.mode !== 'study') return;
-        if (!state.studyControllerUid) {
-          appState.spectatorLocalStudy = null;
-          state.studyControllerUid = getMyUid();
-          state.studyControllerVaultCode = getMyVaultCode();
-          state.studyControllerName = getMyNickname();
-          syncVaultProfileToCloud(state.studyControllerVaultCode, state.studyControllerUid, state.studyControllerName);
-          postSystemRoomNotice(`🎙️ ${state.studyControllerName} 接手了擺盤主講權`);
-        } else if (!isStudyPresenter()) {
+        // 未主動點擊「接手擺盤」成為主講人前（包含無人主講狀態），所有落子一律僅作為本端研究
+        if (!isStudyPresenter()) {
           handleSpectatorStudyBoardTap(x, y);
           return;
         }
@@ -9655,7 +9649,7 @@
       function clearStudyBoard() {
         if (!state || state.mode !== 'study') return;
         if (!isStudyPresenter()) {
-          showToast('目前由主講人控制盤面');
+          showToast(state.studyControllerUid ? '目前由主講人控制盤面' : '請先點擊「接手擺盤」後再操作');
           return;
         }
         openCustomConfirm('確定要清空目前變化圖的所有棋子嗎？', () => {
@@ -10566,8 +10560,8 @@
 
       function openLoadSgfModal() {
         if (!state || state.mode !== 'study') return;
-        if (!isStudyPresenter() && state.studyControllerUid) {
-          showToast('目前由主講人控制盤面，無法載入覆寫棋譜');
+        if (!isStudyPresenter()) {
+          showToast(state.studyControllerUid ? '目前由主講人控制盤面，無法載入覆寫棋譜' : '請先點擊「接手擺盤」後再載入覆寫棋譜');
           return;
         }
         loadVaultRecordsForCode(getMyVaultCode());
@@ -10577,12 +10571,8 @@
 
       function loadSgfIntoCurrentStudy(sgfText) {
         if (!state || state.mode !== 'study') return;
-        if (!state.studyControllerUid) {
-          state.studyControllerUid = getMyUid();
-          state.studyControllerVaultCode = getMyVaultCode();
-          state.studyControllerName = getMyNickname();
-        } else if (!isStudyPresenter()) {
-          showToast('目前由主講人控制盤面');
+        if (!isStudyPresenter()) {
+          showToast(state.studyControllerUid ? '目前由主講人控制盤面' : '請先點擊「接手擺盤」後再載入覆寫棋譜');
           return;
         }
         const parsed = parseSgfData(sgfText);
@@ -12177,7 +12167,7 @@
             specModeBadge.textContent = '● 本端推演';
             specModeBadge.className = 'text-[11px] font-semibold text-amber-700 shrink-0 whitespace-nowrap';
           } else {
-            specModeBadge.textContent = '● 跟隨主講';
+            specModeBadge.textContent = hasPresenter ? '● 跟隨主講' : '● 公共盤面';
             specModeBadge.className = 'text-[11px] font-semibold text-emerald-700 shrink-0 whitespace-nowrap';
           }
         }
@@ -12255,7 +12245,7 @@
         const clearBtn = document.getElementById('study-clear-btn');
         const renameBrBtn = document.getElementById('study-rename-branch-btn');
         const delBrBtn = document.getElementById('study-delete-branch-btn');
-        const canEditSharedBoard = isPresenter || !hasPresenter;
+        const canEditSharedBoard = isPresenter;
         const canEditActiveBranchMeta = isPresenter || !!branch.isLocalOnly;
 
         if (loadBtn) {
@@ -12310,7 +12300,7 @@
         const role = getMyRole();
         const isPresenter = isStudy && isStudyPresenter();
         const hasPresenter = isStudy && !!state.studyControllerUid;
-        const canEditStudy = isPresenter || !hasPresenter;
+        const canEditStudy = isPresenter;
 
         const titleEl = document.getElementById('room-more-sheet-title');
         if (titleEl) titleEl.textContent = isStudy ? '擺盤更多操作' : '更多操作';
