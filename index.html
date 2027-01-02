@@ -1136,12 +1136,12 @@
   <!-- ==================== 彈窗 6：自訂確認與輸入對話框 ==================== -->
   <div id="custom-dialog-modal" class="hidden fixed inset-0 z-50 bg-stone-950/60 flex items-center justify-center p-3">
     <div class="bg-white w-full max-w-sm rounded-2xl shadow-xl border border-stone-200 overflow-hidden">
-      <div class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between">
+      <div id="custom-dialog-header" class="px-4 py-3 bg-stone-900 text-white flex items-center justify-between">
         <h3 id="custom-dialog-title" class="font-bold text-sm">系統確認</h3>
         <button id="custom-dialog-close-btn" type="button" class="text-stone-400 hover:text-white text-lg font-bold">✕</button>
       </div>
       <form id="custom-dialog-form" class="p-4 space-y-3">
-        <p id="custom-dialog-message" class="text-xs sm:text-sm text-stone-700 leading-relaxed whitespace-pre-line"></p>
+        <p id="custom-dialog-message" class="text-xs sm:text-sm text-stone-700 leading-relaxed whitespace-pre-line break-words [overflow-wrap:anywhere]"></p>
         <input id="custom-dialog-input" type="text" class="hidden w-full px-3 py-2 rounded-xl border border-stone-300 focus:border-amber-500 focus:outline-none text-xs sm:text-sm" />
         <div class="flex justify-end gap-2 pt-1">
           <button id="custom-dialog-cancel-btn" type="button" class="px-4 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-bold text-xs transition">取消</button>
@@ -2597,6 +2597,118 @@
           .replace(/"/g, '&quot;');
       }
 
+      // 安全驗證並正規化外部連結（僅允許 http / https，杜絕 javascript: 等危險協議）
+      function normalizeSafeHttpUrl(rawUrl) {
+        const trimmed = String(rawUrl || '').trim();
+        if (!trimmed) return null;
+        const candidate = /^www\./i.test(trimmed) ? `https://${trimmed}` : trimmed;
+        try {
+          const parsed = new URL(candidate);
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+          if (!parsed.hostname) return null;
+          return parsed.href;
+        } catch (e) {
+          return null;
+        }
+      }
+
+      // 剝離緊接在網址尾端的標點符號與未成對括號，保留網址本身（如 Wikipedia 的成對括號）
+      function splitTrailingUrlPunctuation(rawToken) {
+        let urlPart = String(rawToken || '');
+        let trailing = '';
+        while (urlPart.length > 0) {
+          const last = urlPart[urlPart.length - 1];
+          if (/[.,;:!?'"\u3001\u3002\uFF0C\uFF01\uFF1F\uFF1B\uFF1A]/.test(last)) {
+            trailing = last + trailing;
+            urlPart = urlPart.slice(0, -1);
+            continue;
+          }
+          if (last === ')' || last === ']' || last === '}') {
+            const openChar = last === ')' ? '(' : (last === ']' ? '[' : '{');
+            const openCount = (urlPart.split(openChar).length - 1);
+            const closeCount = (urlPart.split(last).length - 1);
+            if (closeCount > openCount) {
+              trailing = last + trailing;
+              urlPart = urlPart.slice(0, -1);
+              continue;
+            }
+          }
+          break;
+        }
+        return { urlPart, trailing };
+      }
+
+      // 將聊天室純文字安全轉為 HTML，自動辨識 http(s) / www. 超連結並套用點擊攔截樣式
+      function formatChatTextWithLinks(text, isDarkBubble = false) {
+        const raw = String(text || '');
+        if (!raw) return '';
+        const urlRegex = /(https?:\/\/[^\s<>"'`\u3000-\u303F\uFF00-\uFFEF\u4E00-\u9FFF]+|www\.[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)+[^\s<>"'`\u3000-\u303F\uFF00-\uFFEF\u4E00-\u9FFF]*)/gi;
+        const linkCls = isDarkBubble
+          ? 'chat-external-link underline underline-offset-2 text-amber-300 hover:text-amber-200 break-all font-medium cursor-pointer'
+          : 'chat-external-link underline underline-offset-2 text-blue-700 hover:text-blue-900 break-all font-medium cursor-pointer';
+        let result = '';
+        let lastIdx = 0;
+        let match;
+        while ((match = urlRegex.exec(raw)) !== null) {
+          const matchStart = match.index;
+          if (matchStart > lastIdx) {
+            result += escapeHtml(raw.slice(lastIdx, matchStart));
+          }
+          const { urlPart, trailing } = splitTrailingUrlPunctuation(match[0]);
+          const safeHref = normalizeSafeHttpUrl(urlPart);
+          if (safeHref) {
+            const escapedHref = escapeHtml(safeHref);
+            result += `<a href="${escapedHref}" data-external-url="${escapedHref}" target="_blank" rel="noopener noreferrer" class="${linkCls}">${escapeHtml(urlPart)}</a>`;
+          } else {
+            result += escapeHtml(urlPart);
+          }
+          if (trailing) {
+            result += escapeHtml(trailing);
+          }
+          lastIdx = matchStart + match[0].length;
+        }
+        if (lastIdx < raw.length) {
+          result += escapeHtml(raw.slice(lastIdx));
+        }
+        return result;
+      }
+
+      // 點擊聊天室超連結時先跳出安全警告對話框，確認後才以新分頁開啟
+      function openExternalLinkWarningDialog(rawUrl) {
+        const safeHref = normalizeSafeHttpUrl(rawUrl);
+        if (!safeHref) {
+          showToast('此連結格式不安全或無效，已拒絕開啟');
+          return;
+        }
+        let hostDisplay = '';
+        try {
+          hostDisplay = new URL(safeHref).host;
+        } catch (e) {}
+        const warningMessage = [
+          '您即將開啟聊天室中的外部連結，請確認該連結來源是否可信，小心釣魚網站、詐騙或惡意內容。',
+          '',
+          hostDisplay ? `目標網域：${hostDisplay}` : '',
+          '完整網址：',
+          safeHref
+        ].filter((line, idx, arr) => !(line === '' && idx > 0 && arr[idx - 1] === '')).join('\n');
+
+        openCustomConfirm(
+          warningMessage,
+          () => {
+            const opened = window.open(safeHref, '_blank', 'noopener,noreferrer');
+            if (opened) {
+              try { opened.opener = null; } catch (e) {}
+            }
+          },
+          '⚠️ 外部連結安全警告',
+          {
+            variant: 'warning',
+            confirmText: '仍要前往',
+            cancelText: '取消'
+          }
+        );
+      }
+
       function formatFirebaseError(err) {
         if (!err) return '未知雲端錯誤';
         const code = String(err.code || err.message || '');
@@ -2661,12 +2773,34 @@
       }
 
       let activeDialogConfirmHandler = null;
-      function openCustomConfirm(message, onConfirm, title = '系統確認') {
+      function applyCustomDialogStyle(options = {}) {
+        const headerEl = document.getElementById('custom-dialog-header');
+        const confirmBtn = document.getElementById('custom-dialog-confirm-btn');
+        const cancelBtn = document.getElementById('custom-dialog-cancel-btn');
+        const isWarning = options && options.variant === 'warning';
+        if (headerEl) {
+          headerEl.className = isWarning
+            ? 'px-4 py-3 bg-rose-900 text-white flex items-center justify-between'
+            : 'px-4 py-3 bg-stone-900 text-white flex items-center justify-between';
+        }
+        if (confirmBtn) {
+          confirmBtn.textContent = (options && options.confirmText) || '確定';
+          confirmBtn.className = isWarning
+            ? 'px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-500 text-white font-bold text-xs transition'
+            : 'px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-xs transition';
+        }
+        if (cancelBtn) {
+          cancelBtn.textContent = (options && options.cancelText) || '取消';
+        }
+      }
+
+      function openCustomConfirm(message, onConfirm, title = '系統確認', options = {}) {
         const modal = document.getElementById('custom-dialog-modal');
         const titleEl = document.getElementById('custom-dialog-title');
         const msgEl = document.getElementById('custom-dialog-message');
         const inpEl = document.getElementById('custom-dialog-input');
         if (!modal || !msgEl) return;
+        applyCustomDialogStyle(options);
         if (titleEl) titleEl.textContent = title;
         msgEl.textContent = message;
         if (inpEl) {
@@ -2686,6 +2820,7 @@
         const msgEl = document.getElementById('custom-dialog-message');
         const inpEl = document.getElementById('custom-dialog-input');
         if (!modal || !msgEl || !inpEl) return;
+        applyCustomDialogStyle({});
         if (titleEl) titleEl.textContent = title;
         msgEl.textContent = message;
         inpEl.classList.remove('hidden');
@@ -2705,6 +2840,7 @@
 
       function closeCustomDialog() {
         document.getElementById('custom-dialog-modal')?.classList.add('hidden');
+        applyCustomDialogStyle({});
         activeDialogConfirmHandler = null;
       }
 
@@ -6225,7 +6361,7 @@
             <div class="flex flex-col ${isMe ? 'items-end' : 'items-start'}">
               <div class="text-[10px] text-stone-400 mb-0.5 px-1">${escapeHtml(m.name || '棋友')} · ${timeStr}</div>
               <div class="px-3 py-1.5 rounded-2xl max-w-[85%] break-words ${isMe ? 'bg-stone-800 text-white rounded-tr-xs' : 'bg-white border border-stone-200 text-stone-800 rounded-tl-xs'}">
-                ${escapeHtml(m.text)}
+                ${formatChatTextWithLinks(m.text, isMe)}
               </div>
             </div>`;
         }).join('');
@@ -7525,7 +7661,7 @@
               <div class="flex items-center justify-between gap-2 text-[11px] font-bold ${isMe ? 'text-indigo-300' : 'text-indigo-800'}">
                 <span>${bindLabel}</span>
               </div>
-              <div class="text-xs leading-relaxed break-words whitespace-pre-wrap ${isMe ? 'text-indigo-50' : 'text-stone-800'}">${escapeHtml(msg.text || '')}</div>
+              <div class="text-xs leading-relaxed break-words whitespace-pre-wrap ${isMe ? 'text-indigo-50' : 'text-stone-800'}">${formatChatTextWithLinks(msg.text || '', isMe)}</div>
               <button type="button" class="note-jump-btn w-full py-1.5 px-3 rounded-xl font-bold text-xs transition flex items-center justify-center gap-1 ${isMe ? 'bg-indigo-600 hover:bg-indigo-500 text-white' : 'bg-white hover:bg-indigo-100 border border-indigo-300 text-indigo-900'}">
                 🧭 跳轉至此註釋盤面
               </button>
@@ -7545,7 +7681,7 @@
           wrapper.innerHTML = `
             <div class="text-[10px] text-stone-400 mb-0.5 px-1">${escapeHtml(msg.name || '棋友')} · ${timeStr}</div>
             <div class="px-3 py-1.5 rounded-2xl max-w-[88%] break-words ${isMe ? 'bg-stone-800 text-white rounded-tr-xs' : 'bg-white border border-stone-200 text-stone-800 rounded-tl-xs'}">
-              <span>${escapeHtml(msg.text)}</span>${replayBtnHtml}
+              <span>${formatChatTextWithLinks(msg.text, isMe)}</span>${replayBtnHtml}
             </div>`;
           if (bubbleVoiceText) {
             wrapper.querySelector('.chat-voice-replay-btn')?.addEventListener('click', (e) => {
@@ -12412,6 +12548,14 @@
         document.getElementById('custom-dialog-close-btn')?.addEventListener('click', closeCustomDialog);
 
         document.addEventListener('click', (e) => {
+          const chatLink = e.target.closest('#lobby-chat-messages a.chat-external-link, #room-chat-messages a.chat-external-link');
+          if (chatLink) {
+            e.preventDefault();
+            e.stopPropagation();
+            const targetUrl = chatLink.getAttribute('data-external-url') || chatLink.getAttribute('href') || '';
+            openExternalLinkWarningDialog(targetUrl);
+            return;
+          }
           if (e.target.closest('.close-modal-btn')) {
             closeAllModals();
           }
